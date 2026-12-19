@@ -115,8 +115,12 @@ impl Book {
         let mut p = self.schedules.instantiate(d);
         if !self.loan_payments.is_empty() {
             p.items.retain(|i| i.id != "loan");
-            let mut n = 0;
-            for entry in self.loan_payments.iter().filter(|v| ym(v.date) == m) {
+            for (n, entry) in self
+                .loan_payments
+                .iter()
+                .filter(|v| ym(v.date) == m)
+                .enumerate()
+            {
                 let mut i = self
                     .schedules
                     .items
@@ -133,7 +137,6 @@ impl Book {
                 } else {
                     format!("loan@{}", entry.date)
                 };
-                n += 1;
                 i.amount = entry.amount;
                 i.date = Some(entry.date);
                 p.items.push(i)

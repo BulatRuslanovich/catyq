@@ -39,13 +39,11 @@ import {
   X,
   ShieldCheck,
   ArrowDownLeft,
-  ArrowUpRight,
   Settings,
   ChartColumn,
   FileDown,
   LogOut,
   SlidersHorizontal,
-  ArrowRight,
   Repeat2,
 } from "lucide-react";
 import { z } from "zod";
@@ -1232,8 +1230,20 @@ function App() {
               </button>
             </div>
           )}
-          {tab === 4 && d.backup_stale && (
-            <p className="warning">За последние сутки нет резервной копии</p>
+          {tab === 4 && (
+            <>
+              {d.backup_stale && (
+                <p className="warning">
+                  Нет доступной резервной копии за последние сутки
+                </p>
+              )}
+              <p>
+                Последнее пробное восстановление —{" "}
+                {d.backup_verified_at
+                  ? new Date(d.backup_verified_at).toLocaleString("ru")
+                  : "нет данных"}
+              </p>
+            </>
           )}
           {(tab === 1 || tab === 4) && partialNotice}
           {tab === 0 && (

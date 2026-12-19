@@ -1,4 +1,4 @@
-async function checkLayout(root) {
+export default async function checkLayout(root) {
   // An optional URL fragment selects the interaction pass for a style and theme.
   const variant = root
     .url()

@@ -1,49 +1,80 @@
 # HTTP API
 
-Базовый путь `/api/v1`. После авторизации доступно [описание OpenAPI](../backend/crates/app/openapi.json) по `GET /api/v1/openapi.json`. Спецификация перечисляет пути, способы авторизации и основные параметры. Форматы полей сущностей определены типами [domain](../backend/crates/domain/src/lib.rs). Валюта RUB, значения передаются в копейках, даты в формате YYYY-MM-DD.
+All paths below are relative to `/api/v1`. After signing in, fetch `GET /openapi.json` for the [OpenAPI document](../backend/crates/app/openapi.json). It lists routes, authentication schemes and main parameters. See [domain types](../backend/crates/domain/src/lib.rs) for entity fields.
 
-К запросам изменения добавьте `X-Catyq: 1`. В браузере используется HttpOnly SameSite Strict cookie с Secure вне локального режима. Для мобильного клиента передайте mobile при входе. Пример тела POST /auth/login
+Amounts are integer kopecks in RUB. Dates use `YYYY-MM-DD` and months use `YYYY-MM`.
+
+## Sessions
+
+Send `X-Catyq: 1` on writes. Browsers use an HttpOnly, SameSite=Strict cookie with Secure outside local mode. For mobile sign-in, send `POST /auth/login` with the following body.
 
 ```json
-{"password":"<пароль владельца>","mobile":true}
+{"password":"<owner password>","mobile":true}
 ```
 
-Ответ мобильному клиенту содержит access и refresh. Первый передаётся как Bearer и живёт 15 минут. Для ротации отправьте refresh в POST /auth/refresh. Срок обновления 30 дней. Выход отзывает сессию. При 401 требуется повторный вход, если обновление недоступно.
+The mobile response contains `access` and `refresh`. Send the 15-minute access token as `Authorization: Bearer <access>`. To rotate tokens, send `{"refresh":"<refresh>"}` to `POST /auth/refresh` within 30 days. Logout revokes the session. If refresh fails with HTTP 401, sign in again.
 
-GET /dashboard без месяца использует текущий месяц по времени бюджета. При setup=true передайте в POST /setup объект с полями version и data. В data укажите start, zone, partial, accounts и schedules, где schedules можно взять из поля plan первого ответа. Фрагмент ответа настроенного бюджета за 19 декабря без операций
+## Budget and transactions
+
+`GET /dashboard` defaults to the current month in the budget's time zone. If `setup` is true, call `POST /setup` with `version` and `data`. Include `start`, `zone`, `partial`, `accounts` and `schedules` in `data`. The first response's `plan` provides an initial template for `schedules`.
+
+This excerpt shows a configured budget on December 19 with no transactions.
 
 ```json
 {"month":"2026-12","today":"2026-12-19","income":8900000,"actual":0,"pending":3560000,"target":3000000,"variable":1960000,"days":13,"daily":180000,"available":2340000,"free":380000}
 ```
 
-I, F, P, S, V соответствуют income, actual, pending, target, variable. Полные чистые расходы gross включают долю funded. В items перечислены банковские ожидания и резервы, в flow дневные остатки, в rows операции выбранного месяца. GET /transactions поддерживает month, account, search и offset, размер страницы до 500 строк.
+The budget variables I, F, P, S and V correspond to `income`, `actual`, `pending`, `target` and `variable`. Net spending in `gross` includes the `funded` portion. The `items` array holds expected payments and reserves, `flow` contains daily balances, and `rows` contains transactions for the selected month.
 
-Запрос изменения передаёт version последней сводки и data. Сервер возвращает новую версию. При конфликте 409 перечитайте сводку. PATCH принимает целую запись с тем же ID, включая поля разбивки. При создании операции и применении импорта нужен уникальный заголовок Idempotency-Key. При обрыве повторите тот же запрос с тем же ключом и идентичным телом.
+`GET /transactions` accepts `month`, `account`, `search` and `offset`. Each page contains up to 500 records.
 
-Пример POST /transactions
+### Save and retry
+
+Send the latest dashboard `version` and a `data` object on versioned writes. The server returns the committed version. On HTTP 409, reload the dashboard and review the change. PATCH expects a complete record with the same ID, including any split fields.
+
+Use a unique `Idempotency-Key` for transaction creation and apply requests. After a lost response, check `GET /requests/{key}`. Its `version` is the committed version or null. Retry with the identical body, path, month and key.
+
+For example, `POST /transactions` records a ₽309.89 expense.
 
 ```json
-{"version":1,"data":{"date":"2026-12-19","account":"t","amount":-30989,"kind":"expense","name":"Магазин","category":"Продукты"}}
+{"version":1,"data":{"date":"2026-12-19","account":"t","amount":-30989,"kind":"expense","name":"Store","category":"Продукты"}}
 ```
 
-Пример POST /scenarios/preview?month=2026-12 без записи в базу
+`POST /scenarios/preview?month=2026-12` evaluates a change without committing it.
 
 ```json
-{"version":1,"data":{"kind":"event","date":"2026-12-22","name":"Поездка","amount":300000,"category":"Топливо","cover":120000}}
+{"version":1,"data":{"kind":"event","date":"2026-12-22","name":"Trip","amount":300000,"category":"Топливо","cover":120000}}
 ```
 
-В калькуляторе trip.km100 и trip.liters100 выражены в сотых долях километра и литра на 100 км. price и extra передаются в копейках, both включает обратный путь.
+The trip calculator stores `trip.km100` in hundredths of a kilometer and `trip.liters100` in hundredths of a liter per 100 km. `price` and `extra` use kopecks. `both` includes the return journey.
 
-POST /imports?account=t&async=1 принимает байты файла в теле запроса. Для нестандартных заголовков передайте URL-кодированный JSON в profile. Пример
+## Import a statement
+
+1. Send raw bytes to `POST /imports?account=t&async=1`. For custom headers, URL-encode the profile below and pass it in `profile`. The header names match the source file.
+2. HTTP 202 returns a **job ID**. Poll `GET /imports/{id}` until the status is `ready` or `error`.
+3. Use the **batch ID** from the ready result for preview, apply and undo. The server retains parsed rows for review and does not persist the original document.
 
 ```json
 {"date":"Дата","description":"Описание","amount":"Сумма","external":"ID","separator":";","header":0,"sheet":0,"total_in":8300000,"total_out":61978}
 ```
 
-Ответ 202 содержит ID задания. Запрашивайте GET /imports/{id} до ready или error. Для применения используйте ID **пакета** из готового ответа. В POST /imports/{batch}/apply передайте исходную version и data.decisions с ключами ID спорных строк. Значение skip сохраняет существующую запись, new создаёт отдельную. Точные дубликаты с внешним ID пропускаются. Для POST /imports/{batch}/undo нужна актуальная версия. Поздние правки строк требуют разбора конфликта. Файлы не записываются на диск.
+The two T-Bank text PDF layouts, **Справка о движении средств** and **Выписка**, provide their own totals. Monthly `income` includes cashback. A transaction time may be blank. `posted` is the processing date and `page` starts at 1. Review `period`, `verified`, `closed` and `rows`.
 
-## Изменения 0.2
+For a possible duplicate, `candidate` and `existing_name` identify the prior transaction. `same_import` means the account, amount, purchase date, posting date and description match a prior import. In `data.decisions` map each disputed incoming row ID to `skip` to keep the prior record or `new` to add another. Exact external ID duplicates are skipped automatically. In `data.links` map a row ID to a chosen suggestion ID from `matches` or `transfers`.
 
-Текстовые PDF Т-Банка «Справка о движении средств» и месячная «Выписка» проверяются без ручного ввода. Время может быть пустым, posted хранит дату обработки. Для выписки income включает кэшбэк. Для возможного повтора candidate содержит ID существующей операции, existing_name — её название. Поле same_import указывает на совпадение описания и даты обработки с прошлым импортом при совпадающих счёте, сумме и дате операции. Для каждой такой строки нужен явный выбор skip или new в data.decisions по ID входящей строки. Ответ содержит period, verified, closed, rows. Поле page нумеруется с единицы для обоих форматов. Для связей передайте в data.links отображение ID строки в ID выбранного предложения из matches или transfers. При наличии закрытых месяцев сначала вызовите POST /imports/{batch}/preview с решениями. Полученные before, after, old_free, free выражены в копейках. Для подтверждённого пересмотра передайте reopen=true при применении. Флаг keep_edited при отмене сохраняет изменённые строки. Без этого флага откат при конфликте прерывается.
+If a month is closed, send your decisions to `POST /imports/{batch}/preview` first. The values `before`, `after`, `old_free` and `free` are in kopecks. Submit `POST /imports/{batch}/apply` with the original version and decisions. Only set `data.reopen` to true after confirming the change. Undo with the current version at `POST /imports/{batch}/undo`. Later edits cause a conflict unless `data.keep_edited` is true, which preserves the edited rows.
 
-GET /history принимает section, id, offset и выдаёт до 100 изменений. GET /requests/{key} возвращает подтверждённую версию записи или null. POST /routes/preview и /routes принимают data.lines со строками событий, имеющими даты. У каждой строки сохраняется общий route. POST /routes/{id}/close и /cancel завершают либо отменяют все этапы. Для переразметки используется POST /rules/preview, затем /rules/apply с массивом data.ids. Изменения сохраняются только для незакрытых месяцев без ручной правки. POST /preferences задаёт freshness в днях, списки categories, archived, warn и идентификатор счёта favorite. В POST /loans можно передать массив payments с date и amount.
+## Other operations
+
+| Request | Behavior |
+|---|---|
+| `GET /history` | Accepts `section`, `id` and `offset`. Returns up to 100 changes. |
+| `POST /routes/preview` and `POST /routes` | Accept dated events in `data.lines`. Each saved line shares the same `route`. |
+| `POST /routes/{id}/close` and `POST /routes/{id}/cancel` | Finish or cancel all stages. |
+| `POST /rules/preview` and `POST /rules/apply` | Preview recategorization and submit selected `data.ids`. Only untouched rows in open months can change. |
+| `POST /preferences` | Set `freshness` in days, lists `categories`, `archived` and `warn`, and a `favorite` account ID. |
+| `POST /loans` | Supply an optional `payments` array with `date` and `amount` for each payment. |
+
+## Backup status
+
+`GET /dashboard` and `GET /reports` return `backup_stale: true` if backups are disabled or the latest copy is missing, unreadable, at least 24 hours old or an unexpected size. `backup_verified_at` holds the UTC time of the last successful [trial restore](operations.md) or null. It may refer to a previous file.

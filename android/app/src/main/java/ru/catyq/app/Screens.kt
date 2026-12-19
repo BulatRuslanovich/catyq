@@ -25,8 +25,8 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
     val items = d.list("items")
     val rows = d.list("rows")
     val accounts = book.list("accounts")
-    val hidden = privateLocal.current
-    val manga = mangaLocal.current
+    val hidden = LocalPrivacy.current
+    val manga = LocalManga.current
     val current = d.text("server_date").take(7)
     val period = YearMonth.parse(d.text("month"))
     fun missing(i: JSONObject) =
@@ -321,7 +321,7 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 Line("По текущему плану", amount(d.optLong("forecast")))
             }
             4 -> {
-                if (manga && !flag("hide")) Pic("m3", null, Modifier.fillMaxWidth().height(70.dp))
+                if (manga && !flag("hide")) Pic(R.drawable.m3, null, Modifier.fillMaxWidth().height(70.dp))
                 Section("Стиль приложения")
                 Choices(listOf("Классика", "Манга"), if (manga) "Манга" else "Классика") {
                     vm.setting("classic", it == "Классика")
@@ -365,7 +365,13 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                         else cancelReminder(vm.app, key)
                     }
                 }
-                if (d.optBoolean("backup_stale")) Caption("За последние сутки нет резервной копии")
+                if (d.optBoolean("backup_stale")) Caption("Нет доступной резервной копии за последние сутки")
+                val verified = runCatching {
+                    java.time.Instant.parse(d.text("backup_verified_at"))
+                        .atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                }.getOrDefault("нет данных")
+                Caption("Последнее пробное восстановление — $verified")
                 Section("Счета")
                 accounts.forEachIndexed { i, r ->
                     val a = d.list("balances")[i]
@@ -620,7 +626,7 @@ fun Sheet(
             moods.forEachIndexed { i, m ->
                 Line(m)
                 Pic(
-                    if (art) "m$i" else "c$i${seasons.indexOf(season)}${times.indexOf(time)}",
+                    sceneDrawable(art, i, seasons.indexOf(season), times.indexOf(time)),
                     m,
                     Modifier.size(178.dp),
                 )

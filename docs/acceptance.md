@@ -1,90 +1,58 @@
-# Приёмка Catyq 0.2.0
+# Catyq 0.2.0 acceptance report
 
-18–19 декабря 2026 года. Проверка ТЗ 1.5 на Windows x64, Android 17 API 37 и в локальной сети Docker Compose. Данные пользовательского PDF проверены в памяти, все записи в тестовых базах синтетические.
+**December 18–19, 2026.** The original trials covered specification 1.5 on Windows x64, Android 17 (API 37) and a local Docker Compose network. User PDF checks ran in memory. All test databases used synthetic data. This report records the results for 0.2.0. See [development checks](testing.md) for the current commands.
 
-## Что проверено
+## Imports and data integrity
 
-| Участок | Проверка и результат |
+| Scenario | Recorded result |
 |---|---|
-| I01 | Текстовая справка Т-Банка за 18.06–18.12.2026 занимает 38 страниц. Распознано 987 операций. Приход 651 157,15 ₽, списания 762 521,56 ₽ до исключения переводов. Обе суммы совпали с итогами документа. |
-| I01, месячная выписка | На 6 страницах получено 167 строк. Нативный и WASI-парсеры дали одинаковые результаты. С независимым разбором PyMuPDF совпали обе даты, время при наличии, сумма по счёту, страница и очищенное описание всех строк. Сверены валовые суммы, включая отдельный кэшбэк, и изменение баланса до копейки. Все 167 возможных повторов найдены при сравнении со справкой в обоих направлениях в памяти. В отдельной базе вымышленная выписка проверена через HTTP с повторяющейся покупкой, отсутствующим временем, подтверждением совпадений, отменой и расхождением на копейку. |
-| Разбор строк | Нативная сборка Rust и модуль WASI дали одинаковые строки. Отдельно проверены все 987 строк по координатам PyMuPDF. Совпали страница, дата и время операции, дата проводки, рублёвая сумма по счёту и описание после одинакового маскирования. Проверка не сохраняет PDF, персональные строки или реквизиты в дистрибутив. |
-| I02–I07 | HTTP-тесты проверили асинхронный импорт, контроль до копейки, повтор ключа, дубликат файла, две одинаковые покупки, ручное совпадение и отмену. В Rust есть тесты переводов в накопления, округления и возврата за прошлый месяц. На вымышленной двухстраничной справке проверены выбор суммы по счёту, перенос текста, пропуск колонтитулов, предпросмотр и применение в браузере. |
-| Закрытие | В браузере пройдены закрытие и пересмотр. На отдельной тестовой БД предварительный расчёт поздней выписки не изменил закрытый снимок. Попытка применения без согласия на пересмотр отклонена. После согласия пересмотр доступен, повтор файла не создаёт ещё одну операцию. |
-| Версии и правила | HTTP-тест проверил параллельную правку разных сущностей, конфликт одной сущности, статус запроса, чтение истории, предпросмотр переразметки, применение выбранных строк и сохранение последующей правки при отмене импорта. |
-| B01–B06 | Проверены 3 800 ₽ сверх плана с кредитом и после, 542,30 ₽ для 13 дней, частичная зарплата, дефицит до поступления и високосный февраль. В Edge подтверждены 83 000 ₽ зарплаты и 30 000 ₽ кредита. |
-| E01–E04 | В Rust проверены варианты покрытия, частичная оплата, закрытие, отмена, ремонт с дефицитом и перенос остатка. В браузере поездка на 3 000 ₽ уменьшила запас с 3 800 до 800 ₽. Проверены повторения, предпросмотр и отмена маршрута на стыке месяцев. |
-| G01–G02 | Сценарии 725 000 и 755 000 ₽ через год, покупка за ранее выделенные деньги и покрытие плана при переходе к факту. В API проверен переход к цели 60 000 ₽ после точного графика взносов. |
-| S01–S02 | 401 до входа и после выхода. SQLx проверил восстановление сводки, событий, счетов и целей, отказ для непустой БД и испорченной копии. В Compose восстановлена зашифрованная копия в пустую БД. Совпали число и сумма 20 000 операций, контрольные хеши их содержимого и данных владельца, число версий 20 017. |
-| Защита импорта | Проверены границы PDF в 200 и 201 страницу, файла в 20 МиБ и на байт больше, таблицы в 50 000 и 50 001 строку, отказ для XLSX с макросом и слишком большой распаковкой. На Windows парсер работает внутри дочернего Node.js с WASI, без каталогов, сокетов и переменных приложения. В Debian применяются seccomp и лимит адресного пространства. Проверен штатный импорт в обеих средах. |
-| Android | Успешны сборки debug и release, 2 теста JUnit, подпись APK v2. На эмуляторе API 37 прошёл Compose UI Test с MockWebServer. Проверены вход, скрытие сумм, возврат к открытому виду, ввод 35,42 ₽, передача −3542 копеек и ключа, обновление сводки и возврат к входу после отзыва сессии. |
-| A02 | На эмуляторе передан тестовый CSV из MediaStore через ACTION_SEND. Приложение отправило содержимое выбранного URI на тестовый сервер с правильным счётом, сохранило имя профиля в запросе, получило предпросмотр и отправило ровно один запрос применения после нажатия кнопки. |
-| A03 | На эмуляторе в защищённое хранилище записан снимок за вчера. При обрыве ответа сводка показала дату и время снимка, скрылся быстрый ввод, прямой вызов сохранения не создал запрос. Реальный переход через полночь и системная разблокировка не моделировались. |
-| A04 | При обрыве ответа после получения расхода повторная отправка с Android содержала исходные тело запроса и ключ. Отдельно проверено, что сервер не создаёт дубликат при повторе ключа. |
-| M01–M04 | Границы 3 419, 3 420, 3 800 и 3 801 ₽ и ночная сцена покрыты тестами. SQLx проверил отсутствие поздравления за перевод, однократное событие зарплаты, неделю на границе февраля и марта, приоритет цели и два одновременных запроса к очереди. |
-| M05–M06 | В Edge обе галереи показали по 7 рисунков. После двух переключений сохранились лето, вечер и сумма. Скрытие сумм проверено на главной, при уменьшении движения отключена анимация. |
-| Веб | Статическая сборка Next.js, Vitest и ручные сценарии через Playwright в Edge. Проверены вход и настройка, навигация, календарь, отчёты, цели, изменение категории покупки, просмотр PDF, платежи, приватность. Повторная проверка в Edge на тестовых данных с дефицитом и частичным учётом охватила 21 ширину от 320 до 2560 пикселей, пять вкладок и оба стиля. Во всех 210 случаях проверены переполнение и перенос основных сумм. Главный экран показывает дневную сумму, ближайшие платежи и свёрнутые итоги месяца. Проверены раскрытие итогов, приватность, выбор покупок, быстрый ввод расхода и предпросмотр PDF с групповым подтверждением совпадений. |
-| Веб-формы и окна | В Edge пройдены вход, оба шага настройки, 5 вкладок и 23 модальных окна. Для «Классики» проверены 360 × 800 и 1893 × 942, для «Манги» — 320 × 680, 390 × 844 и 1366 × 768. Получено 253 снимка с разными состояниями форм. Проверены ширина полей даты, границы окон, доступность закрытия и сохранения при прокрутке, переход от сопоставления колонок к итогам выписки. Телефоны эмулировались с сенсорным вводом. Для имитации клавиатуры высоту уменьшали до 410 пикселей. На физических телефонах эта веб-сборка не проверялась. |
-| Наведение и нажатие | В Edge для светлой и тёмной тем «Классики» и «Манги» проверены 5 вкладок, вход, настройка и 23 окна. По 54 состояния на компьютере и 55 в эмуляции телефона. В каждом состоянии проверялся один пример каждого доступного типа элемента управления. Проверены отклик при наведении и удержании, отсутствие сдвига, сброс при отмене касания, видимость удаления над кнопкой сохранения и сохранение позиции выбранного дня в мобильном календаре. Визуальные проверки используют тестовые данные и отменяют отправку форм. |
+| I01, activity certificate | A 38-page T-Bank certificate covering June 18 through December 18, 2026 yielded 987 transactions. Credits of ₽651,157.15 and debits of ₽762,521.56 before excluding transfers matched the document totals. |
+| I01, monthly statement | Native and WASI readers returned the same 167 rows across six pages. An independent PyMuPDF comparison matched both dates, time where present, account amount, page and cleaned description on every row. Gross totals, cashback and balance changes reconciled to the kopeck. Comparing the overlapping documents in memory found all 167 candidates in both directions. A separate synthetic HTTP test covered repeated purchases, missing times, explicit decisions, undo and a one-kopeck discrepancy. |
+| Row extraction | Native Rust and WASI results agreed. A separate coordinate-based PyMuPDF check matched page, transaction date and time, posting date, ruble amount and equally masked description for all 987 rows. The distribution contains no source PDF, private rows or account details from the check. |
+| I02–I07 | HTTP tests covered asynchronous imports, exact totals, key reuse, file duplicates, identical purchases, manual matches and undo. Rust tests covered savings transfers, rounding and a prior-month refund. A synthetic two-page certificate exercised account-currency selection, wrapped text, headers, footers, preview and application in the browser. |
+| Closing a month | The browser covered closing and reopening. In an isolated database, previewing a late statement preserved the closed snapshot. Applying without consent failed. Reopening worked after confirmation and replaying the file created no extra transaction. |
+| Versions and rules | HTTP checks covered concurrent changes to separate entities, conflicts on the same entity, request status, history, recategorization preview, selective application and retaining later edits during undo. |
+| S01–S02 | Requests returned 401 before sign-in and after logout. SQLx covered restoring dashboards, events, accounts and goals, rejecting a nonempty target and detecting damaged copies. A Compose restore into an empty database preserved the count, sum and content hashes of 20,000 transactions, the owner data hash and all 20,017 revisions. |
+| Reader limits | Checks included 200 versus 201 PDF pages, 20 MiB versus one extra byte, 50,000 versus 50,001 spreadsheet rows, XLSX macros and oversized expansion. On Windows the Node.js WASI child had no application directories, sockets or environment variables. Debian used seccomp and an address-space limit. Normal imports succeeded in both environments. |
 
-## Установка на Windows
+## Budget and goals
 
-Архив x64 распакован в отдельный каталог. Запуск через Windows PowerShell 5.1 с чистой базой прошёл успешно. Главная страница вернула HTTP 200. Пройден сценарий tests/advanced.mjs с вымышленными PDF и проверкой отклонения расхождения на копейку.
+| Scenario | Recorded result |
+|---|---|
+| B01–B06 | Covered ₽3,800 above plan during and after a loan, ₽542.30 over 13 days, partial salary, a shortfall before payday and a leap-year February. Edge confirmed an ₽83,000 salary and ₽30,000 loan payment. |
+| E01–E04 | Rust covered funding choices, partial payment, closing, undo, a repair with a shortfall and carrying a balance forward. A ₽3,000 trip reduced the browser's buffer from ₽3,800 to ₽800. Repetition, preview and cancellation worked across a month boundary. |
+| G01–G02 | Covered one-year projections of ₽725,000 and ₽755,000, spending previously allocated funds and moving from plan to actual spending. The API switched to a ₽60,000 goal after the exact payment schedule. |
+| M01–M04 | Tests exercised ₽3,419, ₽3,420, ₽3,800 and ₽3,801 and the night scene. SQLx covered transfers without congratulations, a single salary event, a week spanning February and March, goal priority and concurrent queue consumers. |
+| M05–M06 | Edge displayed seven drawings per gallery. Season, evening scene and amount survived two switches. Hiding amounts worked on the home screen and reduced motion disabled animation. |
 
-## Производительность
+## Android
 
-Тестовая машина с Intel Core i5-9400F, Docker Desktop, PostgreSQL 17, сборка Rust release, локальный HTTPS Caddy с доверенным тестовым корнем. Контейнеры ограничены в сумме 2 CPU и 3 880 МиБ памяти. База и прокси получили по 0,6 CPU, приложение 0,8 CPU. Это лимиты контейнеров на общей машине.
+Debug and release builds succeeded. Two JUnit tests passed and the APK had a v2 signature. A Compose UI test with MockWebServer on an API 37 emulator covered sign-in, hiding and showing amounts, entering ₽35.42, sending −3,542 kopecks with a request key, refreshing the dashboard and returning to sign-in after session revocation.
 
-В тестовой базе 20 000 операций в одном месяце. После трёх разогревающих запросов выполнены 50 чтений одной сводки с разбором JSON. Измеренный p95 составил 94 мс, предпросмотр PDF на 1 000 вымышленных операций занял 315 мс. В предыдущем прогоне получены 118 и 457 мс соответственно. Это время повторного чтения. Холодный старт и построение сводки после изменения данных могут занимать больше времени. При каждом чтении проверяются сессия и версия владельца. Срок повторного использования ответа ограничен текущей минутой. До оптимизации при одновременной сборке и другом распределении CPU наблюдалось 3,47 с.
+- **A02.** A synthetic CSV arrived from MediaStore through ACTION_SEND. The app sent the selected URI content to the correct account, kept the profile name, received a preview and applied it once after the user tapped the button.
+- **A03.** After a dropped response, the app displayed the date and time of an encrypted snapshot from the previous day. Quick entry disappeared and a direct save made no request. The test did not simulate crossing midnight or unlocking the device.
+- **A04.** When the connection dropped after the expense reached the server, Android retried with the original body and key. A separate server check confirmed that reusing the key created no duplicate.
 
-## Границы проверки
+## Web and Windows
 
-- Тест I01 относится к двум предоставленным шаблонам Т-Банка. Сканирование и OCR не поддерживаются. PDF с другой разметкой, паролем или несовместимой таблицей шрифтов может потребовать CSV. В частности, экспериментальный PDF с таблицей символов, созданной PyMuPDF для Arial, был отклонён дочерним процессом. Полный аудит изоляции и испытания всех повреждённых документов не проводились.
-- A01 и S01 проверены частично на эмуляторе. Передача через «Поделиться» проверялась явным системным интентом с CSV, выбор приложения в меню банка и доставка PDF с телефона не проверялись. Остаются проверка разблокировки на следующий день, гибели процесса при отправке, реальных уведомлений и крупного шрифта с TalkBack. Сценарий A05 с повторным созданием месяца и фактическим списанием целиком на Android не проверен. Физический телефон не использовался. Управление многодневными маршрутами, архивом категорий, версиями и точным графиком удобнее и полнее в веб-клиенте.
-- Взаимодействие двух физических устройств, внешний домен, публичный сертификат и удалённая установка не проверялись. Тестовый HTTPS работает локально. Автоматической синхронизации с банком нет.
-- Анимации построены на исходных иллюстрациях и компактных эффектах. Движение персонажа упрощено. В спорных случаях переводы, сопоставления и исправления после импорта требуют решений владельца.
+The static Next.js build and Vitest passed. Playwright sessions in Edge covered login, setup, navigation, calendar, reports, goals, recategorization, PDF review, payments and privacy.
 
-## Повторение проверок
+- **Responsive layout.** A synthetic deficit and partially tracked month exercised 21 widths from 320 to 2,560 pixels across five tabs and two styles. All 210 combinations were checked for overflow and wrapping of key amounts. Tests covered daily spending, upcoming bills, collapsed and expanded totals, privacy, transaction selection, quick entry and group confirmation of PDF matches.
+- **Forms.** The run covered login, both setup steps, five tabs and 23 dialogs. Classic used 360 × 800 and 1893 × 942. Manga used 320 × 680, 390 × 844 and 1366 × 768. The 253 screenshots captured date inputs, dialog bounds, scrolling to close and save controls, and the transition from column mapping to totals. Touch emulation and a 410-pixel viewport simulated a phone keyboard.
+- **Interaction.** Both themes in both styles covered 54 desktop and 55 emulated mobile states per combination. Samples of available controls were checked for hover and press feedback, stable positions, touch cancellation, visible deletion above save and retention of the selected calendar day. The synthetic checks suppressed form submission.
+- **Windows package.** A clean x64 extraction started with Windows PowerShell 5.1 and a fresh database. The home page returned HTTP 200. The advanced synthetic PDF test rejected a one-kopeck mismatch.
 
-В корне проекта подготовьте каталог output. Для генерации тестовых PDF требуется Python с reportlab и шрифт с кириллицей и знаком рубля. Путь ниже указан для Windows после сборки через Start-Catyq.ps1.
+## Performance
 
-```powershell
-cargo test --locked --manifest-path backend/Cargo.toml
-npm --prefix frontend test
-npm --prefix frontend run build
-python tests/statement_table.py output/table.xlsx
-python tests/synthetic_pdf.py output/bench.pdf
-python tests/statement.py output/fiction.pdf C:/Windows/Fonts/arial.ttf
-python tests/statement.py output/mismatch.pdf C:/Windows/Fonts/arial.ttf --mismatch
-python tests/parse.py backend/target/v2/release/catyq-app.exe output/table.xlsx output/bench.pdf
-python tests/limits.py backend/target/v2/release/catyq-app.exe
-python tests/check_statement.py output/fiction.pdf --expect 2 12300 41235
-```
+An Intel Core i5-9400F machine ran Docker Desktop, PostgreSQL 17, a release Rust build and local HTTPS through Caddy with a trusted test root. The containers shared limits of 2 CPUs and 3,880 MiB. PostgreSQL and Caddy each received 0.6 CPU and the app received 0.8 CPU.
 
-Для повторения I01 из корня исходного проекта выполните следующую команду, подставив путь к оригиналу. Она сравнивает строки двух сборок в памяти. В выводе только число операций и итоги в копейках. Сервер и база не нужны. Для других документов уберите `--expect` и три числа.
+The database held 20,000 transactions in one month. After three warm-up requests, 50 reads of the same dashboard including JSON parsing yielded a p95 of **94 ms**. Previewing a synthetic 1,000-row PDF took **315 ms**. A prior run measured 118 ms and 457 ms respectively. Before optimization, with a concurrent build and different CPU allocation, the dashboard took 3.47 seconds.
 
-```powershell
-python tests/check_statement.py "D:/путь/Справка о движении средств.pdf" --expect 987 65115715 76252156
-```
+The server checks the session and owner revision on each read and reuses a response only within the current minute. Cold starts and the first read after a write can take longer.
 
-Для проверки вёрстки в отдельном окне PowerShell запустите `python -m http.server 8795 --bind 127.0.0.1 --directory frontend/out-v2`. В корне проекта выполните команды ниже. Сценарий подменяет ответы API тестовыми данными, реальный сервер не требуется. Он проверяет 210 сочетаний вкладки, ширины и стиля и сохраняет 253 снимка в `output/playwright/dialogs`. Цикл ниже запускает дополнительную проверку наведения, нажатия и сенсорного ввода. Примеры для каждого вида элемента управления сохраняются в `output/playwright/states`.
+## Remaining limits
 
-```powershell
-npx --package @playwright/cli playwright-cli -s=catyqgrid open about:blank --browser=msedge
-npx --package @playwright/cli playwright-cli -s=catyqgrid run-code --filename tests/responsive.mjs
-foreach ($mode in "classic-light", "classic-dark", "manga-light", "manga-dark") {
-    npx --package @playwright/cli playwright-cli -s=catyqgrid goto "about:blank#$mode"
-    npx --package @playwright/cli playwright-cli -s=catyqgrid run-code --filename tests/responsive.mjs
-}
-npx --package @playwright/cli playwright-cli -s=catyqgrid close
-```
-
-Для тестов SQLx задайте DATABASE_URL отдельной PostgreSQL с CREATEDB и BACKUP_KEY_FILE с отдельным ключом из 32 случайных байтов. Выполните `cargo test --manifest-path backend/Cargo.toml -p catyq-app -- --ignored`. Для Android из каталога android с запущенным тестовым эмулятором выполните `.\gradlew.bat testDebugUnitTest connectedDebugAndroidTest`.
-
-Для каждого HTTP-сценария поднимите отдельную пустую тестовую установку. Укажите CATYQ_TEST_API вида http://127.0.0.1:8788/api/v1/ и CATYQ_TEST_PASSWORD. Проверки записывают данные. Не запускайте на личной базе.
-
-```powershell
-node tests/smoke.mjs
-node tests/advanced.mjs output/fiction.pdf output/mismatch.pdf
-node tests/benchmark.mjs output/bench.pdf
-```
+- I01 covers two supplied T-Bank text layouts. Scans and OCR are unsupported. Password protection, other layouts or incompatible font tables may require CSV. The reader rejected one experimental PDF with an Arial character map generated by PyMuPDF. Isolation and damaged inputs have not had an exhaustive audit.
+- A01 and S01 received partial emulator coverage. Sharing used an explicit CSV intent. The bank's share menu, PDF delivery from a phone, next-day unlock, process death during a write, real notifications, large text with TalkBack and the full A05 month recreation and payment flow remain unverified. Multi-day routes, category archives, revision history and exact schedules have fuller support on the web.
+- No physical phone, two-device interaction, external domain, public certificate or remote installation was tested. HTTPS ran locally. There is no automatic bank synchronization.
+- Animations use the supplied illustrations and simplified character motion. The owner still needs to resolve ambiguous transfers, matches and post-import edits.

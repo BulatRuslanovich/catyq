@@ -16,14 +16,15 @@ copyfile("android/app/build/outputs/apk/release/app-release.apk", apk)
 common = ["README.md", "Start-Catyq.ps1", "docs/*.md", "fixtures/example.csv",
           "deploy/windows/package*.json","docs/Onest-LICENSE.txt"]
 source = common + [
+    "Makefile", "ROADMAP.md", ".github/workflows/checks.yml", "tests/requirements.txt",
     ".env.example", ".dockerignore", ".gitignore", "personal-finance-spec.md",
     "Catyq*.png", "Catyq.html", "compose.yaml", "deploy/init.sh", "deploy/Dockerfile",
     "deploy/Caddyfile", "deploy/package.py", "tests/*.mjs", "tests/*.py",
     "backend/Cargo.lock", "backend/Cargo.toml", "backend/crates/**/*.toml",
     "backend/crates/**/*.rs","backend/crates/**/*.cjs", "backend/crates/**/*.sql", "backend/crates/app/openapi.json",
-    "frontend/package*.json", "frontend/next.config.mjs", "frontend/tsconfig.json",
-    "frontend/app/*", "frontend/public/*.webp", "frontend/public/favicon.ico",
-    "android/gradlew*", "android/gradle/wrapper/*", "android/gradle.properties",
+    "frontend/package*.json", "frontend/*.mjs", "frontend/tsconfig.json",
+    "frontend/app/**/*.ts", "frontend/app/**/*.tsx", "frontend/app/**/*.css", "frontend/public/*.webp", "frontend/public/favicon.ico",
+    "android/gradlew*", "android/gradle/wrapper/*", "android/gradle/gradle-daemon-jvm.properties", "android/gradle.properties",
     "android/settings.gradle.kts", "android/app/build.gradle.kts", "android/app/src/**/*.kt",
     "android/app/src/**/*.xml", "android/app/src/**/*.webp",
 ]

@@ -3,6 +3,7 @@ package ru.catyq.app
 import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
+import androidx.core.content.edit
 import androidx.datastore.preferences.core.*
 import java.time.*
 import org.json.JSONObject
@@ -97,9 +98,8 @@ class Reminder : BroadcastReceiver() {
                 .setVisibility(Notification.VISIBILITY_SECRET)
                 .build(),
         )
-        c.getSharedPreferences("alerts", 0)
-            .edit()
-            .putString(key, LocalDate.now().toString())
-            .apply()
+        c.getSharedPreferences("alerts", 0).edit {
+            putString(key, LocalDate.now().toString())
+        }
     }
 }

@@ -1,0 +1,96 @@
+# Development checks
+
+Run commands from the repository root unless a step changes directories. [GitHub Actions](../.github/workflows/checks.yml) runs checks on pull requests, pushes to main and manual dispatch. The standard suite uses synthetic data and temporary credentials.
+
+## Linux setup
+
+Install Git, GNU Make, Bash, stable Rust with rustfmt and Clippy, a C compiler, Node.js 24 with npm, Python 3.11+ with venv, Docker with Compose and DejaVu Sans. Set `CATYQ_TEST_FONT` to a TTF with Cyrillic and the ruble sign if the font lives elsewhere.
+
+```bash
+make help
+make setup
+make check
+make test-db
+make smoke
+```
+
+`make setup` installs the web dependencies from the lockfile and creates `output/venv`. To use your own Python environment, install `tests/requirements.txt` there and run `make PYTHON=/path/to/python smoke`.
+
+| Target | Coverage |
+|---|---|
+| `make rust-check` | Formatting, Clippy with warnings treated as errors, and Rust tests |
+| `make web-check` | ESLint, Prettier, TypeScript, Vitest and the static Next.js export under `frontend/out-v2` |
+| `make deploy-check` | Installer syntax, Compose configuration with dummy settings, and HTTP test configuration guards, documentation links and JSON examples |
+| `make check` | All three groups above |
+| `make test-db` | SQLx recovery and concurrent event tests |
+| `make smoke` | Parser limits, XLSX, CSV, both T-Bank PDF layouts, mismatched totals, conflicts, retries, undo and recovery |
+| `make benchmark` | A separate 20,000-entry development benchmark. The local debug build differs from the release environment in the [acceptance report](acceptance.md) |
+| `make android-check` | JUnit, Android Lint and debug builds of the app and instrumentation APKs |
+| `make layout` | Chromium checks across five tabs, dialogs, screen widths and interaction states |
+
+## Database isolation
+
+For `test-db`, `smoke` and `benchmark`, [tests/run.py](../tests/run.py) starts a separate PostgreSQL 17 container for each scenario with temporary storage and a random port on 127.0.0.1. The runner generates credentials, starts a loopback-only test server when required and stops the container after each test. The HTTP tests write data. Never point them at a personal installation.
+
+The recovery scenario restores the first automatic backup into an empty database. It tests rejection of a wrong key, runs a trial restore and compares all seven tables after restoring a later backup to another fresh database.
+
+The SQLx group skips `check_local_statement_overlap`. To run that optional check locally, set `CATYQ_TEST_CERTIFICATE` and `CATYQ_TEST_MONTHLY` to two PDFs for the same account where the certificate covers the full monthly statement. Keep these documents out of CI.
+
+```bash
+cargo test --manifest-path backend/Cargo.toml -p catyq-app check_local_statement_overlap -- --ignored
+```
+
+## Browser and Android tests
+
+After `make web-check`, use the project's pinned Playwright version to install Chromium. Minimal Linux installations may also require system libraries.
+
+```bash
+frontend/node_modules/.bin/playwright install chromium --only-shell
+make layout
+```
+
+Keep port 8795 free. Playwright starts a local server, mocks the API and writes screenshots under `output/playwright` when run from the project root.
+
+For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `ANDROID_HOME`. CI builds the instrumentation APK. To run the UI tests, start a test emulator and run `./gradlew connectedDebugAndroidTest` from `android`.
+
+## Windows PowerShell
+
+```powershell
+cargo fmt --manifest-path backend/Cargo.toml --all --check
+cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets --locked -- -D warnings
+cargo test --manifest-path backend/Cargo.toml --workspace --locked
+npm ci --prefix frontend
+npm --prefix frontend run lint
+npm --prefix frontend run format:check
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+node --test tests/config.test.mjs tests/docs.test.mjs
+.\android\gradlew.bat -p android testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+```
+
+Use Linux or WSL with Docker for the isolated HTTP runner. It uses the native Linux executable. [Start-Catyq.ps1](../Start-Catyq.ps1) also builds a WASI reader for Windows and starts local PostgreSQL. Pass a new `-DataDirectory` for manual testing.
+
+## Windows reader checks
+
+After building with the Windows script, create `output`, install Python dependencies and select a suitable font. The examples use Arial.
+
+```powershell
+New-Item -ItemType Directory -Force output
+python -m pip install -r tests/requirements.txt
+python tests/statement_table.py output/table.xlsx
+python tests/synthetic_pdf.py output/bench.pdf
+python tests/statement.py output/fiction.pdf C:/Windows/Fonts/arial.ttf
+python tests/statement.py output/mismatch.pdf C:/Windows/Fonts/arial.ttf --mismatch
+python tests/statement.py output/monthly.pdf C:/Windows/Fonts/arial.ttf --monthly
+python tests/statement.py output/monthly-bad.pdf C:/Windows/Fonts/arial.ttf --monthly --mismatch
+python tests/parse.py backend/target/v2/release/catyq-app.exe output/table.xlsx output/bench.pdf
+python tests/limits.py backend/target/v2/release/catyq-app.exe
+python tests/check_statement.py output/fiction.pdf --expect 2 12300 41235
+```
+
+To reproduce I01 locally, supply the original certificate path. This compares the native and WASI rows in memory and prints only counts and totals in kopecks. It requires no server or database. Omit `--expect` and the three values when checking another document.
+
+```powershell
+python tests/check_statement.py "D:/private/certificate.pdf" --expect 987 65115715 76252156
+```

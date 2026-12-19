@@ -20,7 +20,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.*
@@ -146,20 +145,20 @@ val moods =
         "Цель достигнута",
         "Сладких снов",
     )
-val mangaLocal = staticCompositionLocalOf { true }
-val privateLocal = staticCompositionLocalOf { false }
+val LocalManga = staticCompositionLocalOf { true }
+val LocalPrivacy = staticCompositionLocalOf { false }
 
-@Composable fun amount(n: Long) = if (privateLocal.current) "••••" else money(n)
+@Composable fun amount(n: Long) = if (LocalPrivacy.current) "••••" else money(n)
 
 @Composable
-fun Heading(s: String, size: Int = 18, mod: Modifier = Modifier) {
+fun Heading(s: String, modifier: Modifier = Modifier, size: Int = 18) {
     Text(
         s,
-        mod,
+        modifier,
         fontSize = size.sp,
         lineHeight = (size + 5).sp,
         fontWeight = FontWeight.Black,
-        fontStyle = if (mangaLocal.current || s == "Catyq") FontStyle.Italic else FontStyle.Normal,
+        fontStyle = if (LocalManga.current || s == "Catyq") FontStyle.Italic else FontStyle.Normal,
     )
 }
 
@@ -182,7 +181,7 @@ fun Section(s: String) {
         Heading(s)
         Spacer(Modifier.width(10.dp))
         val c = LocalContentColor.current
-        if (mangaLocal.current)
+        if (LocalManga.current)
             Canvas(Modifier.weight(1f).height(14.dp)) {
                 var x = 0f
                 while (x < size.width) {
@@ -246,12 +245,12 @@ fun Action(label: String, fn: () -> Unit) {
     Button(
         fn,
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 3.dp),
-        shape = RoundedCornerShape(if (mangaLocal.current) 0.dp else 22.dp),
+        shape = RoundedCornerShape(if (LocalManga.current) 0.dp else 22.dp),
     ) {
         Text(
             label,
             fontWeight = FontWeight.Bold,
-            fontStyle = if (mangaLocal.current) FontStyle.Italic else FontStyle.Normal,
+            fontStyle = if (LocalManga.current) FontStyle.Italic else FontStyle.Normal,
         )
     }
 }
@@ -274,14 +273,6 @@ fun Choices(options: List<String>, chosen: String, set: (String) -> Unit) {
 }
 
 @Composable
-fun Pic(name: String, desc: String?, mod: Modifier) {
-    val context = LocalContext.current
-    val res =
-        remember(name) { context.resources.getIdentifier(name, "drawable", context.packageName) }
-    if (res != 0) Image(painterResource(res), desc, mod, contentScale = ContentScale.Crop)
-}
-
-@Composable
 fun Hero(
     d: JSONObject,
     index: Int,
@@ -294,7 +285,7 @@ fun Hero(
 ) {
     val isHome = index == 0
     val free = d.optLong("free")
-    val deficit = free < 0 && !privateLocal.current
+    val deficit = free < 0 && !LocalPrivacy.current
     val price =
         amount(
             when (index) {
@@ -306,7 +297,7 @@ fun Hero(
         )
     val date = LocalDate.parse(d.getString("today"))
     val scene =
-        if (privateLocal.current || d.optBoolean("stale")) 0 else reaction ?: d.optInt("mood")
+        if (LocalPrivacy.current || d.optBoolean("stale")) 0 else (reaction ?: d.optInt("mood")).takeIf { it in moods.indices } ?: 0
     val h = d.optInt("hour")
     val time =
         when (h) {
@@ -317,25 +308,25 @@ fun Hero(
         }
     val image =
         when (index) {
-            1 -> "m2"
-            2 -> "m7"
-            3 -> "m5"
-            4 -> "m3"
-            else -> if (art) "m$scene" else "c$scene${date.monthValue%12/3}$time"
+            1 -> R.drawable.m2
+            2 -> R.drawable.m7
+            3 -> R.drawable.m5
+            4 -> R.drawable.m3
+            else -> sceneDrawable(art, scene, date.monthValue % 12 / 3, time)
         }
     val c = LocalContentColor.current
     val visible =
         show &&
-            (isHome || mangaLocal.current) &&
+            (isHome || LocalManga.current) &&
             LocalDensity.current.fontScale <= 1.05f &&
             price.length <= 10
-    val shape = RoundedCornerShape(if (mangaLocal.current) 0.dp else 16.dp)
+    val shape = RoundedCornerShape(if (LocalManga.current) 0.dp else 16.dp)
     Box(
         Modifier.fillMaxWidth()
             .heightIn(min = if (isHome) 174.dp else 110.dp)
             .clip(shape)
             .then(
-                if (mangaLocal.current) Modifier.border(2.dp, c)
+                if (LocalManga.current) Modifier.border(2.dp, c)
                 else Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
             )
     ) {
@@ -360,7 +351,7 @@ fun Hero(
                 }
                 Pic(
                     image,
-                    if (isHome && !privateLocal.current) moods[scene] else null,
+                    if (isHome && !LocalPrivacy.current) moods[scene] else null,
                     Modifier.align(Alignment.CenterEnd)
                         .fillMaxHeight()
                         .fillMaxWidth(if (isHome) .48f else .38f)
@@ -380,7 +371,7 @@ fun Hero(
                         }
                         .clickable { gallery() },
                 )
-                if (isHome && reaction != null && !privateLocal.current) {
+                if (isHome && reaction != null && !LocalPrivacy.current) {
                     Text(
                         if (reaction == 2) "₽   ₽   ₽" else "✦    ✦    ✦",
                         Modifier.align(Alignment.TopEnd)
@@ -407,7 +398,7 @@ fun Hero(
                         else "Сегодня · " + dateLabel(date.toString())
                 }
             )
-            Heading(price, if (price.length <= 6) 40 else 27)
+            Heading(price, size = if (price.length <= 6) 40 else 27)
             if (isHome) {
                 Caption(
                     if (deficit) "Расходы и резервы выше бюджета"
@@ -455,7 +446,7 @@ fun Catyq(vm: Model) {
     val uri by vm.file.collectAsState()
     val previewBatch by vm.batch.collectAsState()
     val d = data
-    CompositionLocalProvider(mangaLocal provides manga, privateLocal provides private) {
+    CompositionLocalProvider(LocalManga provides manga, LocalPrivacy provides private) {
         MaterialTheme(colorScheme = palette) {
             Surface(Modifier.fillMaxSize()) {
                 if (!ready) {
@@ -467,7 +458,7 @@ fun Catyq(vm: Model) {
                             .verticalScroll(rememberScrollState())
                             .padding(20.dp)
                     ) {
-                        Heading("Catyq", 38)
+                        Heading("Catyq", size = 38)
                         if (d == null) {
                             var url by remember { mutableStateOf(vm.url) }
                             var pw by remember { mutableStateOf("") }
@@ -676,8 +667,8 @@ fun Catyq(vm: Model) {
                             ) {
                                 Heading(
                                     if (page == 0) "Catyq" else titles[page],
-                                    24,
                                     Modifier.weight(1f),
+                                    size = 24,
                                 )
                                 IconButton({ vm.setting("private", !private) }) {
                                     Icon(
@@ -732,7 +723,7 @@ fun Catyq(vm: Model) {
                                     .verticalScroll(rememberScrollState())
                                     .padding(horizontal = 20.dp)
                             ) {
-                                Heading(sheet, 24)
+                                Heading(sheet, size = 24)
                                 if (private && sheet != "Маскот")
                                     Action("Показать суммы") { vm.setting("private", false) }
                                 else

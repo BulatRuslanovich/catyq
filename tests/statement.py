@@ -40,7 +40,8 @@ def monthly(target, font, discrepancy=False):
             if text:
                 p.drawString(x, 842-y, text)
 
-    p.setFont("Bank", 7.5)
+    # Keep balance dates inside the first column with both DejaVu Sans and Arial.
+    p.setFont("Bank", 6)
     row(40, "Баланс на 01.12.26", "", "1 000.00 ₽")
     row(60, "• Поступления", "", "123.00 ₽")
     row(80, "• Расходы", "", "- 824.70 ₽")
@@ -51,7 +52,7 @@ def monthly(target, font, discrepancy=False):
     row(200, "02.12.26", "03.12.26", "Супермаркет", "412.35 ₽", "412.35 ₽")
     row(211, "", "", "Тест")
     p.showPage()
-    p.setFont("Bank", 7.5)
+    p.setFont("Bank", 6)
     row(42, "02.12.26", "03.12.26", "Супермаркет Тест", "412.35 ₽", "412.35 ₽")
     row(62, "04.12.26 08:30", "04.12.26", "Пополнение", "+123.00 ₽", "+123.00 ₽")
     row(82, "31.12.26", "31.12.26", "Кэшбэк", "+10.00 ₽", "+10.01 ₽" if discrepancy else "+10.00 ₽")

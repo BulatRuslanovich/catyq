@@ -381,7 +381,10 @@ async fn endpoint(
                         d["stale"] = json!(true)
                     }
                 }
-                d["backup_stale"] = json!(backup::stale(&pool).await?);
+                let dir = env::var_os("BACKUP_DIR").map(std::path::PathBuf::from);
+                let (stale, verified) = backup::status(&pool, dir.as_deref()).await?;
+                d["backup_stale"] = json!(stale);
+                d["backup_verified_at"] = json!(verified);
                 d["imports"]=json!(sqlx::query_scalar::<_,Value>("select jsonb_build_object('id',id,'account',account,'applied',applied,'created',created,'count',jsonb_array_length(data->'rows')) from batches where applied or created>now()-interval '24 hours' order by created desc limit 25").fetch_all(&pool).await?);
                 d
             }
@@ -746,6 +749,9 @@ async fn endpoint(
     }
     reactions::record(&mut db, &old, &b, today).await?;
     db.commit().await?;
+    if path == "setup" {
+        backup::SETUP_DONE.notify_one();
+    }
     Ok(Json(json!({"version":version+1})).into_response())
 }
 mod backup;
@@ -765,20 +771,17 @@ fn main() {
         .block_on(server())
 }
 async fn server() {
-    match env::args().nth(1).as_deref() {
-        Some("hash") => {
-            let mut p = String::new();
-            std::io::stdin().read_line(&mut p).unwrap();
-            assert!(p.trim_end().chars().count() >= 12, "Минимум 12 символов");
-            println!(
-                "{}",
-                Argon2::default()
-                    .hash_password(p.trim_end().as_bytes(), &SaltString::generate(&mut OsRng))
-                    .unwrap()
-            );
-            return;
-        }
-        _ => {}
+    if env::args().nth(1).as_deref() == Some("hash") {
+        let mut p = String::new();
+        std::io::stdin().read_line(&mut p).unwrap();
+        assert!(p.trim_end().chars().count() >= 12, "Минимум 12 символов");
+        println!(
+            "{}",
+            Argon2::default()
+                .hash_password(p.trim_end().as_bytes(), &SaltString::generate(&mut OsRng))
+                .unwrap()
+        );
+        return;
     }
     tracing_subscriber::fmt::init();
     let db = PgPool::connect(&env::var("DATABASE_URL").expect("DATABASE_URL"))
@@ -807,8 +810,17 @@ async fn server() {
         );
         return;
     }
-    if let Ok(dir) = env::var("BACKUP_DIR") {
-        tokio::spawn(backup::daily(db.clone(), dir.into()));
+    if env::args().nth(1).as_deref() == Some("verify-backup") {
+        let dir = env::var("BACKUP_DIR").expect("BACKUP_DIR");
+        if backup::verify_latest(&db, std::path::Path::new(&dir))
+            .await
+            .is_err()
+        {
+            eprintln!("Не удалось проверить последнюю резервную копию");
+            std::process::exit(1);
+        }
+        println!("Пробное восстановление успешно");
+        return;
     }
     let hash =
         std::fs::read_to_string(env::var("PASSWORD_FILE").unwrap_or_else(|_| "owner.hash".into()))
@@ -820,10 +832,15 @@ async fn server() {
         .await
         .unwrap();
     sqlx::query("update import_jobs set finished=true,error='Обработка прервана. Загрузите файл повторно' where not finished").execute(&db).await.unwrap();
+    if let Ok(dir) = env::var("BACKUP_DIR") {
+        tokio::spawn(backup::daily(db.clone(), dir.into()));
+    }
     let pool = db.clone();
     tokio::spawn(async move {
         loop {
-            let _ = maintenance(&pool).await;
+            if maintenance(&pool).await.is_err() {
+                eprintln!("Ошибка фонового обслуживания");
+            }
             tokio::time::sleep(Duration::from_secs(60)).await
         }
     });
