@@ -8,6 +8,12 @@ For a quick start, enter the full balance on your main card and, optionally, the
 
 On **Сегодня**, the top card shows how much you can still spend today and the days until payday. Below that, check card and savings balances, the **На кредит** portion of the reserve, unpaid bills and the budget for the period. If no payday is set, the period ends on the last day of the month. Select **Как посчитано** to see all balances and the full reserve used in the calculation.
 
+## Undo the last change
+
+Open **Ещё → Отменить последнее действие** in the browser or Android app. Check the time, the operation or number of affected entries and the amounts where applicable. The arrow goes from the amount after the change to the amount that will be restored, both measured at the time of the change. Use **Подтвердить отмену** to apply it or close the dialog to keep the current budget.
+
+One undo is available across all devices and months after a budget change. A new change replaces it. If the budget has changed on another device, refresh and check the new preview. Initial setup, account sign-in and device settings are outside this command. Undoing a change creates a new revision and clears the undo option. It does not reverse a payment at the bank.
+
 ## Setting aside money
 
 In **Сегодня → Резерв**, enter the full reserve. You can leave it unassigned or split it into **Финансовая подушка**, **На кредит** and your own goals. For example, ₽30,000 for emergencies, ₽15,000 for a holiday and ₽5,000 unassigned make a ₽50,000 reserve. Only the ₽50,000 total is excluded from daily spending. **Цели** shows the same goals. The reserve editor shows how much is left in each goal after spending.

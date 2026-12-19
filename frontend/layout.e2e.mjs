@@ -463,3 +463,34 @@ test("browser reminders are opt-in, private and deduplicated", async ({
   await expect(page.getByText("Завтра · Кредит")).toBeVisible();
   expect(await notifications()).toBe(body);
 });
+
+test("undo shows the latest change and writes only on confirmation", async ({ page }) => {
+  const before = JSON.parse(readFileSync(new URL("../fixtures/api/before.json", import.meta.url)));
+  const after = sampleReport();
+  const writes = [];
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("/dashboard"))
+      return route.fulfill({ json: writes.length ? { ...before, version: 3 } : after });
+    if (path.endsWith("/undo")) {
+      writes.push({ body: req.postDataJSON(), key: req.headers()["idempotency-key"] });
+      return route.fulfill({ json: { version: 3 } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/");
+  await page.locator("nav button").last().click();
+  const undo = page.getByRole("button", { name: /Отменить последнее действие/ });
+  await undo.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Test shop");
+  await expect(dialog).toContainText("964,58 ₽ → 1 000 ₽");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(writes).toHaveLength(0);
+  await undo.click();
+  await dialog.getByRole("button", { name: "Подтвердить отмену" }).click();
+  await expect(undo).toBeDisabled();
+  expect(writes).toEqual([{ body: { version: 2, data: {} }, key: expect.any(String) }]);
+});

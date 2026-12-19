@@ -117,3 +117,24 @@ test("comparison totals match the daily net spending series", async () => {
   data.selected.daily[0]++;
   expect(comparison.safeParse(data).success).toBe(false);
 });
+
+test("undo sends the preview version and keeps the key on retry", async () => {
+  const after = dashboard.parse(example("after"));
+  if (after.setup || !after.undo) throw Error("Missing undo preview");
+  expect(after.undo.operation?.name).toBe("Test shop");
+  expect(after.undo.amounts[0]).toMatchObject({ from: 96458, to: 100000 });
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValueOnce(new TypeError("disconnected"))
+    .mockResolvedValueOnce(Response.json({ version: null }))
+    .mockResolvedValueOnce(Response.json({ version: 3 }));
+  const payload = { version: after.version, data: {} };
+  await expect(
+    saveChange("undo", payload, "POST", "undo-key"),
+  ).resolves.toEqual({ version: 3 });
+  expect(fetcher.mock.calls[0]).toEqual(fetcher.mock.calls[2]);
+  expect(fetcher.mock.calls[0][1]).toMatchObject({
+    headers: { "Idempotency-Key": "undo-key" },
+    body: JSON.stringify(payload),
+  });
+});

@@ -102,3 +102,14 @@ test("comparison returns integer daily amounts for two months", () => {
   d.selected.daily[0] = 0.1;
   assert.throws(check, /comparison/);
 });
+
+test("Undo requires a version and reports the restored balances", () => {
+  const after = fixture("after");
+  dashboard(after);
+  checkRequest("POST", "undo", { version: after.version, data: {} });
+  checkResponse("POST", "undo", 200, { version: after.version + 1 });
+  checkResponse("POST", "undo", 409, fixture("conflict"));
+  assert.throws(() => checkRequest("POST", "undo", { data: {} }));
+  delete after.undo.amounts[0].to;
+  assert.throws(() => dashboard(after));
+});

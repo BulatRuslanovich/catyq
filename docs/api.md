@@ -42,9 +42,21 @@ The selected period includes up to ten positive net spending groups in `merchant
 
 Dashboard `upcoming` entries cover outstanding payments due today through 30 days ahead in the owner's time zone, independent of the displayed month. Each entry contains the plan item ID, name, date, days until due and outstanding amount in kopecks.
 
+### Undo a budget change
+
+The optional `undo` object on the [dashboard after a purchase](../fixtures/api/after.json) describes the single reversible change at that revision. `amounts` shows the effect of undo in kopecks, with `from` and `to` evaluated on the day of the change. Null means no known balance. An empty list is valid for edits that leave balances unchanged. The preview is global to the owner, even when viewing a different month.
+
+After confirmation send `POST /undo` with `X-Catyq: 1`, a unique `Idempotency-Key` and the displayed dashboard version.
+
+```json
+{"version":2,"data":{}}
+```
+
+The example restores the purchase amount and returns `{"version":3}`. An outdated version returns HTTP 409. An unavailable undo returns HTTP 422. Retry only with the same request and key. Setup and previews do not create an undo. Automatic monthly plan creation advances the budget revision and invalidates a prior undo.
+
 ### Save and retry
 
-Send the dashboard `version` that was current when the user opened the form. Use a fresh `Idempotency-Key` for each change. The server requires it on transaction creation and apply requests. Keep the same HTTP method, path, month, body bytes and key for every retry. A successful response contains the committed revision.
+Send the dashboard `version` that was current when the user opened the form. Use a fresh `Idempotency-Key` for each change. The server requires it for new transactions, reserve spending, import application and undoing the latest budget change. Keep the same HTTP method, path, month, body bytes and key for every retry. A successful response contains the committed revision.
 
 The shared [budget before the purchase](../fixtures/api/before.json) has revision 1. Send this [expense](../fixtures/api/expense.json) to `POST /transactions?month=2026-12` with `X-Catyq: 1` and a unique key. The amount is −₽35.42.
 

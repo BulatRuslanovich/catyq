@@ -120,7 +120,7 @@ pub async fn execute(
     if key.is_empty()
         && (matches!(
             path.as_str(),
-            "transactions" | "loan-payment" | "reserve-expense"
+            "undo" | "transactions" | "loan-payment" | "reserve-expense"
         ) || path.ends_with("/apply"))
     {
         return Err(Error::new(422, "Нужен ключ операции").at("Idempotency-Key"));
@@ -143,6 +143,7 @@ pub async fn execute(
     if matches!(
         parts.as_slice(),
         ["setup"]
+            | ["undo"]
             | ["setup", "preview"]
             | ["budget", "preview"]
             | ["reconcile"]
@@ -229,7 +230,12 @@ pub async fn execute(
             }
         }};
     }
+    let reversible = !preview && path != "undo" && !old.accounts.is_empty();
+    if reversible {
+        undo::capture(&mut db, &parts).await?;
+    }
     match parts.as_slice() {
+        ["undo"] => undo::restore(&mut db, &mut b, version).await?,
         ["setup"] | ["setup", "preview"] if b.accounts.is_empty() => {
             let first_plan = data.get("first_plan").cloned();
             b = from_value(data)?;
@@ -571,7 +577,10 @@ pub async fn execute(
     if update_plan {
         b.plans.insert(m.clone(), p);
     }
-    b.apply_funding()?;
+    // An inverse write already contains the original allocations.
+    if path != "undo" {
+        b.apply_funding()?;
+    }
     if preview {
         let view = if quick { ym(today) } else { m.clone() };
         return Ok(Json(b.dashboard(&view, today, now.hour())?).into_response());
@@ -580,7 +589,12 @@ pub async fn execute(
     if path.ends_with("/close") && path.starts_with("plans/") {
         history::close(&mut db, &b, &m, today, now.hour(), version + 1).await?
     }
-    reactions::record(&mut db, &old, &b, today).await?;
+    if reversible {
+        undo::describe(&mut db, &parts, &old, &b, today).await?;
+    }
+    if path != "undo" {
+        reactions::record(&mut db, &old, &b, today).await?;
+    }
     db.commit().await?;
     timer.committed("changes");
     Ok(Json(Receipt {

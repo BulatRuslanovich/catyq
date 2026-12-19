@@ -438,6 +438,23 @@
   "unassigned": 0,
   "unknown_accounts": 0,
   "variable": 16458,
+  "undo": {
+    "description": "Удалить добавленную операцию",
+    "created": "2026-12-19T10:00:00Z",
+    "transactions": 1,
+    "amounts": [
+      {
+        "label": "Test",
+        "from": 96458,
+        "to": 100000
+      }
+    ],
+    "operation": {
+      "name": "Test shop",
+      "date": "2026-12-02",
+      "amount": -3542
+    }
+  },
   "version": 2,
   "day_budget": {
     "days": 13,

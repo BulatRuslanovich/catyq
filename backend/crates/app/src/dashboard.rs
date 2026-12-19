@@ -143,6 +143,16 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
         }
         return Ok(Json(report).into_response());
     }
+    let undo: Option<Value> = if path == "dashboard" {
+        sqlx::query_scalar(
+            "select preview from last_change where version=? and preview is not null",
+        )
+        .bind(version)
+        .fetch_optional(&mut *db)
+        .await?
+    } else {
+        None
+    };
     db.commit().await?;
     timer.committed("dashboard");
     if path == "reports"
@@ -161,6 +171,9 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     // Legacy frozen months predate the daily allowance. Never recompute them from live data.
     if d.get("day_budget").is_none() && !b.accounts.is_empty() {
         d["day_budget"] = Value::Null;
+    }
+    if let Some(info) = undo {
+        d["undo"] = info;
     }
     d["version"] = json!(version);
     d["book"] = json!(b);

@@ -184,6 +184,20 @@ export const dayBudget = z.object({
   late: z.array(budgetEntry),
 });
 export const report = common.extend({
+  undo: z
+    .object({
+      description: text.min(1),
+      created: z.iso.datetime({ offset: true }),
+      month: text.optional(),
+      transactions: money.nonnegative(),
+      operation: z
+        .object({ name: text, date: z.iso.date(), amount: money })
+        .optional(),
+      amounts: z.array(
+        z.object({ label: text, from: money.nullable(), to: money.nullable() }),
+      ),
+    })
+    .optional(),
   setup: z.literal(false).optional(),
   server_date: z.iso.date(),
   days: money.min(1).max(31),

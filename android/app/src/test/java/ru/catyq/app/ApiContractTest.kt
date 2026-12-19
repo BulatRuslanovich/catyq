@@ -28,6 +28,15 @@ class ApiContractTest {
     }
 
     @Test
+    fun undoPreviewMatchesTheDisplayedRevision() {
+        assertNull(ApiContract.dashboard(fixture("before")).undo)
+        val info = requireNotNull(ApiContract.dashboard(fixture("after")).undo)
+        assertEquals("Test shop", info.operation?.name)
+        assertEquals(96458L, info.amounts.single().from)
+        assertEquals(100000L, info.amounts.single().to)
+    }
+
+    @Test
     fun loanReserveUsesRemainingFundsOnly() {
         val budget = ApiContract.dashboard(fixture("payday"))
         assertEquals(0L, budget.copy(goals = emptyList()).loanReserve)

@@ -2982,6 +2982,66 @@
           }
         }
       }
+    },
+    "/undo": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "description": "Reverse the latest budget change at the displayed version once. Check dashboard.undo before confirming. Replays with the same key return the original receipt."
+      }
     }
   },
   "components": {
@@ -3899,6 +3959,9 @@
                     }
                   }
                 }
+              },
+              "undo": {
+                "$ref": "#/components/schemas/UndoPreview"
               }
             }
           },
@@ -4784,6 +4847,89 @@
                 }
               }
             ]
+          }
+        }
+      },
+      "UndoPreview": {
+        "type": "object",
+        "required": [
+          "description",
+          "created",
+          "transactions",
+          "amounts"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "transactions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "from": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Kopecks"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "to": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Kopecks"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          },
+          "operation": {
+            "type": "object",
+            "required": [
+              "name",
+              "date",
+              "amount"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "amount": {
+                "$ref": "#/components/schemas/Kopecks"
+              }
+            }
           }
         }
       }

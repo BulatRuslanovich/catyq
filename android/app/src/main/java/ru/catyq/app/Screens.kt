@@ -17,6 +17,31 @@ import org.json.*
 
 typealias Open = (String, JSONObject) -> Unit
 
+private const val UNDO = "Отменить последнее действие"
+
+@Composable
+private fun UndoDetails(info: ApiContract.Undo, confirm: () -> Unit) {
+    val time = Instant.parse(info.created).atZone(ZoneId.systemDefault())
+    Caption(time.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", ru)))
+    Section(info.description)
+    info.month?.let { Caption(YearMonth.parse(it).format(java.time.format.DateTimeFormatter.ofPattern("LLLL yyyy", ru))) }
+    val op = info.operation
+    if (op != null) {
+        Line(op.name.ifBlank { "Операция" }, amount(op.amount), dateLabel(op.date) + " " + op.date.take(4))
+    } else if (info.transactions > 0) {
+        Caption("Затронуто операций — ${info.transactions}")
+    }
+    if (info.amounts.isNotEmpty()) Section("Суммы на момент изменения")
+    for (change in info.amounts) {
+        Caption(change.label)
+        val before = change.from?.let { amount(it) } ?: "Неизвестно"
+        val after = change.to?.let { amount(it) } ?: "Неизвестно"
+        Text("$before → $after", modifier = Modifier.padding(bottom = 10.dp))
+    }
+    Caption("Изменения затронут все устройства. Отменить можно только один шаг.")
+    Action("Подтвердить отмену", confirm)
+}
+
 @Composable
 internal fun Screen(
     page: Int,
@@ -328,6 +353,8 @@ internal fun Screen(
                 Line("Шаблон месяца") { open("Шаблон", state.schedules) }
                 Line("Правила") { open("Правила", obj()) }
                 Line("Сверка месяца") { open("Сверка месяца", state.plan) }
+                if (d.undo == null) Line(UNDO, "Нет изменений")
+                else Line(UNDO) { open(UNDO, obj("version" to d.version)) }
                 Line("История импорта") { open("История импорта", obj()) }
                 val csv =
                     androidx.activity.compose.rememberLauncherForActivityResult(
@@ -419,6 +446,13 @@ fun Sheet(
         }
     }
     when (s) {
+        UNDO -> {
+            val current = vm.state.value?.dashboard
+            val info = current?.undo
+            if (info == null || current.version != r.optLong("version") || current.version != vm.editingVersion)
+                Caption("Бюджет изменился. Откройте отмену заново.")
+            else UndoDetails(info) { vm.save("undo", obj(), close) }
+        }
         "Как вести бюджет", "Мой резерв", "Ближайшая зарплата", "Мои платежи",
         "Новый платёж", "Досрочное погашение", "Расход из резерва" -> BudgetBasics(s, r, d, vm, open, close)
         "Уведомления" -> {

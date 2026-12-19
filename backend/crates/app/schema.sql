@@ -69,3 +69,13 @@ create table if not exists reactions (
     created text not null default current_timestamp,
     seen integer not null default 0
 );
+
+-- The owner row excludes transactions. Their previous values are in revisions.
+create table if not exists last_change (
+    id integer primary key check (id = 1),
+    version integer not null,
+    book text not null,
+    batch text,
+    reaction_row integer not null,
+    preview text
+);

@@ -38,7 +38,7 @@ import { Today } from "./Today";
 import { Operations } from "./Operations";
 import { Planning } from "./Planning";
 import { Goals } from "./Goals";
-import { More } from "./More";
+import { More, undoTitle, UndoDetails } from "./More";
 import { ExpenseForm } from "./ExpenseForm";
 import { ImportForm } from "./ImportForm";
 import { expenseData, repeatTransaction } from "./expense";
@@ -1676,6 +1676,10 @@ function App() {
                   return write(request.path, request.data);
                 }
                 switch (modal) {
+                  case undoTitle:
+                    if (!d.undo || f.undoVersion !== d.version)
+                      throw Error("Бюджет изменился. Откройте отмену заново.");
+                    return write("undo");
                   case "Операция": {
                     const data = expenseData(f, rows);
                     return write(
@@ -2594,6 +2598,15 @@ function App() {
                 {submit("Сохранить")}
               </>
             )}
+            {modal === undoTitle &&
+              (d.undo && f.undoVersion === d.version ? (
+                <>
+                  <UndoDetails info={d.undo} controls={controls} />
+                  {submit("Подтвердить отмену")}
+                </>
+              ) : (
+                <p role="alert">Бюджет изменился. Откройте отмену заново.</p>
+              ))}
             {modal === "Журнал изменений" && (
               <>
                 {journal.isLoading

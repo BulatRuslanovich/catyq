@@ -52,6 +52,7 @@ mod persistence;
 mod reactions;
 mod startup;
 mod transactions;
+mod undo;
 fn main() {
     if env::args().nth(1).as_deref() == Some("parse") {
         imports::worker();

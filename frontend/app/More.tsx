@@ -7,6 +7,49 @@ import {
 } from "lucide-react";
 import type { Report, Plan, Account } from "./schema";
 import type { Controls } from "./controls";
+export const undoTitle = "Отменить последнее действие";
+
+export function UndoDetails({
+  info,
+  controls,
+}: {
+  info: NonNullable<Report["undo"]>;
+  controls: Controls;
+}) {
+  const { cash, fmt, monthName } = controls;
+  const operation = info.operation;
+  return (
+    <div className="basics">
+      <small>{new Date(info.created).toLocaleString("ru")}</small>
+      <h3>{info.description}</h3>
+      {info.month && <p>{monthName(info.month)}</p>}
+      {operation ? (
+        <p>
+          {operation.name || "Операция"} ·{" "}
+          {fmt(operation.date, { dateStyle: "long" })} ·{" "}
+          {cash(operation.amount)}
+        </p>
+      ) : (
+        info.transactions > 0 && <p>Затронуто операций — {info.transactions}</p>
+      )}
+      {!!info.amounts.length && (
+        <>
+          <h3>Суммы на момент изменения</h3>
+          {info.amounts.map(({ label, from, to }, index) => (
+            <div className="history" key={index}>
+              <small>{label}</small>
+              <b>
+                {cash(from)} → {cash(to)}
+              </b>
+            </div>
+          ))}
+        </>
+      )}
+      <p>Изменения затронут все устройства. Отменить можно только один шаг.</p>
+    </div>
+  );
+}
+
 type Props = {
   styleSwitch: React.ReactNode;
   theme: string;
@@ -79,6 +122,13 @@ export function More({
           }),
         )}
         {line("Сверка месяца", "", () => open("Сверка месяца"))}
+        {line(
+          undoTitle,
+          d.undo ? "" : "Нет изменений",
+          d.undo
+            ? () => open(undoTitle, { undoVersion: d.version })
+            : undefined,
+        )}
         {line("Журнал изменений", "", () => open("Журнал изменений"))}
       </section>
       <section>

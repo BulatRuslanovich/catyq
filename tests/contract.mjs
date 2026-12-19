@@ -61,7 +61,7 @@ export function checkRequest(method, path, body) {
 
 export function checkExchange(method, path, body, status, value) {
   if (
-    !/^(dashboard|transactions|setup|imports|requests|reconcile|budget)([/?]|$)|^plans\/[^/]+\/(close|reopen)/.test(
+    !/^(dashboard|transactions|setup|imports|requests|reconcile|budget|undo)([/?]|$)|^plans\/[^/]+\/(close|reopen)/.test(
       path,
     )
   )

@@ -200,6 +200,29 @@ internal object ApiContract {
     }
 
     @Serializable
+    data class UndoAmount(val label: String, val from: Long?, val to: Long?)
+
+    @Serializable
+    data class UndoOperation(val name: String, val date: String, val amount: Long)
+
+    @Serializable
+    data class Undo(
+        val description: String,
+        val created: String,
+        val transactions: Int,
+        val amounts: List<UndoAmount>,
+        val month: String? = null,
+        val operation: UndoOperation? = null,
+    ) {
+        init {
+            require(description.isNotBlank() && transactions >= 0)
+            java.time.Instant.parse(created)
+            month?.let { java.time.YearMonth.parse(it) }
+            operation?.let { java.time.LocalDate.parse(it.date) }
+        }
+    }
+
+    @Serializable
     data class Dashboard(
         val version: Long,
         val month: String,
@@ -208,6 +231,7 @@ internal object ApiContract {
         val plan: Plan,
         val imports: List<JsonObject>,
         val setup: Boolean = false,
+        val undo: Undo? = null,
         val stale: Boolean = false,
         val hour: Int = 0,
         val mood: Int = 0,
