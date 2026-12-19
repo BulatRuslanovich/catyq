@@ -14,23 +14,34 @@ make test-db
 make smoke
 ```
 
-`make setup` installs the web dependencies from the lockfile and creates `output/venv`. To use your own Python environment, install `tests/requirements.txt` there and run `make PYTHON=/path/to/python smoke`.
+`make setup` installs the web and API test dependencies from their respective lockfiles and creates `output/venv`. To use your own Python environment, install `tests/requirements.txt` there and run `make PYTHON=/path/to/python smoke`.
 
 | Target | Coverage |
 |---|---|
 | `make rust-check` | Formatting, Clippy with warnings treated as errors, and Rust tests |
 | `make web-check` | ESLint, Prettier, TypeScript, Vitest and the static Next.js export under `frontend/out-v2` |
-| `make deploy-check` | Installer syntax, Compose configuration with dummy settings, and HTTP test configuration guards, documentation links and JSON examples |
+| `make deploy-check` | Installer syntax, Compose configuration with dummy settings, HTTP test configuration guards, OpenAPI schemas, documentation links and JSON examples |
 | `make check` | All three groups above |
 | `make test-db` | SQLx recovery and concurrent event tests |
 | `make smoke` | Parser limits, XLSX, CSV, both T-Bank PDF layouts, mismatched totals, conflicts, retries, undo and recovery |
+| `make test-expense` | Chromium with the actual Rust server and a disposable database. Run after building the web app and installing Chromium. |
 | `make benchmark` | A separate 20,000-entry development benchmark. The local debug build differs from the release environment in the [acceptance report](acceptance.md) |
 | `make android-check` | JUnit, Android Lint and debug builds of the app and instrumentation APKs |
-| `make layout` | Chromium checks across five tabs, dialogs, screen widths and interaction states |
+| `make layout` | Chromium checks across five tabs, dialogs, screen widths, interaction states and a lost expense response |
+
+## API contract checks
+
+The [examples](../fixtures/api/) describe a synthetic budget and a single ₽35.42 purchase. Use the same files for [JSON Schema checks](../tests/contract.test.mjs), [web tests](../frontend/app/api.test.ts) and [Android unit tests](../android/app/src/test/java/ru/catyq/app/ApiContractTest.kt). The Android app packages these files only for tests.
+
+1. Run `node --test tests/contract.test.mjs` to check the examples against [OpenAPI](../backend/crates/app/openapi.json). Negative cases remove required fields and supply invalid amounts.
+2. Run `make smoke` to validate actual Rust responses and successful JSON requests. A loopback proxy drops a response after commit. The tests verify the original receipt, changed payload rejection, concurrent edits from two sessions and retries for imports and month closing.
+3. Run `make web-check` and `make android-check` to check client parsing. Playwright and Android instrumentation each use a simulated server and assert that the transaction list contains a single expense after recovery. See the [UI test instructions](#browser-and-android-tests).
+
+When changing the API, capture examples only from synthetic data, update the schema and test both clients. Keep new response fields compatible with installed versions.
 
 ## Database isolation
 
-For `test-db`, `smoke` and `benchmark`, [tests/run.py](../tests/run.py) starts a separate PostgreSQL 17 container for each scenario with temporary storage and a random port on 127.0.0.1. The runner generates credentials, starts a loopback-only test server when required and stops the container after each test. The HTTP tests write data. Never point them at a personal installation.
+For `test-db`, `smoke`, `test-expense` and `benchmark`, [tests/run.py](../tests/run.py) starts a separate PostgreSQL 17 container for each scenario with temporary storage and a random port on 127.0.0.1. The runner generates credentials, starts a loopback-only test server when required and stops the container after each test. The HTTP tests write data. Never point them at a personal installation.
 
 The recovery scenario restores the first automatic backup into an empty database. It tests rejection of a wrong key, runs a trial restore and compares all seven tables after restoring a later backup to another fresh database.
 
@@ -47,9 +58,12 @@ After `make web-check`, use the project's pinned Playwright version to install C
 ```bash
 frontend/node_modules/.bin/playwright install chromium --only-shell
 make layout
+make test-expense
 ```
 
 Keep port 8795 free. Playwright starts a local server, mocks the API and writes screenshots under `output/playwright` when run from the project root.
+
+The separate [browser integration test](../frontend/expense.mjs) interrupts one purchase after commit and a second purchase before the server sees it. The browser should recover the first by looking up its key and replay the second exactly once. The test checks the transaction count and spending total after each purchase.
 
 For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `ANDROID_HOME`. CI builds the instrumentation APK. To run the UI tests, start a test emulator and run `./gradlew connectedDebugAndroidTest` from `android`.
 
@@ -59,13 +73,14 @@ For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `
 cargo fmt --manifest-path backend/Cargo.toml --all --check
 cargo clippy --manifest-path backend/Cargo.toml --workspace --all-targets --locked -- -D warnings
 cargo test --manifest-path backend/Cargo.toml --workspace --locked
+npm ci --prefix tests --ignore-scripts
 npm ci --prefix frontend
 npm --prefix frontend run lint
 npm --prefix frontend run format:check
 npm --prefix frontend run typecheck
 npm --prefix frontend test
 npm --prefix frontend run build
-node --test tests/config.test.mjs tests/docs.test.mjs
+node --test tests/contract.test.mjs tests/config.test.mjs tests/docs.test.mjs
 .\android\gradlew.bat -p android testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
 ```
 

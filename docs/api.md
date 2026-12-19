@@ -1,6 +1,6 @@
 # HTTP API
 
-All paths below are relative to `/api/v1`. After signing in, fetch `GET /openapi.json` for the [OpenAPI document](../backend/crates/app/openapi.json). It lists routes, authentication schemes and main parameters. See [domain types](../backend/crates/domain/src/lib.rs) for entity fields.
+All paths below are relative to `/api/v1`. After signing in, fetch `GET /openapi.json` for the [OpenAPI document](../backend/crates/app/openapi.json). It lists routes, authentication schemes and main parameters. JSON schemas cover the dashboard, setup, transactions, request status, imports and month closing or reopening. Other operations currently have route descriptions only. See [domain types](../backend/crates/domain/src/lib.rs) for entity fields.
 
 Amounts are integer kopecks in RUB. Dates use `YYYY-MM-DD` and months use `YYYY-MM`.
 
@@ -18,6 +18,8 @@ The mobile response contains `access` and `refresh`. Send the 15-minute access t
 
 `GET /dashboard` defaults to the current month in the budget's time zone. If `setup` is true, call `POST /setup` with `version` and `data`. Include `start`, `zone`, `partial`, `accounts` and `schedules` in `data`. The first response's `plan` provides an initial template for `schedules`.
 
+The [initial response](../fixtures/api/setup.json) includes the revision, plan template and empty account list. A configured dashboard omits `setup` or sets it to false. It includes `server_date` for the current date and `today` for the calculation date. Read the selected month's transactions from `rows`. Keep unknown fields when editing a complete record.
+
 This excerpt shows a configured budget on December 19 with no transactions.
 
 ```json
@@ -30,15 +32,39 @@ The budget variables I, F, P, S and V correspond to `income`, `actual`, `pending
 
 ### Save and retry
 
-Send the latest dashboard `version` and a `data` object on versioned writes. The server returns the committed version. On HTTP 409, reload the dashboard and review the change. PATCH expects a complete record with the same ID, including any split fields.
+Send the dashboard `version` that was current when the user opened the form. Use a fresh `Idempotency-Key` for each change. The server requires it on transaction creation and apply requests. Keep the same HTTP method, path, month, body bytes and key for every retry. A successful response contains the committed revision.
 
-Use a unique `Idempotency-Key` for transaction creation and apply requests. After a lost response, check `GET /requests/{key}`. Its `version` is the committed version or null. Retry with the identical body, path, month and key.
-
-For example, `POST /transactions` records a ₽309.89 expense.
+The shared [budget before the purchase](../fixtures/api/before.json) has revision 1. Send this [expense](../fixtures/api/expense.json) to `POST /transactions?month=2026-12` with `X-Catyq: 1` and a unique key. The amount is −₽35.42.
 
 ```json
-{"version":1,"data":{"date":"2026-12-19","account":"t","amount":-30989,"kind":"expense","name":"Store","category":"Продукты"}}
+{"version":1,"data":{"date":"2026-12-02","amount":-3542,"kind":"expense","name":"Test shop","category":"Продукты","account":"t"}}
 ```
+
+The [receipt](../fixtures/api/receipt.json) contains `{"version":2}`. Reload the [dashboard](../fixtures/api/after.json) to see one expense and `actual` of 3542. A later replay returns the original revision even if the budget has since changed.
+
+| Result of `GET /requests/{key}` after a lost response | Action |
+|---|---|
+| An integer `version` | The write committed. Refresh the dashboard. |
+| [Explicit null](../fixtures/api/pending.json) | No commit is visible yet. The original request may still be running. Retry with the identical request and key. |
+| Missing `version`, unreadable response or failed lookup | The outcome is unknown. Keep the key and check again. |
+
+The browser checks status after a connection failure and replays an unconfirmed request once. It keeps the key in memory while the form remains open. Android keeps the pending key and request details in protected storage. Tapping Save again with unchanged input reuses the key. On resume, Android checks the pending write before fetching the dashboard.
+
+### Errors and concurrent edits
+
+API errors contain an HTTP status in `code`, an optional location expressed as a string in `field` and a Russian `message`. General errors use an empty string for `field`.
+
+| HTTP status | Meaning and action |
+|---|---|
+| 401 | Sign in or renew the mobile session. |
+| 403 | Send `X-Catyq: 1` on writes. |
+| 405 | Use a method listed in the `Allow` header. |
+| 409 | Reload and review the change. A stale revision can return `field: "version"`. Reusing a committed key for changed data returns [a key conflict](../fixtures/api/conflict.json). |
+| 422 | Correct the reported input, for example `data.amount`, `data.date`, `data.kind`, `data.account` or `month`. |
+
+For `PATCH /transactions/{id}`, send the full record, including the ID and any split fields. An older revision can still succeed if the target record has remained unchanged. If two devices edit the same record from the same revision, one succeeds and the other receives HTTP 409.
+
+### Preview a scenario
 
 `POST /scenarios/preview?month=2026-12` evaluates a change without committing it.
 
@@ -63,6 +89,10 @@ The two T-Bank text PDF layouts, **Справка о движении средс
 For a possible duplicate, `candidate` and `existing_name` identify the prior transaction. `same_import` means the account, amount, purchase date, posting date and description match a prior import. In `data.decisions` map each disputed incoming row ID to `skip` to keep the prior record or `new` to add another. Exact external ID duplicates are skipped automatically. In `data.links` map a row ID to a chosen suggestion ID from `matches` or `transfers`.
 
 If a month is closed, send your decisions to `POST /imports/{batch}/preview` first. The values `before`, `after`, `old_free` and `free` are in kopecks. Submit `POST /imports/{batch}/apply` with the original version and decisions. Only set `data.reopen` to true after confirming the change. Undo with the current version at `POST /imports/{batch}/undo`. Later edits cause a conflict unless `data.keep_edited` is true, which preserves the edited rows.
+
+## Close or reopen a month
+
+Send `POST /plans/{month}/close` with the current `version` and an empty `data` object. The dashboard identifies the frozen calculation with `closed_version`. To reopen it, send `POST /plans/{month}/reopen` with the new revision. Supply a separate key for each action. The same receipt lookup and retry rules apply to closing, reopening, applying an import and undoing it.
 
 ## Other operations
 

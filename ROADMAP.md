@@ -45,23 +45,21 @@ The old SQLx command selected an optional test requiring two private PDFs. The d
 | Group | Checks |
 |---|---|
 | Backend | Rustfmt, Clippy, locked tests, SQLx, document limits, synthetic imports, retry, undo and recovery |
-| Web | Locked npm install, ESLint, Prettier, TypeScript, Vitest, static export and Playwright |
+| Web | Locked npm install, ESLint, Prettier, TypeScript, Vitest, static export, Playwright and expense recovery against Rust |
 | Server | Installer syntax, Compose configuration, Docker image build, packaged web files and CLI |
 | Android | Unit tests, lint, debug app and instrumentation APK builds |
 
-**Release checks still required.** Confirm the workflow on a hosted runner, run Android instrumentation and physical device checks, exercise a fresh Windows install, upgrade from the previous release, roll back and repeat the performance tests under the documented resource limits.
+**Release checks still required.** Confirm the workflow on a hosted runner, repeat Android instrumentation and run physical device checks, exercise a fresh Windows install, upgrade from the previous release, roll back and repeat the performance tests under the documented resource limits.
 
 ## Phase 2. Follow one expense through the system
 
-### 4. Dashboard, expense and retry contract
+### 4. Dashboard, expense and retry contract — implemented locally
 
-The baseline [OpenAPI document](backend/crates/app/openapi.json) listed 54 operations without response content schemas. [The server](backend/crates/app/src/main.rs) routes requests through `any(endpoint)`. Error responses always carry an empty `field`.
+- [OpenAPI](backend/crates/app/openapi.json) describes the two dashboard states, transactions, request status, imports and month closing. [Server errors](backend/crates/app/src/contract.rs) identify invalid fields and conflicting revisions or keys.
+- [Shared examples](fixtures/api/) cover a single expense before and after commit. [TypeScript](frontend/app/api.ts) and [Kotlin](android/app/src/main/java/ru/catyq/app/ApiContract.kt) validate dashboard data and distinguish an unconfirmed write from an invalid response.
+- [HTTP tests](tests/smoke.mjs) drop the response after commit and race two sessions editing the same expense. They check replay and changed input for an expense and an import. [Month closing](tests/advanced.mjs) has the same retry checks.
 
-1. Describe the dashboard before and after setup, transaction creation, request status and representative errors. Specify methods, required headers, units, missing values and field-level errors.
-2. Add synthetic examples in `fixtures/api/`. Validate Rust responses against the schema and parse the same examples in TypeScript and Kotlin. Keep installed Android clients compatible.
-3. Exercise a dropped response after commit, a retry with the same key and payload, a changed payload with the same key, and concurrent edits from two devices. Extend the approach to import and closing a month.
-
-**Acceptance.** Both clients show one expense after a lost response and retry. Removing a required response field fails CI.
+**Acceptance.** [Contract tests](docs/testing.md#api-contract-checks) reject missing required fields. Chromium checks recovery by receipt and Android checks resubmission with the original key and body. Both show a single expense. Run `make test-expense` to check the browser against the Rust server before and after commit.
 
 ### 5–7. Refactor one platform at a time
 

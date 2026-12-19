@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "data": {
+    "date": "2026-12-02",
+    "amount": -3542,
+    "kind": "expense",
+    "name": "Test shop",
+    "category": "Продукты",
+    "account": "t"
+  }
+}

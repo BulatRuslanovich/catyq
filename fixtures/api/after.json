@@ -1,0 +1,392 @@
+{
+  "actual": 3542,
+  "alerts": [
+    "Проверьте даты платежей и сверку счетов",
+    "Месячный план превышает доходы",
+    "Обновите данные · Test"
+  ],
+  "available": -3542,
+  "average": 3542,
+  "backup_stale": true,
+  "backup_verified_at": null,
+  "balances": [
+    {
+      "balance": 96458,
+      "difference": null,
+      "id": "t"
+    }
+  ],
+  "book": {
+    "accounts": [
+      {
+        "bank_balance": null,
+        "checked": null,
+        "date": "2026-12-01",
+        "id": "t",
+        "kind": "card",
+        "name": "Test",
+        "opening": 100000
+      }
+    ],
+    "debt": null,
+    "goals": [],
+    "last_payment": null,
+    "loan_end": "",
+    "loan_payments": [],
+    "partial": false,
+    "plans": {
+      "2026-12": {
+        "baseline": -20000,
+        "closed": false,
+        "items": [],
+        "limits": {
+          "Продукты": 20000
+        },
+        "save_date": null,
+        "target": 0
+      }
+    },
+    "preferences": {
+      "archived": [],
+      "categories": [],
+      "favorite": "",
+      "freshness": 0,
+      "warn": []
+    },
+    "profiles": {},
+    "raised": false,
+    "rules": [],
+    "schedules": {
+      "baseline": 0,
+      "closed": false,
+      "items": [],
+      "limits": {
+        "Продукты": 20000
+      },
+      "save_date": null,
+      "target": 0
+    },
+    "start": "2026-12-01",
+    "zone": "Europe/Moscow"
+  },
+  "capital": 0,
+  "cash": 96458,
+  "categories": [
+    {
+      "left": 16458,
+      "limit": 20000,
+      "name": "Продукты",
+      "over": 0,
+      "spent": 3542,
+      "used": 3542
+    }
+  ],
+  "category_names": [
+    "Быт",
+    "Лекарства",
+    "Машина",
+    "Одежда",
+    "Парковки",
+    "Продукты",
+    "Прочее",
+    "Развлечения",
+    "Табак",
+    "Топливо",
+    "Фастфуд и доставка",
+    "Штрафы"
+  ],
+  "count": 1,
+  "daily": 0,
+  "days": 13,
+  "expected": 0,
+  "flow": [
+    {
+      "balance": 95192,
+      "date": "2026-12-19",
+      "income": 0,
+      "low": 95192,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 93926,
+      "date": "2026-12-20",
+      "income": 0,
+      "low": 93926,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 92660,
+      "date": "2026-12-21",
+      "income": 0,
+      "low": 92660,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 91394,
+      "date": "2026-12-22",
+      "income": 0,
+      "low": 91394,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 90128,
+      "date": "2026-12-23",
+      "income": 0,
+      "low": 90128,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 88862,
+      "date": "2026-12-24",
+      "income": 0,
+      "low": 88862,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 87596,
+      "date": "2026-12-25",
+      "income": 0,
+      "low": 87596,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 86330,
+      "date": "2026-12-26",
+      "income": 0,
+      "low": 86330,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 85064,
+      "date": "2026-12-27",
+      "income": 0,
+      "low": 85064,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 83798,
+      "date": "2026-12-28",
+      "income": 0,
+      "low": 83798,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 82532,
+      "date": "2026-12-29",
+      "income": 0,
+      "low": 82532,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 81266,
+      "date": "2026-12-30",
+      "income": 0,
+      "low": 81266,
+      "out": 1266,
+      "warnings": []
+    },
+    {
+      "balance": 80000,
+      "date": "2026-12-31",
+      "income": 0,
+      "low": 80000,
+      "out": 1266,
+      "warnings": []
+    }
+  ],
+  "forecast": -20000,
+  "free": -20000,
+  "freshness": 7,
+  "funded": 0,
+  "goals": [],
+  "gross": 3542,
+  "hour": 16,
+  "imports": [],
+  "income": 0,
+  "incomplete": true,
+  "items": [],
+  "last_import": null,
+  "low": 80000,
+  "month": "2026-12",
+  "mood": 4,
+  "next": null,
+  "pending": 0,
+  "plan": {
+    "baseline": -20000,
+    "closed": false,
+    "items": [],
+    "limits": {
+      "Продукты": 20000
+    },
+    "save_date": null,
+    "target": 0
+  },
+  "previous_capital": 0,
+  "projection": [
+    0,
+    0,
+    0,
+    0,
+    6000000,
+    12000000,
+    18000000,
+    24000000,
+    30000000,
+    36000000,
+    42000000,
+    48000000,
+    54000000
+  ],
+  "received": 0,
+  "result": -3542,
+  "rows": [
+    {
+      "account": "t",
+      "amount": -3542,
+      "batch": "",
+      "category": "Продукты",
+      "date": "2026-12-02",
+      "external": "",
+      "funded": 0,
+      "goal": "",
+      "id": "065f101f2506425aa950e8982df5ca35",
+      "item": "",
+      "kind": "expense",
+      "manual": true,
+      "name": "Test shop",
+      "note": "",
+      "original": "",
+      "parts": [],
+      "peer": "",
+      "posted": null,
+      "time": ""
+    }
+  ],
+  "saved": 0,
+  "server_date": "2026-12-19",
+  "shortage": null,
+  "spent": {
+    "Продукты": 3542
+  },
+  "stale": false,
+  "target": 0,
+  "three": [
+    0,
+    3000000,
+    6000000,
+    9000000,
+    15000000,
+    21000000,
+    27000000,
+    33000000,
+    39000000,
+    45000000,
+    51000000,
+    57000000,
+    63000000
+  ],
+  "timeline": [
+    {
+      "deposit": 0,
+      "final_loan": false,
+      "month": "2026-12",
+      "purchases": 0
+    },
+    {
+      "deposit": 0,
+      "final_loan": false,
+      "month": "2027-01",
+      "purchases": 0
+    },
+    {
+      "deposit": 0,
+      "final_loan": false,
+      "month": "2027-02",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-03",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-04",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-05",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-06",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-07",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-08",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-09",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-10",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-11",
+      "purchases": 0
+    }
+  ],
+  "today": "2026-12-19",
+  "two": [
+    0,
+    3000000,
+    6000000,
+    12000000,
+    18000000,
+    24000000,
+    30000000,
+    36000000,
+    42000000,
+    48000000,
+    54000000,
+    60000000,
+    66000000
+  ],
+  "unassigned": 0,
+  "variable": 16458,
+  "version": 2
+}

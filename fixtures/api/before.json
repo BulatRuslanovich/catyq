@@ -1,0 +1,368 @@
+{
+  "actual": 0,
+  "alerts": [
+    "Проверьте даты платежей и сверку счетов",
+    "Месячный план превышает доходы",
+    "Обновите данные · Test"
+  ],
+  "available": 0,
+  "average": 0,
+  "backup_stale": true,
+  "backup_verified_at": null,
+  "balances": [
+    {
+      "balance": 100000,
+      "difference": null,
+      "id": "t"
+    }
+  ],
+  "book": {
+    "accounts": [
+      {
+        "bank_balance": null,
+        "checked": null,
+        "date": "2026-12-01",
+        "id": "t",
+        "kind": "card",
+        "name": "Test",
+        "opening": 100000
+      }
+    ],
+    "debt": null,
+    "goals": [],
+    "last_payment": null,
+    "loan_end": "",
+    "loan_payments": [],
+    "partial": false,
+    "plans": {
+      "2026-12": {
+        "baseline": -20000,
+        "closed": false,
+        "items": [],
+        "limits": {
+          "Продукты": 20000
+        },
+        "save_date": null,
+        "target": 0
+      }
+    },
+    "preferences": {
+      "archived": [],
+      "categories": [],
+      "favorite": "",
+      "freshness": 0,
+      "warn": []
+    },
+    "profiles": {},
+    "raised": false,
+    "rules": [],
+    "schedules": {
+      "baseline": 0,
+      "closed": false,
+      "items": [],
+      "limits": {
+        "Продукты": 20000
+      },
+      "save_date": null,
+      "target": 0
+    },
+    "start": "2026-12-01",
+    "zone": "Europe/Moscow"
+  },
+  "capital": 0,
+  "cash": 100000,
+  "categories": [
+    {
+      "left": 20000,
+      "limit": 20000,
+      "name": "Продукты",
+      "over": 0,
+      "spent": 0,
+      "used": 0
+    }
+  ],
+  "category_names": [
+    "Быт",
+    "Лекарства",
+    "Машина",
+    "Одежда",
+    "Парковки",
+    "Продукты",
+    "Прочее",
+    "Развлечения",
+    "Табак",
+    "Топливо",
+    "Фастфуд и доставка",
+    "Штрафы"
+  ],
+  "count": 0,
+  "daily": 0,
+  "days": 13,
+  "expected": 0,
+  "flow": [
+    {
+      "balance": 98461,
+      "date": "2026-12-19",
+      "income": 0,
+      "low": 98461,
+      "out": 1539,
+      "warnings": []
+    },
+    {
+      "balance": 96922,
+      "date": "2026-12-20",
+      "income": 0,
+      "low": 96922,
+      "out": 1539,
+      "warnings": []
+    },
+    {
+      "balance": 95383,
+      "date": "2026-12-21",
+      "income": 0,
+      "low": 95383,
+      "out": 1539,
+      "warnings": []
+    },
+    {
+      "balance": 93844,
+      "date": "2026-12-22",
+      "income": 0,
+      "low": 93844,
+      "out": 1539,
+      "warnings": []
+    },
+    {
+      "balance": 92305,
+      "date": "2026-12-23",
+      "income": 0,
+      "low": 92305,
+      "out": 1539,
+      "warnings": []
+    },
+    {
+      "balance": 90766,
+      "date": "2026-12-24",
+      "income": 0,
+      "low": 90766,
+      "out": 1539,
+      "warnings": []
+    },
+    {
+      "balance": 89228,
+      "date": "2026-12-25",
+      "income": 0,
+      "low": 89228,
+      "out": 1538,
+      "warnings": []
+    },
+    {
+      "balance": 87690,
+      "date": "2026-12-26",
+      "income": 0,
+      "low": 87690,
+      "out": 1538,
+      "warnings": []
+    },
+    {
+      "balance": 86152,
+      "date": "2026-12-27",
+      "income": 0,
+      "low": 86152,
+      "out": 1538,
+      "warnings": []
+    },
+    {
+      "balance": 84614,
+      "date": "2026-12-28",
+      "income": 0,
+      "low": 84614,
+      "out": 1538,
+      "warnings": []
+    },
+    {
+      "balance": 83076,
+      "date": "2026-12-29",
+      "income": 0,
+      "low": 83076,
+      "out": 1538,
+      "warnings": []
+    },
+    {
+      "balance": 81538,
+      "date": "2026-12-30",
+      "income": 0,
+      "low": 81538,
+      "out": 1538,
+      "warnings": []
+    },
+    {
+      "balance": 80000,
+      "date": "2026-12-31",
+      "income": 0,
+      "low": 80000,
+      "out": 1538,
+      "warnings": []
+    }
+  ],
+  "forecast": -20000,
+  "free": -20000,
+  "freshness": 7,
+  "funded": 0,
+  "goals": [],
+  "gross": 0,
+  "hour": 16,
+  "imports": [],
+  "income": 0,
+  "incomplete": true,
+  "items": [],
+  "last_import": null,
+  "low": 80000,
+  "month": "2026-12",
+  "mood": 4,
+  "next": null,
+  "pending": 0,
+  "plan": {
+    "baseline": -20000,
+    "closed": false,
+    "items": [],
+    "limits": {
+      "Продукты": 20000
+    },
+    "save_date": null,
+    "target": 0
+  },
+  "previous_capital": 0,
+  "projection": [
+    0,
+    0,
+    0,
+    0,
+    6000000,
+    12000000,
+    18000000,
+    24000000,
+    30000000,
+    36000000,
+    42000000,
+    48000000,
+    54000000
+  ],
+  "received": 0,
+  "result": 0,
+  "rows": [],
+  "saved": 0,
+  "server_date": "2026-12-19",
+  "shortage": null,
+  "spent": {},
+  "stale": false,
+  "target": 0,
+  "three": [
+    0,
+    3000000,
+    6000000,
+    9000000,
+    15000000,
+    21000000,
+    27000000,
+    33000000,
+    39000000,
+    45000000,
+    51000000,
+    57000000,
+    63000000
+  ],
+  "timeline": [
+    {
+      "deposit": 0,
+      "final_loan": false,
+      "month": "2026-12",
+      "purchases": 0
+    },
+    {
+      "deposit": 0,
+      "final_loan": false,
+      "month": "2027-01",
+      "purchases": 0
+    },
+    {
+      "deposit": 0,
+      "final_loan": false,
+      "month": "2027-02",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-03",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-04",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-05",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-06",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-07",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-08",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-09",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-10",
+      "purchases": 0
+    },
+    {
+      "deposit": 6000000,
+      "final_loan": false,
+      "month": "2027-11",
+      "purchases": 0
+    }
+  ],
+  "today": "2026-12-19",
+  "two": [
+    0,
+    3000000,
+    6000000,
+    12000000,
+    18000000,
+    24000000,
+    30000000,
+    36000000,
+    42000000,
+    48000000,
+    54000000,
+    60000000,
+    66000000
+  ],
+  "unassigned": 0,
+  "variable": 20000,
+  "version": 1
+}

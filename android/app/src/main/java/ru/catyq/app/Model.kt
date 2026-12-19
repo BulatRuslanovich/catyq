@@ -203,7 +203,14 @@ class Model(val app: Application) : AndroidViewModel(app) {
             }
         val data =
             withContext(Dispatchers.IO) {
-                JSONObject((r.body() ?: r.errorBody())!!.use { it.string() })
+                val raw = (r.body() ?: r.errorBody())!!.use { it.string() }
+                if (r.isSuccessful) {
+                    when {
+                        path.substringBefore('?') == "dashboard" -> ApiContract.dashboard(raw)
+                        key.isNotEmpty() -> ApiContract.receipt(raw)
+                    }
+                }
+                JSONObject(raw)
             }
         if (r.code() == 409)
             throw IllegalArgumentException(
@@ -276,16 +283,16 @@ class Model(val app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refresh() {
-        val d = call(monthPath("dashboard"))
         if (pending != null && requestId.isNotBlank()) {
             val ack = call("requests/$requestId")
-            if (!ack.isNull("version")) {
+            if (ApiContract.status(ack.toString()).version != null) {
                 error.value = "Предыдущая операция сохранена"
                 pending = null
                 vault.remove("pending")
                 vault.remove("request")
             }
         }
+        val d = call(monthPath("dashboard"))
         state.value = d
         offline.value = false
         if (d.text("month") != d.text("server_date").take(7)) return
@@ -302,7 +309,7 @@ class Model(val app: Application) : AndroidViewModel(app) {
         if (offline.value || busy.value) return
         val payload = obj("version" to (editingVersion ?: d.getLong("version")), "data" to data)
         val fingerprint = monthPath(path) + payload.toString()
-        if (pending != fingerprint) {
+        if (pending != fingerprint || requestId.isBlank()) {
             pending = fingerprint
             requestId = UUID.randomUUID().toString()
             vault.save("request", requestId)

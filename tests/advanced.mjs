@@ -1,3 +1,4 @@
+import { checkExchange } from "./contract.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -28,6 +29,7 @@ async function req(
   });
   const j = await res.json();
   assert.equal(res.status, status, path + " " + j.message);
+  checkExchange(method, path, data, res.status, j);
   return j;
 }
 headers.Authorization =
@@ -84,7 +86,23 @@ await req("accounts/t", edit, 200, randomUUID(), "PATCH");
 await req("accounts/t", edit, 409, randomUUID(), "PATCH");
 d = await home();
 assert.equal(d.book.accounts[0].name, "Карта");
-await save("plans/2026-12/close");
+const closeKey = randomUUID();
+const closeVersion = d.version;
+await save("plans/2026-12/close", {}, closeKey);
+const closed = await req(
+  "plans/2026-12/close",
+  { version: closeVersion, data: {} },
+  200,
+  closeKey,
+);
+assert.equal(closed.version, d.version);
+assert.deepEqual(await req("requests/" + closeKey), closed);
+await req(
+  "plans/2026-12/close",
+  { version: closeVersion, data: { changed: true } },
+  409,
+  closeKey,
+);
 const frozen = d.closed_version;
 assert.ok(frozen);
 const upload = async (path, expected = 200) =>

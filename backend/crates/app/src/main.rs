@@ -26,31 +26,8 @@ use tower_http::{services::ServeDir, set_header::SetResponseHeaderLayer};
 use uuid::Uuid;
 type Db<'a> = Transaction<'a, Postgres>;
 type R<T> = std::result::Result<T, Error>;
-struct Error(u16, &'static str);
-impl From<&'static str> for Error {
-    fn from(s: &'static str) -> Self {
-        Self(422, s)
-    }
-}
-impl From<sqlx::Error> for Error {
-    fn from(_: sqlx::Error) -> Self {
-        Self(500, "Ошибка базы данных")
-    }
-}
-impl From<serde_json::Error> for Error {
-    fn from(_: serde_json::Error) -> Self {
-        Self(422, "Проверьте поля и формат данных")
-    }
-}
-impl IntoResponse for Error {
-    fn into_response(self) -> Response {
-        (
-            StatusCode::from_u16(self.0).unwrap(),
-            Json(json!({"code":self.0,"field":"","message":self.1})),
-        )
-            .into_response()
-    }
-}
+mod contract;
+use contract::{CONFLICT, Error, LOGIN, Receipt, RequestStatus};
 fn id() -> String {
     Uuid::new_v4().simple().to_string()
 }
@@ -74,11 +51,6 @@ fn cookie(token: &str) -> String {
         }
     )
 }
-const LOGIN: Error = Error(401, "Войдите в Catyq");
-const CONFLICT: Error = Error(
-    409,
-    "Данные изменились. Обновите страницу и проверьте изменения",
-);
 async fn session(db: &PgPool, mobile: bool) -> R<Response> {
     let token = id();
     let refresh = id();
@@ -191,9 +163,13 @@ async fn endpoint(
     h: HeaderMap,
     body: Bytes,
 ) -> R<Response> {
+    let parts: Vec<_> = path.split('/').collect();
+    if let Some(response) = contract::method_error(&parts, &method) {
+        return Ok(response);
+    }
     let get = method == Method::GET;
     if !get && hdr(&h, "x-catyq") != "1" {
-        return Err(Error(403, "Неверный запрос"));
+        return Err(Error::new(403, "Неверный запрос").at("X-Catyq"));
     }
     let upload = path == "imports" && !get;
     let mut v: Value = if upload || body.is_empty() {
@@ -204,7 +180,7 @@ async fn endpoint(
     if path == "auth/login" && method == Method::POST {
         let attempts:i64=sqlx::query_scalar("insert into attempts(bucket) values(date_trunc('minute',now())) on conflict(bucket) do update set n=attempts.n+1 returning n").fetch_one(&pool).await?;
         if attempts > 10 {
-            return Err(Error(429, "Повторите вход через минуту"));
+            return Err(Error::new(429, "Повторите вход через минуту"));
         }
         let pw = value(&v, "password").to_owned();
         let stored: String = sqlx::query_scalar("select password from owner")
@@ -217,7 +193,7 @@ async fn endpoint(
         .await
         .unwrap_or(false)
         {
-            return Err(Error(401, "Неверный пароль"));
+            return Err(Error::new(401, "Неверный пароль"));
         }
         return session(&pool, v["mobile"] == true).await;
     }
@@ -274,7 +250,7 @@ async fn endpoint(
             .bind(key)
             .fetch_optional(&pool)
             .await?;
-        return Ok(Json(json!({"version":version})).into_response());
+        return Ok(Json(RequestStatus { version }).into_response());
     }
     if path == "history" && get {
         return Ok(Json(history::list(&pool, &q).await?).into_response());
@@ -308,7 +284,7 @@ async fn endpoint(
         .filter(|s| !s.is_empty())
         .cloned()
         .unwrap_or_else(|| ym(today));
-    first(&m)?;
+    first(&m).map_err(|msg| Error::from(msg).at("month"))?;
     if path == "reactions/claim" && method == Method::POST {
         let mut mood = None;
         if (6..22).contains(&now.hour())
@@ -327,7 +303,6 @@ async fn endpoint(
         db.commit().await?;
         return Ok(Json(json!({"mood":mood})).into_response());
     }
-    let parts: Vec<_> = path.split('/').collect();
     let key = hdr(&h, "idempotency-key");
     let digest = hash(
         [
@@ -430,7 +405,7 @@ async fn endpoint(
                     .into_response());
             }
             ["export"] => json!({"schema":1,"book":b,"transactions":b.tx}),
-            _ => return Err(Error(404, "Раздел не найден")),
+            _ => return Err(Error::new(404, "Раздел не найден")),
         };
         if path == "dashboard" {
             let body = Bytes::from(serde_json::to_vec(&data)?);
@@ -453,7 +428,7 @@ async fn endpoint(
         return imports::start(pool, b, q, body, version).await;
     }
     if key.is_empty() && (path == "transactions" || path.ends_with("/apply")) {
-        return Err("Нужен ключ операции".into());
+        return Err(Error::new(422, "Нужен ключ операции").at("Idempotency-Key"));
     }
     if !key.is_empty()
         && let Some((prev, n)) =
@@ -463,9 +438,23 @@ async fn endpoint(
                 .await?
     {
         if prev != digest {
-            return Err(CONFLICT);
+            return Err(CONFLICT.at("Idempotency-Key"));
         }
-        return Ok(Json(json!({"version":n})).into_response());
+        return Ok(Json(Receipt { version: n }).into_response());
+    }
+    if v["version"].as_i64().is_none_or(|n| n < 0) {
+        return Err(Error::new(422, "Укажите версию данных").at("version"));
+    }
+    if matches!(
+        parts.as_slice(),
+        ["setup"]
+            | ["transactions"]
+            | ["transactions", _]
+            | ["imports", _, "apply" | "undo" | "preview"]
+            | ["plans", _, "close" | "reopen"]
+    ) && !v["data"].is_object()
+    {
+        return Err(Error::new(422, "Проверьте данные операции").at("data"));
     }
     if v["version"] != version
         && !(method == Method::PATCH
@@ -478,7 +467,7 @@ async fn endpoint(
             )
             .await?)
     {
-        return Err(CONFLICT);
+        return Err(CONFLICT.at("version"));
     }
     let old = b.clone();
     let m = if parts.first() == Some(&"plans") && parts.len() > 1 {
@@ -540,6 +529,7 @@ async fn endpoint(
                 }
                 b.tx.retain(|t| t.id != value(&data, "id"))
             } else {
+                contract::transaction_fields(&data, &b)?;
                 data["name"] = json!(catyq_import::clean(value(&data, "name")));
                 data["manual"] = json!(true);
                 data["note"] = json!(catyq_import::clean(value(&data, "note")));
@@ -734,7 +724,7 @@ async fn endpoint(
         ["imports", batch, action] => {
             imports::apply(&mut db, &mut b, batch, action, &data, version).await?
         }
-        _ => return Err(Error(404, "Действие недоступно")),
+        _ => return Err(Error::new(404, "Действие недоступно")),
     }
     if update_plan {
         b.plans.insert(m.clone(), p);
@@ -752,7 +742,10 @@ async fn endpoint(
     if path == "setup" {
         backup::SETUP_DONE.notify_one();
     }
-    Ok(Json(json!({"version":version+1})).into_response())
+    Ok(Json(Receipt {
+        version: version + 1,
+    })
+    .into_response())
 }
 mod backup;
 mod history;

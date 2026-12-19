@@ -197,7 +197,7 @@ async fn preview(
         return Ok(data);
     }
     let p: Profile = serde_json::from_str(q.get("profile").map(String::as_str).unwrap_or("{}"))?;
-    let fail = || Error(422, "Не удалось разобрать файл. Попробуйте CSV");
+    let fail = || Error::new(422, "Не удалось разобрать файл. Попробуйте CSV");
     #[cfg(not(windows))]
     let mut cmd = {
         let mut c = tokio::process::Command::new(env::current_exe().map_err(|_| fail())?);
@@ -246,7 +246,7 @@ async fn preview(
     let mut rows = match parsed {
         Ok(r) => r,
         Err(s) => {
-            return Ok(json!({"message":s,"code":422}));
+            return Ok(json!({"message":s,"code":422,"field":"file"}));
         }
     };
     let signature = if is_pdf {
@@ -604,7 +604,7 @@ pub async fn start(
     tokio::spawn(async move {
         let data = match preview(&pool, b, &q, body, version).await {
             Ok(v) => v,
-            Err(e) => json!({"message":e.1}),
+            Err(e) => json!({"message":e.message}),
         };
         let _ = sqlx::query("update import_jobs set batch=$2,error=$3,finished=true where id=$1")
             .bind(job)

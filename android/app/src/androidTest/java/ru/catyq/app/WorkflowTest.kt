@@ -7,6 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.TimeUnit
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -36,8 +37,19 @@ class WorkflowTest {
         val server = MockWebServer()
         server.start()
         try {
-            val summary =
-                """{"version":1,"month":"2026-12","server_date":"2026-12-18","today":"2026-12-18","hour":23,"mood":6,"days":14,"daily":15253,"free":50000,"plan":{},"book":{"zone":"Europe/Moscow","profiles":{"t:Семейный":{}},"accounts":[{"id":"t","name":"Тест"}]},"categories":[],"rows":[],"items":[]}"""
+            val assets = InstrumentationRegistry.getInstrumentation().context.assets
+            fun fixture(name: String) = assets.open("$name.json").bufferedReader().use { it.readText() }
+            fun budget(name: String, daily: Int): String {
+                // Keep the daily amount visible and suppress the time-dependent reaction request.
+                val d = JSONObject(fixture(name))
+                    .put("daily", daily)
+                    .put("free", 50000)
+                    .put("hour", 23)
+                    .put("mood", 6)
+                d.getJSONObject("book").getJSONObject("profiles").put("t:Семейный", JSONObject())
+                return d.toString()
+            }
+            val summary = budget("before", 15253)
             server.enqueue(reply("""{"access":"test","refresh":"renew"}"""))
             server.enqueue(reply(summary))
             shown("Войти")
@@ -56,7 +68,10 @@ class WorkflowTest {
             server.enqueue(interruptedResponse())
             ui.onNodeWithText("+").performClick()
             shown("Сохранить")
+            val expense = ApiContract.change(fixture("expense"))
             ui.onNodeWithText("Сумма ₽").performTextInput("35,42")
+            ui.onNodeWithText("Дата ГГГГ-ММ-ДД").performScrollTo().performTextReplacement(expense.data.date)
+            ui.onNodeWithText("Описание").performScrollTo().performTextReplacement(expense.data.name)
             ui.onNodeWithText("Сохранить").performScrollTo().performClick()
             ui.waitForIdle()
             ui.waitUntil(45000) { !model.busy.value }
@@ -66,8 +81,8 @@ class WorkflowTest {
                 model.error.value,
             )
             assertEquals(3, server.requestCount)
-            server.enqueue(reply("""{"version":2}"""))
-            val fresh = JSONObject(summary).put("daily", 15000).put("version", 2).toString()
+            server.enqueue(reply(fixture("receipt")))
+            val fresh = budget("after", 15000)
             server.enqueue(reply(fresh))
             ui.onNodeWithText("Сохранить").performScrollTo().performClick()
             shown(money(15000))
@@ -78,7 +93,12 @@ class WorkflowTest {
             assertFalse(req.headers["Idempotency-Key"].isNullOrEmpty())
             assertEquals(req.headers["Idempotency-Key"], retry.headers["Idempotency-Key"])
             val original = req.body!!.utf8()
-            assertTrue(original.contains("-3542"))
+            assertEquals(expense, ApiContract.change(original))
+            assertEquals(1, model.state.value!!.getJSONArray("rows").length())
+            ui.onNodeWithText("Операции").performClick()
+            shown(expense.data.name)
+            ui.onAllNodesWithText(expense.data.name).assertCountEquals(1)
+            ui.onNodeWithText("Сегодня").performClick()
             assertEquals(original, retry.body!!.utf8())
             assertEquals(
                 "/api/v1/dashboard",

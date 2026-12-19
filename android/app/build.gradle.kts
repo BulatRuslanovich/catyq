@@ -6,6 +6,8 @@ plugins {
 android {
  namespace="ru.catyq.app"
  compileSdk=37
+ sourceSets.getByName("test").resources.srcDir("../../fixtures/api")
+ sourceSets.getByName("androidTest").assets.srcDir("../../fixtures/api")
  defaultConfig {applicationId="ru.catyq.app";minSdk=33;targetSdk=37;versionCode=2;versionName="0.2.0";testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"}
  buildFeatures {compose=true;buildConfig=true}
  compileOptions {sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17}

@@ -302,9 +302,23 @@ export default async function checkLayout(root) {
         const pressed = await read();
         if (snap) await picture("press");
         if (touch) {
+          // CDP can acknowledge the command before the page handles pointercancel.
+          await page.evaluate(() => {
+            window.probeCancelled = false;
+            window.addEventListener(
+              "pointercancel",
+              () => {
+                window.probeCancelled = true;
+              },
+              { capture: true, once: true },
+            );
+          });
           await touch.send("Input.dispatchTouchEvent", {
             type: "touchCancel",
             touchPoints: [],
+          });
+          await page.waitForFunction(() => window.probeCancelled, null, {
+            timeout: 1000,
           });
           if (await page.locator("[data-touching]").count())
             issues.push([run, view, label, "stuck after cancel"]);
@@ -379,6 +393,9 @@ export default async function checkLayout(root) {
         version: 1,
         month: "2026-12",
         today: "2026-12-19",
+        server_date: "2026-12-19",
+        backup_stale: false,
+        backup_verified_at: null,
         hour: 14,
         free: -2184750,
         cash: 123456,
@@ -421,7 +438,7 @@ export default async function checkLayout(root) {
         balances: [{ balance: 123456 }, { balance: 9600000 }],
         plan: { items, limits: {} },
         last_import: "2026-12-19",
-        alerts: ["Проверьте даты платежей и сверку счетов", 1, 2, 3, 4],
+        alerts: ["Проверьте даты платежей и сверку счетов", "1", "2", "3", "4"],
         projection: Array.from({ length: 13 }, (_, i) => 9600000 + i * 3000000),
         timeline: Array.from({ length: 12 }, (_, i) => ({
           month: "2027-" + String(i + 1).padStart(2, "0"),

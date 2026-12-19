@@ -46,7 +46,7 @@ import {
   SlidersHorizontal,
   Repeat2,
 } from "lucide-react";
-import { z } from "zod";
+import { api, getDashboard, saveChange } from "./api";
 import { rub, cents } from "./money";
 type Obj = Record<string, any>;
 const titles = ["Сегодня", "Операции", "План", "Цели", "Ещё"],
@@ -79,33 +79,6 @@ const shift = (m: string, k: number) =>
   new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + k, 1))
     .toISOString()
     .slice(0, 7);
-const schema = z
-  .object({
-    version: z.number(),
-    month: z.string(),
-    today: z.string(),
-    book: z.record(z.string(), z.any()),
-  })
-  .passthrough();
-async function api(
-  path: string,
-  body?: any,
-  method = body ? "POST" : "GET",
-  key = "",
-) {
-  const r = await fetch("/api/v1/" + path, {
-    method,
-    cache: "no-store",
-    headers: { "X-Catyq": "1", ...(key ? { "Idempotency-Key": key } : {}) },
-    body: body instanceof File ? body : JSON.stringify(body),
-  });
-  const j = await r.json();
-  if (!r.ok)
-    throw Object.assign(Error(j.message || "Ошибка запроса"), {
-      status: r.status,
-    });
-  return j;
-}
 function useSetting(name: string, initial: string) {
   const [s, set] = useState(initial);
   useEffect(
@@ -158,12 +131,11 @@ function App() {
     hidden = privacy === "on",
     art = drawing === "auto" ? manga : drawing === "manga";
   const dialog = useRef<HTMLDialogElement>(null),
-    key = useRef(""),
+    pendingWrite = useRef<{ fingerprint: string; key: string } | null>(null),
     revision = useRef(0);
   const dash = useQuery({
     queryKey: ["dashboard", month],
-    queryFn: async () =>
-      schema.parse(await api("dashboard" + (month ? "?month=" + month : ""))),
+    queryFn: () => getDashboard(month),
     retry: false,
     refetchInterval: (q) => (q.state.error ? false : 60000),
   });
@@ -218,7 +190,6 @@ function App() {
   });
   const open = (s: string, data: Obj = {}) => {
     revision.current = d.version;
-    key.current = uid();
     err("");
     form(data);
     show(undefined);
@@ -228,7 +199,7 @@ function App() {
     dialog.current?.scrollTo(0, 0);
   };
   const close = () => {
-    key.current = "";
+    pendingWrite.current = null;
     set("");
     err("");
     setBatch(undefined);
@@ -275,14 +246,13 @@ function App() {
     }
   };
   const write = async (path: string, data: Obj = {}, method = "POST") => {
-    await api(
-      path + "?month=" + m,
-      { version: modal ? revision.current : d.version, data },
-      method,
-      key.current || uid(),
-    );
+    const url = path + "?month=" + m;
+    const body = { version: modal ? revision.current : d.version, data };
+    const fingerprint = JSON.stringify([method, url, body]);
+    if (pendingWrite.current?.fingerprint !== fingerprint)
+      pendingWrite.current = { fingerprint, key: uid() };
+    await saveChange(url, body, method, pendingWrite.current.key);
     close();
-    key.current = "";
     setSelecting(false);
     pick([]);
     await query.invalidateQueries();

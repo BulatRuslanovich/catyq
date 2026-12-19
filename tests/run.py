@@ -134,10 +134,11 @@ def suite(name, args=()):
         password = secrets.token_hex(24)
         with open(env["PASSWORD_FILE"], "wb") as target:
             run(APP, "hash", input=password.encode(), stdout=target)
-        env.update(BIND=address, CATYQ_LOCAL="1")
+        env.update(BIND=address, CATYQ_LOCAL="1", WEB_DIR=str(ROOT / "frontend/out-v2"))
         with server(env, port):
             assert not list((folder / "copies").glob("*.enc"))
-            run("node", f"tests/{name}.mjs", *args, env=dict(os.environ,
+            script = "frontend/expense.mjs" if name == "expense" else f"tests/{name}.mjs"
+            run("node", script, *args, env=dict(os.environ,
                 CATYQ_TEST_API=f"http://{address}/api/v1/", CATYQ_TEST_PASSWORD=password))
             for _ in range(100):
                 if list((folder / "copies").glob("*.enc")):
@@ -152,14 +153,17 @@ def suite(name, args=()):
 if __name__ == "__main__":
     os.chdir(ROOT)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["db", "smoke", "benchmark"])
+    parser.add_argument("suite", choices=["db", "smoke", "benchmark", "expense"])
     mode = parser.parse_args().suite
     if not __debug__:
         raise SystemExit("Test assertions are required")
-    if mode == "db":
-        suite("db")
-    else:
+    if mode == "expense" and not (ROOT / "frontend/out-v2/index.html").is_file():
+        raise SystemExit("Run make web-check first")
+    if mode != "db":
         run("cargo", "build", "--locked", "-p", "catyq-app", cwd="backend")
+    if mode in ("db", "expense"):
+        suite(mode)
+    else:
         with tempfile.TemporaryDirectory() as tmp:
             pdfs, bench = fixtures(Path(tmp))
             if mode == "smoke":

@@ -1,0 +1,88 @@
+import { readFileSync } from "node:fs";
+import { afterEach, expect, test, vi } from "vitest";
+import {
+  dashboard,
+  receipt,
+  requestStatus,
+  saveChange,
+  transactionRequest,
+} from "./api";
+
+const example = (name: string) =>
+  JSON.parse(
+    readFileSync(
+      new URL("../../fixtures/api/" + name + ".json", import.meta.url),
+      "utf8",
+    ),
+  );
+const save = () =>
+  saveChange(
+    "transactions?month=2026-12",
+    example("expense"),
+    "POST",
+    "test-key",
+  );
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test("one expense changes the dashboard total in kopecks", () => {
+  expect(dashboard.parse(example("setup")).setup).toBe(true);
+  const before = dashboard.parse(example("before"));
+  const after = dashboard.parse(example("after"));
+  const expense = transactionRequest.parse(example("expense"));
+  expect(before.version).toBe(expense.version);
+  expect(after.version).toBe(receipt.parse(example("receipt")).version);
+  expect(after.rows).toMatchObject([expense.data]);
+  expect(after.actual).toBe(Number(before.actual) - expense.data.amount);
+  expect(requestStatus.parse(example("pending")).version).toBeNull();
+});
+
+test("incomplete responses cannot acknowledge a write or replace the budget", () => {
+  expect(requestStatus.safeParse({}).success).toBe(false);
+  expect(receipt.safeParse(example("pending")).success).toBe(false);
+  const broken = example("after");
+  delete broken.rows[0].amount;
+  expect(dashboard.safeParse(broken).success).toBe(false);
+  expect(
+    dashboard.safeParse({ ...example("before"), daily: 1.5 }).success,
+  ).toBe(false);
+});
+
+test("a lost response with a confirmed receipt needs no second POST", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValueOnce(new TypeError())
+    .mockResolvedValueOnce(Response.json(example("receipt")));
+  await expect(save()).resolves.toEqual(example("receipt"));
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    "/api/v1/transactions?month=2026-12",
+    "/api/v1/requests/test-key",
+  ]);
+});
+
+test("an unconfirmed write is replayed once with identical bytes and key", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValueOnce(new TypeError())
+    .mockResolvedValueOnce(Response.json(example("pending")))
+    .mockResolvedValueOnce(Response.json(example("receipt")));
+  await expect(save()).resolves.toEqual(example("receipt"));
+  expect(fetch.mock.calls).toHaveLength(3);
+  expect(fetch.mock.calls[0][1]?.headers).toHaveProperty(
+    "Idempotency-Key",
+    "test-key",
+  );
+  expect(fetch.mock.calls[2]).toEqual(fetch.mock.calls[0]);
+});
+
+test("a conflict never triggers a retry", async () => {
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json(example("conflict"), { status: 409 }));
+  await expect(save()).rejects.toMatchObject({
+    status: 409,
+    field: "Idempotency-Key",
+  });
+  expect(fetch).toHaveBeenCalledOnce();
+});

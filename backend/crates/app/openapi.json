@@ -17,18 +17,33 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "description": "Before setup the response has setup=true. Afterwards the flag is absent or false."
       }
     },
     "/cashflow": {
@@ -59,16 +74,56 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
+          },
+          {
+            "name": "account",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "in": "query"
+          },
+          {
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Transaction"
+                  },
+                  "maxItems": 500
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         }
       },
@@ -78,7 +133,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -97,35 +153,50 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
-            }
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer"
-                  },
-                  "data": {
-                    "type": "object"
-                  }
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTransaction"
+              }
+            }
+          }
+        },
+        "description": "Retry the identical request after a lost response. Reusing the key with a different payload returns 409."
       }
     },
     "/imports/{id}": {
@@ -143,16 +214,30 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportStatus"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         }
       }
@@ -616,7 +701,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -629,29 +715,51 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer"
-                  },
-                  "data": {
-                    "type": "object"
-                  }
-                }
+                "$ref": "#/components/schemas/Setup"
               }
             }
           }
@@ -880,7 +988,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -919,13 +1028,39 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           },
           "202": {
-            "description": "Import job ID"
+            "description": "Asynchronous import accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -936,7 +1071,8 @@
                 "format": "binary"
               }
             }
-          }
+          },
+          "required": true
         }
       }
     },
@@ -955,7 +1091,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -974,29 +1111,55 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
-            }
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "version",
+                  "data"
+                ],
                 "properties": {
                   "version": {
-                    "type": "integer"
+                    "$ref": "#/components/schemas/Version"
                   },
                   "data": {
-                    "type": "object"
+                    "$ref": "#/components/schemas/ImportDecisions"
                   }
                 }
               }
@@ -1020,7 +1183,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -1033,27 +1197,61 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "version",
+                  "data"
+                ],
                 "properties": {
                   "version": {
-                    "type": "integer"
+                    "$ref": "#/components/schemas/Version"
                   },
                   "data": {
-                    "type": "object"
+                    "$ref": "#/components/schemas/ImportDecisions"
                   }
                 }
               }
@@ -1225,7 +1423,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -1238,29 +1437,51 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer"
-                  },
-                  "data": {
-                    "type": "object"
-                  }
-                }
+                "$ref": "#/components/schemas/Write"
               }
             }
           }
@@ -1275,7 +1496,8 @@
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -1288,29 +1510,51 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer"
-                  },
-                  "data": {
-                    "type": "object"
-                  }
-                }
+                "$ref": "#/components/schemas/Write"
               }
             }
           }
@@ -1332,7 +1576,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -1345,29 +1590,51 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
           },
           "401": {
-            "description": "Authentication required"
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "version": {
-                    "type": "integer"
-                  },
-                  "data": {
-                    "type": "object"
-                  }
-                }
+                "$ref": "#/components/schemas/CreateTransaction"
               }
             }
           }
@@ -1376,20 +1643,56 @@
       "delete": {
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
         },
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "version",
+                  "data"
+                ],
                 "properties": {
                   "version": {
-                    "type": "integer"
+                    "$ref": "#/components/schemas/Version"
                   },
                   "data": {
-                    "type": "object"
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
                   }
                 }
               }
@@ -1409,7 +1712,8 @@
             "name": "month",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
             }
           },
           {
@@ -1422,6 +1726,16 @@
                 "1"
               ]
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "header",
+            "description": "Reuse only for the identical request, including the month and body."
           }
         ]
       }
@@ -1944,15 +2258,26 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestStatus"
+                }
+              }
+            }
           },
-          "409": {
-            "description": "Version or state conflict"
+          "401": {
+            "$ref": "#/components/responses/Error401"
           },
           "422": {
-            "description": "Invalid parameters"
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "description": "Look up a write by its Idempotency-Key. A receipt does not identify the request body."
       }
     },
     "/preferences": {
@@ -2095,17 +2420,63 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Catyq",
+            "required": true,
+            "schema": {
+              "const": "1"
+            },
+            "in": "header"
           }
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
           },
           "409": {
-            "description": "Version or state conflict"
+            "$ref": "#/components/responses/Error409"
           },
           "422": {
-            "description": "Invalid parameters"
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "version",
+                  "data"
+                ],
+                "properties": {
+                  "version": {
+                    "$ref": "#/components/schemas/Version"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ImportDecisions"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2121,6 +2492,958 @@
       "mobile": {
         "type": "http",
         "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "Version": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Owner revision. New installations start at zero."
+      },
+      "Kopecks": {
+        "type": "integer",
+        "format": "int64",
+        "description": "Integer kopecks in RUB."
+      },
+      "Receipt": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        }
+      },
+      "RequestStatus": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Committed revision, or null if no write has committed under this key."
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "code",
+          "field",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "field": {
+            "type": "string",
+            "description": "Dotted field path, query parameter or header name. Empty for general errors."
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "date"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string"
+          },
+          "opening": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "Plan": {
+        "type": "object",
+        "required": [
+          "items",
+          "limits",
+          "target"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Kopecks"
+            }
+          },
+          "target": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "closed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TransactionInput": {
+        "type": "object",
+        "required": [
+          "date",
+          "account",
+          "amount",
+          "kind"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": -10000000000,
+            "maximum": 10000000000,
+            "description": "Signed amount in kopecks. Debits are negative.",
+            "not": {
+              "const": 0
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income",
+              "refund",
+              "transfer",
+              "unknown"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "original": {
+            "type": "string"
+          },
+          "peer": {
+            "type": "string"
+          },
+          "funded": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "posted": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "time": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "amount",
+                "category"
+              ],
+              "properties": {
+                "amount": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "goal": {
+                  "type": "string"
+                },
+                "funded": {
+                  "$ref": "#/components/schemas/Kopecks"
+                }
+              }
+            },
+            "maxItems": 100
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "expense"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "amount": {
+                  "type": "integer",
+                  "maximum": -1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "income",
+                    "refund",
+                    "unknown"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Transaction": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "account",
+          "amount",
+          "kind",
+          "name",
+          "category"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": -10000000000,
+            "maximum": 10000000000,
+            "description": "Signed amount in kopecks. Debits are negative.",
+            "not": {
+              "const": 0
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income",
+              "refund",
+              "transfer",
+              "unknown"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "original": {
+            "type": "string"
+          },
+          "peer": {
+            "type": "string"
+          },
+          "funded": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "posted": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "time": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "amount",
+                "category"
+              ],
+              "properties": {
+                "amount": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "goal": {
+                  "type": "string"
+                },
+                "funded": {
+                  "$ref": "#/components/schemas/Kopecks"
+                }
+              }
+            },
+            "maxItems": 100
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "batch": {
+            "type": "string"
+          },
+          "external": {
+            "type": "string"
+          },
+          "manual": {
+            "type": "boolean"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "expense"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "amount": {
+                  "type": "integer",
+                  "maximum": -1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "income",
+                    "refund",
+                    "unknown"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CreateTransaction": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TransactionInput"
+          }
+        }
+      },
+      "Setup": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "start",
+              "zone",
+              "accounts",
+              "schedules"
+            ],
+            "properties": {
+              "start": {
+                "type": "string",
+                "format": "date"
+              },
+              "zone": {
+                "type": "string",
+                "minLength": 1
+              },
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "minItems": 1
+              },
+              "schedules": {
+                "$ref": "#/components/schemas/Plan"
+              },
+              "partial": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "DashboardBase": {
+        "type": "object",
+        "required": [
+          "version",
+          "today",
+          "month",
+          "plan",
+          "book",
+          "backup_stale",
+          "backup_verified_at",
+          "imports"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "book": {
+            "type": "object",
+            "required": [
+              "accounts"
+            ],
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "backup_stale": {
+            "type": "boolean"
+          },
+          "backup_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "imports": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "Dashboard": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/InitialDashboard"
+          },
+          {
+            "$ref": "#/components/schemas/BudgetDashboard"
+          }
+        ]
+      },
+      "InitialDashboard": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DashboardBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "setup"
+            ],
+            "properties": {
+              "setup": {
+                "const": true
+              }
+            }
+          }
+        ]
+      },
+      "BudgetDashboard": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/DashboardBase"
+          },
+          {
+            "type": "object",
+            "required": [
+              "server_date",
+              "days",
+              "daily",
+              "available",
+              "free",
+              "gross",
+              "actual",
+              "rows",
+              "items",
+              "categories",
+              "balances",
+              "projection",
+              "alerts"
+            ],
+            "properties": {
+              "server_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 31
+              },
+              "daily": {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              "available": {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              "free": {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              "gross": {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              "actual": {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "balances": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "projection": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Kopecks"
+                }
+              },
+              "alerts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "setup": {
+                "const": false
+              },
+              "closed_version": {
+                "$ref": "#/components/schemas/Version"
+              }
+            }
+          }
+        ]
+      },
+      "ImportJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "const": "processing"
+          }
+        }
+      },
+      "ImportBatch": {
+        "type": "object",
+        "required": [
+          "id",
+          "account",
+          "version",
+          "verified",
+          "income",
+          "out",
+          "applied",
+          "closed",
+          "rows"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "income": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "out": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "date",
+                "amount",
+                "name",
+                "account"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "amount": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "ImportStatus": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ImportJob"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "status",
+              "message"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "const": "error"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportBatch"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "const": "ready"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "ImportDecisions": {
+        "type": "object",
+        "properties": {
+          "decisions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "skip",
+                "new"
+              ]
+            }
+          },
+          "links": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "reopen": {
+            "type": "boolean"
+          },
+          "keep_edited": {
+            "type": "boolean"
+          },
+          "profile_name": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportPreview": {
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "before",
+                "after",
+                "old_free",
+                "free",
+                "count"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+                },
+                "before": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "after": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "old_free": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "free": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Write": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error401": {
+        "description": "Authentication required",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Missing X-Catyq header",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Version, state or idempotency conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Error422": {
+        "description": "Invalid input",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Database error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            }
+          }
+        }
       }
     }
   },

@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { checkRequest, checkResponse } from "./contract.mjs";
+
+const fixture = (name) =>
+  JSON.parse(
+    readFileSync(new URL("../fixtures/api/" + name + ".json", import.meta.url)),
+  );
+const dashboard = (data) => checkResponse("GET", "dashboard", 200, data);
+
+test("OpenAPI accepts both dashboard states and requires the core financial fields", () => {
+  for (const name of ["setup", "before", "after"]) dashboard(fixture(name));
+  for (const field of [
+    "version",
+    "today",
+    "month",
+    "book",
+    "daily",
+    "free",
+    "rows",
+    "plan",
+    "backup_stale",
+  ]) {
+    const bad = fixture("after");
+    delete bad[field];
+    assert.throws(() => dashboard(bad), /dashboard/);
+  }
+  const bad = fixture("after");
+  delete bad.rows[0].amount;
+  assert.throws(() => dashboard(bad), /dashboard/);
+  bad.rows[0].amount = 3542;
+  assert.throws(() => dashboard(bad), /dashboard/);
+  assert.throws(
+    () => dashboard({ ...fixture("setup"), setup: false }),
+    /dashboard/,
+  );
+});
+
+test("expense, receipt, pending status and conflicts match the HTTP contract", () => {
+  const expense = fixture("expense");
+  checkRequest("POST", "transactions", expense);
+  checkResponse("POST", "transactions", 200, fixture("receipt"));
+  checkResponse("POST", "transactions", 409, fixture("conflict"));
+  for (const name of ["pending", "receipt"])
+    checkResponse("GET", "requests/key", 200, fixture(name));
+  assert.throws(
+    () => checkResponse("GET", "requests/key", 200, {}),
+    /requests/,
+  );
+  assert.throws(
+    () => checkResponse("POST", "transactions", 200, fixture("pending")),
+    /transactions/,
+  );
+  for (const amount of [0, 12, -0.5, "-3542", -10000000001]) {
+    assert.throws(
+      () =>
+        checkRequest("POST", "transactions", {
+          ...expense,
+          data: { ...expense.data, amount },
+        }),
+      /transactions/,
+    );
+  }
+});

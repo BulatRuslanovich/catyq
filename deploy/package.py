@@ -16,7 +16,7 @@ copyfile("android/app/build/outputs/apk/release/app-release.apk", apk)
 common = ["README.md", "Start-Catyq.ps1", "docs/*.md", "fixtures/example.csv",
           "deploy/windows/package*.json","docs/Onest-LICENSE.txt"]
 source = common + [
-    "Makefile", "ROADMAP.md", ".github/workflows/checks.yml", "tests/requirements.txt",
+    "Makefile", "ROADMAP.md", ".github/workflows/checks.yml", "tests/requirements.txt", "tests/package*.json", "fixtures/api/*.json",
     ".env.example", ".dockerignore", ".gitignore", "personal-finance-spec.md",
     "Catyq*.png", "Catyq.html", "compose.yaml", "deploy/init.sh", "deploy/Dockerfile",
     "deploy/Caddyfile", "deploy/package.py", "tests/*.mjs", "tests/*.py",
