@@ -8,6 +8,7 @@
 
 ## Work on Catyq
 
+- [Roadmap and feature checklist (RU)](roadmap.md)
 - [Architecture](architecture.md) and [HTTP API](api.md)
 - [Contributing](../CONTRIBUTING.md) and [testing](testing.md)
 - [Release builds](releases.md)

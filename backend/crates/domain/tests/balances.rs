@@ -534,3 +534,32 @@ fn capital_and_merchants_use_actual_balances_and_net_purchases() {
     assert_eq!(history[0]["total"], 10095000);
     assert_eq!(history[0]["capital"], 10060000);
 }
+
+#[test]
+fn loan_goal_is_already_in_the_reserve() {
+    let mut b: Book = from_value(json!({
+        "start": "2026-12-01",
+        "accounts": [
+            {"id":"card","kind":"card","name":"Карта","opening":200000,"date":"2026-12-01"},
+            {"id":"save","kind":"saving","name":"Накопительный","opening":8000000,"date":"2026-12-01"}
+        ],
+        "reserve": 5000000,
+        "plans": {"2026-12":{"items":[
+            {"id":"salary","kind":"income","name":"Зарплата","date":"2026-12-15","amount":6500000},
+            {"id":"home","kind":"bill","name":"Квартплата","date":"2026-12-10","amount":1200000}
+        ]}}
+    })).unwrap();
+    let before = today(&b);
+    b.goals.push(Goal {
+        id: "loan".into(),
+        name: "На кредит".into(),
+        allocated: 5_000_000,
+        ..Default::default()
+    });
+    let d = dash(&b);
+    assert_eq!(d["goals"][0]["balance"], 5_000_000);
+    assert_eq!(d["day_budget"], before);
+    assert_eq!(before["days"], 14);
+    assert_eq!(before["balance"], 2_000_000);
+    assert_eq!(before["remaining"], 142_857);
+}

@@ -280,6 +280,7 @@ internal fun DaySummary(d: ApiContract.Dashboard, vm: Model, open: Open, navigat
             Line("На картах", d.card?.let { amount(it) } ?: "Неизвестно", click = ::accounts)
             Line("На накопительных", amount(d.capital), click = ::accounts)
             Line("Из них в резерве", amount(d.reserve), click = ::accounts)
+            Line("В том числе на кредит", amount(d.loanReserve), click = ::accounts)
         }
     }
     if (!hidden && q != null && q.transfer > 0)

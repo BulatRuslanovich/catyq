@@ -17,3 +17,13 @@ export function rub(n: number) {
     " ₽"
   );
 }
+
+export function loanReserve(goals: { name: string; balance: number }[]) {
+  return goals.reduce(
+    (total, goal) =>
+      goal.name.trim().toLowerCase() === "на кредит"
+        ? total + goal.balance
+        : total,
+    0,
+  );
+}

@@ -248,6 +248,9 @@ internal object ApiContract {
         val upcoming: List<Upcoming> = emptyList(),
         val projection: List<Long>? = null,
     ) {
+        val loanReserve: Long
+            get() = goals.filter { it.name.trim().equals("На кредит", ignoreCase = true) }.sumOf { it.balance }
+
         init {
             require(version >= 0)
             if (!setup) {

@@ -1,3 +1,4 @@
+import { loanReserve } from "./money";
 import { BudgetLinks } from "./BudgetBasics";
 import {
   ArrowRight,
@@ -257,6 +258,11 @@ export function Today({
                 {line("На картах", d.card, () => open("Счета"))}
                 {line("На накопительных", d.capital, () => open("Счета"))}
                 {line("Из них в резерве", d.reserve, reserveDetails)}
+                {line(
+                  "В том числе на кредит",
+                  loanReserve(d.goals),
+                  reserveDetails,
+                )}
               </div>
             </details>
             {!hidden && q.transfer > 0 && (

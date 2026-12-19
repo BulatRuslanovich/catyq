@@ -28,6 +28,17 @@ class ApiContractTest {
     }
 
     @Test
+    fun loanReserveUsesRemainingFundsOnly() {
+        val budget = ApiContract.dashboard(fixture("payday"))
+        assertEquals(0L, budget.copy(goals = emptyList()).loanReserve)
+        val goals = listOf(
+            ApiContract.Goal("loan", " На КРЕДИТ ", 5_000_000, 8_000_000),
+            ApiContract.Goal("buffer", "Финансовая подушка", 3_000_000, 3_000_000),
+        )
+        assertEquals(5_000_000L, budget.copy(goals = goals).loanReserve)
+    }
+
+    @Test
     fun paymentAlarmsAdvanceAcrossNewYear() {
         val today = java.time.LocalDate.parse("2026-12-31")
         val dates = setOf(today.plusDays(1), today.plusDays(5))
