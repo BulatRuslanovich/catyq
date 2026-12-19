@@ -218,6 +218,9 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
                 }
             }
             if show_hint && d["stale"] == false {
+                if let Some(hint) = b.card_hint(&d) {
+                    d["card_hint"] = hint;
+                }
                 if let Some(hint) = b.category_hint(today, &previous) {
                     d["category_hint"] = hint;
                 }
@@ -301,7 +304,8 @@ async fn mascot_hints_only_on_the_current_dashboard() {
         "start":start, "zone":"Europe/Moscow",
         "schedules":{"items":[{"kind":"income","name":"Зарплата","id":"salary",
             "date":today.succ_opt().unwrap(),"amount":4500000}]},
-        "accounts":[{"date":start,"name":"Карта","kind":"card","id":"card","opening":100000}]
+        "accounts":[{"date":start,"name":"Карта","kind":"card","id":"card","opening":100000},
+                    {"date":start,"name":"Вклад","kind":"saving","id":"save","opening":1200000}]
     }))
     .unwrap();
     for (date, amount) in [(start, -10000), (month, -11800)] {
@@ -334,10 +338,12 @@ async fn mascot_hints_only_on_the_current_dashboard() {
             .unwrap();
         let data: Value = serde_json::from_slice(&body).unwrap();
         if period == month {
+            assert_eq!(data["card_hint"], json!({"card":77500,"available":1200000}));
             assert_eq!(data["category_hint"]["percent"], 18);
             assert_eq!(data["payday_hint"]["days"], 7);
             assert!(data["payday_hint"]["remaining"].is_number());
         } else {
+            assert!(data.get("card_hint").is_none());
             assert!(data.get("category_hint").is_none());
             assert!(data.get("payday_hint").is_none());
         }

@@ -62,12 +62,27 @@ export function MascotStatus({
   controls: Pick<Controls, "cash" | "fmt">;
 }) {
   if (hidden || d.stale || d.plan.closed || !status) return null;
+  const card = d.card_hint;
+  const accounts = d.book.accounts;
   const hint = d.category_hint;
   const pace = d.payday_hint;
   return (
     <div className="mascot-status" role="status" aria-label="Статус маскота">
       <MessageCircle size={17} aria-hidden />
       <strong>{status}</strong>
+      {card && (
+        <span>
+          {accounts.filter((a) => a.kind !== "saving" && a.kind !== "cash")
+            .length > 1
+            ? "На картах"
+            : "На карте"}{" "}
+          {cash(card.card)}.{" "}
+          {accounts.filter((a) => a.kind === "saving").length > 1
+            ? "С накопительных счетов"
+            : "С накопительного"}{" "}
+          можно перевести до {cash(card.available)}, сохранив резерв.
+        </span>
+      )}
       {pace && (
         <>
           <span>

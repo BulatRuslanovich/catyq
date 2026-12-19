@@ -296,6 +296,7 @@ export const report = common.extend({
   funded: money,
   hour: money,
   mood: money,
+  card_hint: z.object({ card: money, available: money.positive() }).optional(),
   payday_hint: z
     .object({
       days: z.literal(7),

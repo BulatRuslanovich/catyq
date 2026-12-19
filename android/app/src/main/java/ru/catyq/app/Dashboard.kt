@@ -50,6 +50,12 @@ internal fun DashboardCard(hero: Boolean = false, content: @Composable ColumnSco
     }
 }
 
+internal fun ApiContract.CardHint.summary(accounts: List<ApiContract.Account>): String {
+    val cards = if (accounts.count { it.kind != "saving" && it.kind != "cash" } > 1) "На картах" else "На карте"
+    val savings = if (accounts.count { it.kind == "saving" } > 1) "С накопительных счетов" else "С накопительного"
+    return "$cards ${money(card)}. $savings можно перевести до ${money(available)}, сохранив резерв."
+}
+
 internal fun ApiContract.CategoryHint.summary(): String {
     val direction = if (percent > 0) "больше" else "меньше"
     return "«$category» — на ${kotlin.math.abs(percent)}% $direction обычного"
@@ -72,6 +78,9 @@ internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(status, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        d.cardHint?.let { hint ->
+            Text(hint.summary(d.book.accounts), fontSize = 15.sp)
+        }
         d.paydayHint?.let { hint ->
             Text(hint.summary(), fontSize = 15.sp)
             Caption("В среднем за ${hint.days} дней — ${amount(hint.average)} в день. Остаток без резерва.")
@@ -365,7 +374,7 @@ internal fun DaySummary(d: ApiContract.Dashboard, vm: Model, open: Open, navigat
         }
     }
     if (!hidden && q != null && q.transfer > 0)
-        Line("Можно перевести с накопительного счёта", amount(q.transfer), click = ::accounts)
+        Line("С накопительного на траты сегодня", amount(q.transfer), click = ::accounts)
     if (d.unknownAccounts > 0)
         Line("Учтены только известные остатки", "Сверить", click = ::accounts)
     if (q == null) {

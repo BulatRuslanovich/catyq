@@ -3859,6 +3859,24 @@
           }
         ]
       },
+      "CardHint": {
+        "type": "object",
+        "required": [
+          "card",
+          "available"
+        ],
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/Kopecks",
+            "description": "Combined balance of the owner's cards, excluding cash and savings."
+          },
+          "available": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Maximum transferable savings in kopecks after protecting the reserve and allowing for unpaid bills."
+          }
+        }
+      },
       "PaydayHint": {
         "type": "object",
         "required": [
@@ -3950,6 +3968,9 @@
               "alerts"
             ],
             "properties": {
+              "card_hint": {
+                "$ref": "#/components/schemas/CardHint"
+              },
               "payday_hint": {
                 "$ref": "#/components/schemas/PaydayHint"
               },

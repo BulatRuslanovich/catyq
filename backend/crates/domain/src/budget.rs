@@ -180,6 +180,12 @@ impl Book {
         Ok(json!({"id":id,"calculated":calculated,"difference":difference,"rows":rows}))
     }
 
+    // Keep the entire reserve intact even if it has no designated account.
+    // The period cap already excludes the reserve and unpaid bills.
+    pub(super) fn transferable_savings(&self, capital: i64, available: i64) -> i64 {
+        (capital - self.reserve).min(available).max(0)
+    }
+
     pub(super) fn budget_flow(
         &self,
         day: Date,
@@ -344,15 +350,9 @@ impl Book {
             let spent = self.spent_today(day, plan, until);
             let mut q = DayBudget::new(after_reserve, entries, late, spent, &lows, self.reserve);
             q.transfer = card.map_or(0, |n| {
-                let protected = if self.reserve_account.is_empty() {
-                    0
-                } else {
-                    self.reserve
-                };
                 (q.remaining - n.max(0))
                     .max(0)
-                    .min((capital - protected).max(0))
-                    .min(q.available.max(0))
+                    .min(self.transferable_savings(capital, q.available))
             });
             if salary.is_some() {
                 flow.daily = Some(q.guide)

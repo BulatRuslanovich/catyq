@@ -70,6 +70,43 @@ test("a payday estimate shows free money, zero or a shortfall without hiding the
   expect(render(budget)).not.toContain("При таком темпе");
 });
 
+test("a low card balance shows the transfer ceiling without exposing private data", () => {
+  const card_hint = fixture("card-hint");
+  const d = report.parse({ ...fixture("payday"), card_hint });
+  const accounts = [
+    { id: "a", name: "Карта", kind: "card" },
+    { id: "b", name: "Вклад", kind: "saving" },
+    { id: "c", name: "Кошелёк", kind: "cash" },
+  ];
+  const book = { ...d.book, accounts };
+  const view = render({ ...d, book });
+  expect(view).toContain(
+    "На карте 350 ₽. С накопительного можно перевести до 12 000 ₽, сохранив резерв.",
+  );
+  expect(
+    render({
+      ...d,
+      card_hint: { ...card_hint, card: 0 },
+      book: {
+        ...book,
+        accounts: [
+          ...accounts,
+          ...accounts.slice(0, 2).map((a) => ({ ...a, id: a.id + "2" })),
+        ],
+      },
+    }),
+  ).toContain("На картах 0 ₽. С накопительных счетов");
+  expect(render(d, true)).toBe("");
+  expect(render({ ...d, stale: true })).toBe("");
+  expect(render({ ...d, card_hint: undefined })).not.toContain(
+    "можно перевести",
+  );
+  expect(
+    report.safeParse({ ...d, card_hint: { ...card_hint, available: 0 } })
+      .success,
+  ).toBe(false);
+});
+
 test("private, stale and closed budgets reveal no status or spending", () => {
   expect(render(budget, true)).toBe("");
   expect(render({ ...budget, stale: true })).toBe("");

@@ -18,6 +18,10 @@ If a salary or advance is scheduled, the mascot can also estimate how much free 
 
 The estimate appears once the budget has a full week of history with everyday spending and all account balances are known. Refresh stale data to see it again.
 
+When your cards hold less than today's remaining allowance, the mascot shows how much you can transfer from savings while keeping the reserve intact. For example, with 350 ₽ on your card, 62,000 ₽ in savings, a 50,000 ₽ reserve and no unpaid bills, you can transfer up to 12,000 ₽. If you have 950 ₽ left to spend today, the separate suggestion for today's spending is 600 ₽.
+
+The app protects the full reserve even if you selected **Без привязки**. Unpaid bills can lower the transfer amount. The mascot skips this hint if an account balance is unknown, the data is stale or no savings are available.
+
 ## Review balances and the reserve
 
 Open **Ещё → История остатков и резерва** in the browser or Android app. Each entry shows when you changed the budget in your device's local time, what caused the change and the amounts before and after it. A transfer shows both affected accounts together. Undoing a change adds a separate entry.

@@ -144,3 +144,13 @@ test("The mascot payday estimate keeps zero and negative free balances", () => {
     assert.throws(() => check({...hint, ...invalid}));
   }
 });
+
+test("The card hint accepts empty cards and requires positive transferable savings", () => {
+  const hint = fixture("card-hint");
+  const check = (card_hint) => dashboard({...fixture("payday"), card_hint});
+  check(hint);
+  check({...hint, card: 0});
+  for (const invalid of [{card: null}, {available: 0}, {available: 10.1}]) {
+    assert.throws(() => check({...hint, ...invalid}));
+  }
+});

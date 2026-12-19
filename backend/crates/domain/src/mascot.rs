@@ -1,6 +1,25 @@
 use super::*;
 
 impl Book {
+    /// A positive top-up means today's remaining allowance exceeds the cards.
+    /// The mascot shows the full transferable amount, not just today's gap.
+    pub fn card_hint(&self, dashboard: &Value) -> Option<Value> {
+        let budget = &dashboard["day_budget"];
+        if self.partial
+            || dashboard["stale"] == true
+            || dashboard["unknown_accounts"] != 0
+            || budget["transfer"].as_i64()? <= 0
+        {
+            return None;
+        }
+        let card = dashboard["card"].as_i64()?;
+        let available = self.transferable_savings(
+            dashboard["capital"].as_i64()?,
+            budget["available"].as_i64()?,
+        );
+        (available > 0).then(|| json!({"card":card,"available":available}))
+    }
+
     /// Project only discretionary spending. The day budget already includes
     /// planned payments and receipts up to, but excluding, the next payday.
     pub fn payday_hint(&self, today: Date, dashboard: &Value) -> Option<Value> {
@@ -132,6 +151,89 @@ mod tests {
             category: "Продукты".into(),
             ..Default::default()
         }
+    }
+
+    fn card_budget() -> Book {
+        serde_json::from_value(json!({
+            "start":"2026-12-01", "reserve":5000000, "reserve_account":"save",
+            "accounts":[
+                {"id":"card","kind":"card","date":"2026-12-01","opening":35000},
+                {"id":"save","kind":"saving","date":"2026-12-01","opening":6200000}
+            ]
+        }))
+        .unwrap()
+    }
+
+    fn current(b: &Book) -> Value {
+        b.dashboard("2026-12", "2026-12-19".parse().unwrap(), 12)
+            .unwrap()
+    }
+
+    #[test]
+    fn card_hint_distinguishes_savings_capacity_from_daily_top_up() {
+        let mut b = card_budget();
+        let d = current(&b);
+        let expected: Value =
+            serde_json::from_str(include_str!("../../../../fixtures/api/card-hint.json")).unwrap();
+        assert_eq!(b.card_hint(&d).unwrap(), expected);
+        assert_eq!(d["day_budget"]["transfer"], 60000);
+        b.reserve_account.clear();
+        assert_eq!(b.card_hint(&current(&b)).unwrap(), expected);
+        b.accounts.push(
+            serde_json::from_value(json!({
+                "id":"wallet","kind":"cash","date":"2026-12-01","opening":5000000
+            }))
+            .unwrap(),
+        );
+        assert_eq!(b.card_hint(&current(&b)).unwrap(), expected);
+        b.accounts[1].opening = Some(b.reserve);
+        let d = current(&b);
+        assert!(b.card_hint(&d).is_none());
+        assert_eq!(d["day_budget"]["transfer"], 0);
+    }
+
+    #[test]
+    fn card_hint_caps_savings_at_current_funds_after_bills() {
+        let mut b = card_budget();
+        b.schedules = serde_json::from_value(json!({"items":[
+            {"id":"rent","kind":"bill","amount":500000,"date":"2026-12-23"},
+            {"id":"bonus","kind":"income","amount":400000,"date":"2026-12-25"}
+        ]}))
+        .unwrap();
+        let d = current(&b);
+        assert_eq!(d["day_budget"]["balance"], 1135000);
+        assert_eq!(b.card_hint(&d).unwrap()["available"], 735000);
+        b.accounts[0].opening = Some(0);
+        assert_eq!(b.card_hint(&current(&b)).unwrap()["card"], 0);
+    }
+
+    #[test]
+    fn card_hint_requires_a_shortfall_and_known_current_balances() {
+        let mut b = card_budget();
+        b.accounts[1].opening = Some(5420000);
+        let d = current(&b);
+        assert_eq!(d["day_budget"]["remaining"], 35000);
+        assert!(b.card_hint(&d).is_none());
+        b.accounts[0].opening = Some(34999);
+        b.accounts[1].opening = Some(5420001);
+        assert!(b.card_hint(&current(&b)).is_some());
+        b.partial = true;
+        assert!(b.card_hint(&current(&b)).is_none());
+        b.partial = false;
+        b.accounts[0].checked = Some(b.start);
+        assert!(b.card_hint(&current(&b)).is_none());
+        b.accounts[0].checked = None;
+        b.accounts.push(
+            serde_json::from_value(json!({
+                "id":"second","kind":"card","date":"2026-12-01"
+            }))
+            .unwrap(),
+        );
+        assert!(b.card_hint(&current(&b)).is_none());
+        b.accounts[2].opening = Some(10000);
+        assert!(b.card_hint(&current(&b)).is_none());
+        b.accounts.retain(|a| a.kind == "saving");
+        assert!(b.card_hint(&current(&b)).is_none());
     }
 
     #[test]

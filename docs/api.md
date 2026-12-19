@@ -42,6 +42,10 @@ The optional [`payday_hint`](../fixtures/api/payday-hint.json) estimates free mo
 
 Using `q = day_budget`, the estimate is `remaining = q.balance - max(average - q.spent, 0) - average × (q.days - 1)`. The period balance already includes scheduled receipts and payments before payday and excludes the reserve. A negative result indicates a shortfall. The hint requires a current open month, a known payday, seven days of history, a positive average, fresh data, full account coverage and known balances.
 
+The optional [`card_hint`](../fixtures/api/card-hint.json) appears when the combined card balance falls below today's remaining allowance and `day_budget.transfer` is positive. It requires a current open month, fresh data, full account coverage and known balances. `card` excludes cash and savings. `available` is the smaller of savings above the full reserve and `day_budget.available`, which already excludes the reserve and unpaid bills. Expected income cannot increase this cap.
+
+The same cap applies to `day_budget.transfer`, which covers only today's shortfall on cards. Both calculations protect the full reserve even when no savings account has been designated.
+
 ### Compare spending
 
 `GET /reports/comparison?month=2026-12&compare=2026-11` returns the [two periods](../fixtures/api/comparison.json) in `selected` and `comparison`. When either month is current, both periods end on the same day number, capped at today in the owner's time zone and the last day of the shorter month. Otherwise each period covers the whole month. Closed months use their stored snapshots.

@@ -243,6 +243,13 @@ internal object ApiContract {
     }
 
     @Serializable
+    data class CardHint(val card: Long, val available: Long) {
+        init {
+            require(available > 0)
+        }
+    }
+
+    @Serializable
     data class PaydayHint(val days: Int, val average: Long, val remaining: Long) {
         init {
             require(days == 7 && average > 0 && remaining != Long.MIN_VALUE)
@@ -277,6 +284,7 @@ internal object ApiContract {
         val stale: Boolean = false,
         val hour: Int = 0,
         val mood: Int = 0,
+        @SerialName("card_hint") val cardHint: CardHint? = null,
         @SerialName("payday_hint") val paydayHint: PaydayHint? = null,
         @SerialName("category_hint") val categoryHint: CategoryHint? = null,
         val cash: Long? = null,

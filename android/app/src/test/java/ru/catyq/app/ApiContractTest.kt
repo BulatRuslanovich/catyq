@@ -28,6 +28,26 @@ class ApiContractTest {
     }
 
     @Test
+    fun mascotShowsTheTransferCeilingAndHandlesMultipleAccounts() {
+        val raw = fixture("payday")
+        assertNull(ApiContract.dashboard(raw).cardHint)
+        val withHint = raw.replaceFirst("{", "{\"card_hint\":${fixture("card-hint")},")
+        val hint = requireNotNull(ApiContract.dashboard(withHint).cardHint)
+        val accounts = listOf(
+            ApiContract.Account("a", "Карта", kind = "card"),
+            ApiContract.Account("b", "Вклад", kind = "saving"),
+            ApiContract.Account("c", "Кошелёк", kind = "cash"),
+        )
+        assertEquals(
+            "На карте 350 ₽. С накопительного можно перевести до ${money(1200000)}, сохранив резерв.",
+            hint.summary(accounts),
+        )
+        val multiple = accounts + accounts.take(2).map { it.copy(id = it.id + "2") }
+        assertTrue(hint.copy(card = 0).summary(multiple).startsWith("На картах 0 ₽. С накопительных счетов"))
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(available = 0) }
+    }
+
+    @Test
     fun mascotDistinguishesPaydaySurplusAndShortfall() {
         val raw = fixture("payday")
         assertNull(ApiContract.dashboard(raw).paydayHint)
