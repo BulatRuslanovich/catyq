@@ -97,8 +97,31 @@ try {
   page.once("dialog", async (dialog)=>dialog.accept());
   await remove.getByText("Удалить операцию").click();
   await checkSpent(3542);
+  const split = await editFirst();
+  await split.getByText("Чек и накопления").click();
+  await split.getByLabel("Разделить чек").check();
+  await split.getByLabel("Первая часть ₽").fill("15");
+  await split.getByLabel("Категория остатка").fill("Быт");
+  await split.getByText("Сохранить", { exact: true }).click();
+  await checkSpent(3542);
+  expect((await dash()).spent).toMatchObject({ Продукты: 1500, Быт: 2042 });
+  const merge = await editFirst();
+  await merge.getByText("Чек и накопления").click();
+  await merge.getByLabel("Разделить чек").uncheck();
+  await merge.getByText("Сохранить", { exact: true }).click();
+  await checkSpent(3542);
+  expect((await dash()).spent).toEqual({ Продукты: 3542 });
+  await page.locator("nav button").nth(1).click();
+  await page.getByTitle("Повторить").click();
+  const copy = page.getByRole("dialog");
+  await expect(copy.getByLabel("Сумма ₽", { exact: true })).toHaveValue("35,42");
+  await copy.getByText("Добавить расход").click();
+  await checkSpent(7084);
+  const repeated = await dash();
+  expect(repeated.rows).toHaveLength(2);
+  expect(repeated.rows[0].id).not.toBe(repeated.rows[1].id);
   console.log(
-    "PASS Chromium with real Rust API: loss after and before commit, two distinct expenses",
+    "PASS Chromium with real Rust API: lost responses, edit, delete, split, merge and repeat",
   );
 } finally {
   await browser.close();

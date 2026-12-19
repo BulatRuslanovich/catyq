@@ -1,13 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, getDashboard } from "./api";
+import { api, ApiError, getDashboard, NetworkError } from "./api";
 import type { Report } from "./schema";
 import type { Revision } from "./models";
+export function temporaryFailure(error: unknown) {
+  return (
+    error instanceof NetworkError ||
+    (error instanceof ApiError && error.status >= 500)
+  );
+}
 export function useDashboard(month: string) {
   return useQuery({
     queryKey: ["dashboard", month],
     queryFn: () => getDashboard(month),
     retry: false,
-    refetchInterval: (q) => (q.state.error ? false : 60000),
+    refetchInterval: ({ state }) =>
+      !state.error || (state.data && temporaryFailure(state.error))
+        ? 60000
+        : false,
   });
 }
 export function useComparison(compare: string, cutoff: string, modal: string) {

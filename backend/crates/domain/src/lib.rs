@@ -697,7 +697,9 @@ impl Book {
                     late.push(Entry::planned(i, date, i.amount - fact));
                 }
                 expected += left;
-                if left > 0 && i.salary() {
+                // In a future month a first-day salary is a forecast receipt.
+                // Only a later payday can end the period that starts on that day.
+                if left > 0 && i.salary() && i.date.is_some_and(|date| date > day) {
                     salary = salary.into_iter().chain(i.date).min();
                 }
             } else {

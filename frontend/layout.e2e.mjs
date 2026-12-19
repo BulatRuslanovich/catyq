@@ -17,9 +17,14 @@ for (const mode of [
   });
 }
 
-test("incompatible dashboard, connection loss and recovery", async ({ page }) => {
+test("incompatible dashboard, connection loss and recovery", async ({
+  page,
+}) => {
   const report = JSON.parse(
-    readFileSync(new URL("../fixtures/api/before.json", import.meta.url), "utf8"),
+    readFileSync(
+      new URL("../fixtures/api/before.json", import.meta.url),
+      "utf8",
+    ),
   );
   let state = "old";
   await page.route("**/api/v1/dashboard*", (route) => {
@@ -115,4 +120,143 @@ test("today adapts balances, forecast, privacy and the month menu", async ({
   await expect(page.locator(".budget-strip")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".budget-strip")).toBeHidden();
+});
+
+const sampleReport = () =>
+  JSON.parse(
+    readFileSync(new URL("../fixtures/api/after.json", import.meta.url)),
+  );
+
+test("closed month keeps its balances when another account is added", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  d.plan.closed = true;
+  d.server_date = "2027-01-03";
+  d.book.accounts.unshift({ id: "new", name: "Новый счёт", kind: "cash" });
+  await page.route("**/api/v1/**", (route) => route.fulfill({ json: d }));
+  await page.goto("/");
+  await page.locator("nav button").last().click();
+  await expect(page.getByRole("button", { name: /Новый счёт/ })).toContainText(
+    "Неизвестно",
+  );
+  await expect(page.getByRole("button", { name: /Test/ })).toContainText(
+    "964,58",
+  );
+});
+
+test("an older reconciliation preview cannot confirm a changed balance", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  let respond;
+  const delayed = new Promise((resolve) => {
+    respond = resolve;
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    if (route.request().url().includes("reconcile/preview")) await delayed;
+    await route.fulfill({ json: d });
+  });
+  await page.goto("/");
+  await page.locator("nav button").last().click();
+  await page.getByText("Сверить счета и резерв").click();
+  const field = page.getByLabel("Test ₽");
+  await field.fill("100");
+  const request = page.waitForRequest("**/reconcile/preview*");
+  await page.getByText("Проверить расчёт").click();
+  await request;
+  await field.fill("200");
+  respond();
+  const preview = page.getByRole("button", { name: "Проверить расчёт" });
+  await expect(preview).toBeEnabled();
+  await preview.click();
+  await expect(page.getByText("Подтвердить сверку")).toBeEnabled();
+});
+
+test("a failed background refresh keeps the purchase draft usable", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  let offline = false;
+  await page.clock.install();
+  await page.route("**/api/v1/**", (route) =>
+    offline ? route.abort("connectionreset") : route.fulfill({ json: d }),
+  );
+  await page.goto("/");
+  await page.locator(".square.add").click();
+  const amount = page.getByLabel("Сумма ₽", { exact: true });
+  await amount.fill("123,45");
+  offline = true;
+  await page.clock.fastForward(61000);
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "Не удалось обновить",
+  );
+  await expect(amount).toHaveValue("123,45");
+  offline = false;
+  await page.getByRole("dialog").getByText("Повторить").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveCount(0);
+  await expect(amount).toHaveValue("123,45");
+});
+
+test("removing a receipt split saves a single category", async ({ page }) => {
+  const d = sampleReport();
+  d.rows[0].parts = [
+    { amount: 1500, category: "Продукты" },
+    { amount: 2042, category: "Быт" },
+  ];
+  await page.route("**/api/v1/**", (route) => route.fulfill({ json: d }));
+  await page.goto("/");
+  await page.locator("nav button").nth(1).click();
+  await page.locator(".record").click();
+  await page.getByText("Чек и накопления").click();
+  await page.getByLabel("Разделить чек").uncheck();
+  const request = page.waitForRequest("**/api/v1/transactions/*");
+  await page.getByText("Сохранить", { exact: true }).click();
+  expect((await request).postDataJSON().data.parts).toEqual([]);
+});
+
+test("an expired session clears the report even if the next request fails", async ({
+  page,
+}) => {
+  let state = "ok";
+  await page.clock.install();
+  await page.route("**/api/v1/**", (route) => {
+    if (state === "offline") return route.abort("connectionreset");
+    if (state === "expired") return route.fulfill({ status: 401, json: {} });
+    return route.fulfill({ json: sampleReport() });
+  });
+  await page.goto("/");
+  await page.locator(".square.add").click();
+  await page.getByLabel("Сумма ₽", { exact: true }).fill("123,45");
+  state = "expired";
+  await page.clock.fastForward(61000);
+  await expect(page.getByLabel("Пароль владельца")).toBeVisible();
+  await expect(page.locator(".home")).toHaveCount(0);
+  state = "offline";
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Нет подключения к серверу",
+  );
+  await expect(page.locator(".home")).toHaveCount(0);
+});
+
+test("inclusion in the reconciled balance is specific to the date and account", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  d.book.accounts[0].checked = d.server_date;
+  await page.route("**/api/v1/**", (route) => route.fulfill({ json: d }));
+  await page.goto("/");
+  await page.locator(".square.add").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Сумма ₽", { exact: true }).fill("1");
+  await dialog.getByLabel("Уже входит в остаток на дату сверки").check();
+  await dialog.locator(".purchase-options summary").click();
+  await dialog.getByLabel("Дата", { exact: true }).fill("2026-12-01");
+  const request = page.waitForRequest("**/api/v1/transactions?*");
+  await dialog.getByText("Добавить расход").click();
+  expect((await request).postDataJSON().data.after_check).toBe(true);
 });

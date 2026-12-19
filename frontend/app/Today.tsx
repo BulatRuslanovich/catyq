@@ -398,12 +398,13 @@ export function Today({
                 <ChevronDown />
               </summary>
               <div className="summary-body">
-                {accounts.map((a, i) =>
+                {accounts.map((a) =>
                   line(
                     a.checked
                       ? a.name + " · сверено " + fmt(a.checked)
                       : a.name,
-                    d.balances[i]?.balance ?? "Указать остаток",
+                    controls.balance(a.id) ??
+                      (plan.closed ? "Неизвестно" : "Указать остаток"),
                     () => accountEdit(a),
                   ),
                 )}

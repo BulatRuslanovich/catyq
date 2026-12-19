@@ -393,6 +393,23 @@ fn same_day_plan_changes_and_credit_do_not_create_spending() {
     assert_eq!(today(&b)["remaining"], 112512);
 }
 #[test]
+fn future_month_starting_on_payday_has_a_nonempty_budget() {
+    let mut b = december();
+    b.schedules.items[0].date = Some(day("2026-12-01"));
+    // December still ends its spending period before the January salary.
+    assert_eq!(dash(&b)["salary"], "2027-01-01");
+    let january = b.dashboard("2027-01", b.start, 12).unwrap();
+    assert_eq!(january["salary"], "2027-01-18");
+    assert_eq!(january["day_budget"]["days"], 17);
+    assert_eq!(january["day_budget"]["expected"], 4500000);
+    assert_eq!(january["day_budget"]["late"], json!([]));
+    // On the actual payday the owner must still confirm the deposit.
+    let actual = b.dashboard("2027-01", day("2027-01-01"), 12).unwrap();
+    assert_eq!(actual["day_budget"]["expected"], 0);
+    assert_eq!(actual["day_budget"]["late"][0]["id"], "salary");
+}
+
+#[test]
 fn zero_and_one_day_budgets_are_defined() {
     let mut b = control();
     b.schedules.items.clear();

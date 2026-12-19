@@ -31,6 +31,7 @@ export type Controls = {
   ) => React.ReactNode;
   artwork: (index: number) => false | React.ReactNode;
   acc: (id?: string | undefined) => string;
+  balance: (id: string) => number | null | undefined;
   amount: (n: number | null | undefined) => string;
 };
 export type Fields = {

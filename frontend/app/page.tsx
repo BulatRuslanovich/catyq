@@ -38,10 +38,15 @@ import { Goals } from "./Goals";
 import { More } from "./More";
 import { ExpenseForm } from "./ExpenseForm";
 import { ImportForm } from "./ImportForm";
-import { expenseData } from "./expense";
+import { expenseData, repeatTransaction } from "./expense";
 import { upload } from "./imports";
 import type { Batch, Draft, Preview } from "./models";
-import { useDashboard, useComparison, useHistory } from "./queries";
+import {
+  temporaryFailure,
+  useDashboard,
+  useComparison,
+  useHistory,
+} from "./queries";
 const titles = ["Сегодня", "Операции", "План", "Цели", "Ещё"],
   icons = [House, ArrowRightLeft, CalendarDays, Target, Ellipsis];
 const moods = [
@@ -127,7 +132,7 @@ function App() {
   const [tab, go] = useState(0),
     [month, setMonth] = useState(""),
     [modal, set] = useState(""),
-    [f, form] = useState<Draft>({}),
+    [f, setDraft] = useState<Draft>({}),
     [error, err] = useState(""),
     [busy, wait] = useState(false),
     [search, filter] = useState(""),
@@ -154,6 +159,8 @@ function App() {
     pendingWrite = useRef<{ fingerprint: string; key: string } | null>(null),
     revision = useRef(0);
   const dash = useDashboard(month);
+  const refreshFailed = temporaryFailure(dash.error);
+  const canDisplay = !dash.error || refreshFailed;
   const data = dash.data,
     report = data?.setup ? undefined : data,
     m = data?.month ?? "",
@@ -182,12 +189,29 @@ function App() {
   );
   const cutoff = today?.startsWith(m) ? today.slice(8) : "";
   const other = useComparison(compare, cutoff, modal);
+  // A slow preview must never validate a newer draft or another dialog.
+  const draftVersion = useRef(0);
+  const form = (next: React.SetStateAction<Draft>) => {
+    draftVersion.current++;
+    setDraft(next);
+  };
+  const previewData = async (path: string, payload: unknown, month = m) => {
+    const version = draftVersion.current;
+    const result = await api<Preview>(path + "?month=" + month, {
+      version: data?.setup ? data.version : revision.current,
+      data: payload,
+    });
+    if (version === draftVersion.current) show(result);
+  };
   const put = (k: string, v: unknown) => {
     if (data?.setup || modal === "Сверка счетов" || modal === "Бюджет")
       show(undefined);
     form((old) => ({
       ...old,
       [k]: v,
+      ...(modal === "Операция" && (k === "account" || k === "date")
+        ? { alreadyIncluded: false }
+        : {}),
       ...(modal === "Сверка счетов" && k === "date" ? { included: {} } : {}),
     }));
   };
@@ -222,7 +246,7 @@ function App() {
   useEffect(() => {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
-  }, [modal]);
+  }, [modal, canDisplay]);
   useEffect(() => {
     if (batch) dialog.current?.scrollTo(0, 0);
   }, [batch]);
@@ -236,11 +260,16 @@ function App() {
   useEffect(() => {
     if (dash.error instanceof ApiError && dash.error.status === 401) {
       query.removeQueries({ type: "inactive" });
-      set("");
-      form({});
-      setBatch(undefined);
+      // Discard the active report too, before a later failed refresh can reuse it.
+      if (data)
+        void query.resetQueries({
+          queryKey: ["dashboard", month],
+          exact: true,
+        });
+      close();
+      show(undefined);
     }
-  }, [dash.error]);
+  }, [dash.error, data, month]);
   const setStyle = (s: string) => {
     change(s);
     draw("auto");
@@ -453,7 +482,8 @@ function App() {
     accounts.find((a) => a.id === prefs?.favorite)?.id ||
     accounts.find((a) => a.id === "t")?.id ||
     accounts[0]?.id;
-  const tx = (r: Partial<Row> = {}, repeat = false) =>
+  const tx = (source: Partial<Row> = {}, repeat = false) => {
+    const r = repeat ? repeatTransaction(source, rows) : source;
     open("Операция", {
       incoming: (r.amount ?? 0) > 0,
       kind: "expense",
@@ -461,17 +491,15 @@ function App() {
       category: names.includes("Продукты") ? "Продукты" : names[0] || "",
       item: "",
       ...r,
-      id: repeat ? "" : r.id,
-      split: !repeat && r.parts?.length === 2,
+      split: r.parts?.length === 2,
       first: amount(r.parts?.[0]?.amount),
       second: r.parts?.[1]?.category,
-      date: repeat ? defaultDate : r.date || defaultDate,
-      itemId: repeat ? "" : r.parts?.[0]?.item || r.item || "",
+      date: r.date || defaultDate,
+      itemId: r.parts?.[0]?.item || r.item || "",
       amount: r.amount ? amount(Math.abs(r.amount)) : "",
-      funded: repeat ? "" : amount(r.funded),
-      parts: repeat ? [] : r.parts,
-      goal: repeat ? "" : r.goal,
+      funded: amount(r.funded),
     });
+  };
   const event = (r: Partial<Item> = {}) =>
     open("Планирование", {
       kind: "event",
@@ -618,7 +646,7 @@ function App() {
       )}
     </p>
   );
-  if (!data || dash.error)
+  if (!data || !canDisplay)
     return shell(
       <main className="welcome">
         <div className="login">
@@ -665,6 +693,19 @@ function App() {
   const d = data,
     b = d.book,
     plan = d.plan;
+  const refreshNotice = refreshFailed && (
+    <p role="alert">
+      Не удалось обновить бюджет. Показаны последние загруженные данные.{" "}
+      <button
+        type="button"
+        className="outline"
+        disabled={dash.isFetching}
+        onClick={() => dash.refetch()}
+      >
+        Повторить
+      </button>
+    </p>
+  );
   const planFields = (p: Plan) => (
     <>
       {p.items.map((i) => (
@@ -827,12 +868,7 @@ function App() {
                 reserve: cents(f.reserve),
               };
               if (!preview)
-                return show(
-                  await api<Preview>(
-                    "setup/preview?month=" + start.slice(0, 7),
-                    { version: d.version, data },
-                  ),
-                );
+                return previewData("setup/preview", data, start.slice(0, 7));
               await write("setup", data);
             });
           }}
@@ -841,6 +877,7 @@ function App() {
             <Logo />
             {artwork(0)}
           </div>
+          {refreshNotice}
           <div className="steps">
             {["Счета", "Бюджет"].map((x, i) => (
               <button
@@ -1196,13 +1233,6 @@ function App() {
     cover: "",
     date: day || defaultDate,
   });
-  const previewData = async (path: string, data: unknown) =>
-    show(
-      await api<Preview>(path + "?month=" + m, {
-        version: revision.current,
-        data,
-      }),
-    );
   const routeData = () => ({
     lines: (f.lines ?? []).map((l) => ({
       ...l,
@@ -1211,7 +1241,10 @@ function App() {
       amount: cents(l.amount),
     })),
   });
+  // Closed months have a frozen set of balances, while the account list is live.
+  const balances = new Map(d.balances.map((a) => [a.id, a.balance]));
   const controls = {
+    balance: (id: string) => balances.get(id),
     cash,
     fmt,
     monthName,
@@ -1334,6 +1367,7 @@ function App() {
               {tab === 0 && <span>{importStatus}</span>}
             </button>
           </header>
+          {!modal && refreshNotice}
           {plan.closed && (
             <button className="notice" onClick={() => open("Сверка месяца")}>
               Месяц закрыт · {d.as_of && fmt(d.as_of)} · Пересмотреть{" "}
@@ -1516,6 +1550,7 @@ function App() {
             <X />
           </button>
         </header>
+        {modal && refreshNotice}
         {hidden && !["Реакции маскота"].includes(modal) ? (
           primary("Показать суммы", () => hide("off"))
         ) : (
@@ -1602,6 +1637,8 @@ function App() {
                       ],
                     });
                   case "Маршрут":
+                    if (!preview)
+                      return previewData("routes/preview", routeData());
                     return write("routes", routeData());
                   case "Повторение":
                     return write("schedules", {
@@ -1661,7 +1698,9 @@ function App() {
                       nav(1);
                       return;
                     }
-                    setBatch(await upload(f, pdfImport));
+                    const version = draftVersion.current;
+                    const result = await upload(f, pdfImport);
+                    if (version === draftVersion.current) setBatch(result);
                     return;
                   }
                 }
@@ -1707,8 +1746,8 @@ function App() {
                 ) : (
                   <>
                     {line("Всего на счетах", d.total, () => open("Счета"))}
-                    {accounts.map((a, i) =>
-                      line(a.name, cash(d.balances[i]?.balance), () =>
+                    {accounts.map((a) =>
+                      line(a.name, cash(controls.balance(a.id)), () =>
                         accountEdit(a),
                       ),
                     )}
@@ -2300,7 +2339,7 @@ function App() {
                     reserve: amount(b.reserve),
                   }),
                 )}
-                {accounts.map((a, i) =>
+                {accounts.map((a) =>
                   row(
                     a.id,
                     Wallet,
@@ -2308,7 +2347,7 @@ function App() {
                     a.checked
                       ? "Сверка · " + fmt(a.checked)
                       : "Уточнить остаток",
-                    d.balances[i].balance,
+                    controls.balance(a.id),
                     () => accountEdit(a),
                   ),
                 )}
@@ -2544,11 +2583,7 @@ function App() {
                     cash(x.before) + " → " + cash(x.after),
                   ),
                 )}
-                {preview
-                  ? submit("Сохранить маршрут")
-                  : primary("Рассчитать остаток", () =>
-                      action(() => previewData("routes/preview", routeData())),
-                    )}
+                {submit(preview ? "Сохранить маршрут" : "Рассчитать остаток")}
               </>
             )}
             {modal === "Правила" && (
