@@ -31,6 +31,8 @@ const row = transaction.extend({
   id: z.string().min(1),
   name: z.string(),
   category: z.string(),
+  final_payment: z.boolean().optional(),
+  after_check: z.boolean().nullish(),
   note: z.string().optional(),
   item: z.string().optional(),
   funded: z.int().optional(),
@@ -58,6 +60,7 @@ const account = z.looseObject({
   opening: money.nullish(),
   bank_balance: money.nullish(),
   checked: text.nullish(),
+  checks: z.record(text, z.unknown()).optional(),
   date: text.nullish(),
 });
 const planned = z.looseObject({
@@ -86,6 +89,7 @@ const planned = z.looseObject({
     .nullish(),
 });
 const item = planned.extend({
+  estimate: money.optional(),
   left: money,
   fact: money,
   overdue: flag.optional(),
@@ -94,6 +98,7 @@ const plan = z.looseObject({
   items: z.array(planned),
   limits: z.record(text, money),
   target: money,
+  limits_since: text.nullish(),
   save_date: text.nullish(),
   closed: flag.optional(),
 });
@@ -119,6 +124,7 @@ const common = z.looseObject({
   plan,
   book: z.looseObject({
     accounts: z.array(account),
+    reserve: money.optional(),
     partial: flag,
     schedules: plan,
     profiles: z.record(text, z.record(text, z.unknown())),
@@ -150,6 +156,16 @@ export const report = common.extend({
   setup: z.literal(false).optional(),
   server_date: z.iso.date(),
   days: money.min(1).max(31),
+  total: money.optional(),
+  reserve: money.optional(),
+  allocated: money.optional(),
+  card: money.nullish(),
+  salary: z.iso.date().nullish(),
+  salary_days: money.nullish(),
+  salary_balance: money.nullish(),
+  salary_daily: money.nullish(),
+  partial_month: flag.optional(),
+  unknown_accounts: money.optional(),
   daily: money,
   available: money,
   free: money,

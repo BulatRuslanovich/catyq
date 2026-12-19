@@ -251,6 +251,14 @@ export function ExpenseForm({
           })}
         </details>
       )}
+      {f.itemId &&
+        !f.split &&
+        toggle("final_payment", "Окончательный расчёт · закрыть по факту")}
+      {!f.id &&
+        d.book.accounts.some(
+          (a) => a.id === f.account && a.checked === f.date,
+        ) &&
+        toggle("alreadyIncluded", "Уже входит в остаток на дату сверки")}
       {submit(compactExpense ? "Добавить расход" : "Сохранить")}
     </>
   );

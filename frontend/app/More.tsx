@@ -83,6 +83,12 @@ export function More({
       </section>
       <section>
         <h2>Счета</h2>
+        {line("Сверить счета и резерв", cash(d.reserve), () =>
+          open("Сверка счетов", {
+            date: today,
+            reserve: amount(d.book.reserve),
+          }),
+        )}
         {accounts.map((a, i) =>
           row(
             a.id,

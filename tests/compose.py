@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def exercise(folder, tag):
     for name in ("catyq.sh", "compose.yaml"):
         shutil.copy(ROOT / name, folder)
+        if os.name == "nt" and name.endswith(".sh"):
+            (folder / name).write_bytes((ROOT / name).read_bytes().replace(b"\r\n", b"\n"))
     password = secrets.token_hex(24)
     env = dict(os.environ, COMPOSE_PROJECT_NAME="catyq-test-" + secrets.token_hex(6),
                APP_PORT="0", CATYQ_TAG=tag, COMPOSE_PROFILES="")
@@ -35,7 +37,7 @@ def exercise(folder, tag):
         return api("auth/login", {"mobile": True, "password": password})["access"]
 
     try:
-        sp.run(["./catyq.sh"], input=password + "\n", cwd=folder, text=True, env=env, check=True)
+        sp.run([shutil.which("bash") or "bash", "./catyq.sh"], input=password + "\n", cwd=folder, text=True, env=env, check=True)
         assert sorted(dc("ps", "--services").splitlines()) == ["backend", "frontend"]
         address = dc("port", "frontend", "8080")
         assert address.startswith("127.0.0.1:")

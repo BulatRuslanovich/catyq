@@ -7,6 +7,8 @@ export function expenseData(f: Draft, rows: Row[]) {
   return {
     ...f,
     id: f.id || undefined,
+    final_payment: !!f.itemId && !f.split && !!f.final_payment,
+    after_check: f.id ? f.after_check : !f.alreadyIncluded,
     name: f.name || f.category,
     amount:
       cents(f.amount) *

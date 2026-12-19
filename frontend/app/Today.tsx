@@ -93,7 +93,7 @@ export function Today({
                 ? "Итог месяца"
                 : !currentMonth
                   ? "В день по плану"
-                  : d.stale || lowCash || d.cash == null
+                  : d.stale || lowCash || d.card == null || d.expected > 0
                     ? "На сегодня по плану"
                     : "Можно потратить сегодня"}
             </span>
@@ -107,15 +107,19 @@ export function Today({
             <span className="daily-caption">
               {pastMonth
                 ? "Доходы за вычетом расходов"
-                : d.available > 0 && !hidden
-                  ? cash(d.available) + " на " + d.days + " дн."
+                : d.forecast > 0 && !hidden
+                  ? cash(d.forecast) +
+                    " на " +
+                    d.days +
+                    " дн." +
+                    (d.expected ? " с поступлениями" : "")
                   : hidden
                     ? "Бюджет на день"
                     : "Бюджет на день исчерпан"}
             </span>
             {shortfall && (
               <span className="shortfall">
-                По плану не хватает <b>{cash(-d.free)}</b>
+                На весь план не хватает <b>{cash(-d.free)}</b>
               </span>
             )}
             {!hidden && !pastMonth && !shortfall && d.mood === 3 && (
@@ -156,6 +160,24 @@ export function Today({
             )}
           </button>
         </div>
+        {!pastMonth && (
+          <div className="budget-strip">
+            {line("На картах", cash(d.card), () => open("Счета"))}
+            {line("Доступно сейчас", d.available, calc)}
+            {line("Зарплата", d.salary ? fmt(d.salary) : "Указать дату", () =>
+              nav(2),
+            )}
+            {d.salary_daily != null &&
+              line("В день до зарплаты", d.salary_daily, () =>
+                open("Прогноз по дням"),
+              )}
+          </div>
+        )}
+        {!!d.unknown_accounts && (
+          <button className="notice" onClick={() => open("Счета")}>
+            Учтены только известные остатки · Сверить счета
+          </button>
+        )}
         {!hidden &&
           items.filter(missingIncome).map((i) => (
             <button key={i.id} className="notice" onClick={() => event(i)}>
@@ -164,12 +186,17 @@ export function Today({
               <ChevronRight size={16} />
             </button>
           ))}
-        {lowCash && (
-          <p className="warning">На счетах меньше дневного бюджета</p>
-        )}
+        {!hidden &&
+          (lowCash ||
+            d.flow.some((r) => r.warnings.length && (r.low ?? -1) >= 0)) && (
+            <button className="notice" onClick={() => open("Прогноз по дням")}>
+              Пополните карту со своего счёта
+            </button>
+          )}
         {!hidden && d.shortage && (
           <p className="warning">
-            {fmt(d.shortage.date)} может не хватить {cash(d.shortage.amount)}
+            {fmt(d.shortage.date)} на обязательные платежи может не хватить{" "}
+            {cash(d.shortage.amount)}
           </p>
         )}
       </section>
@@ -261,7 +288,7 @@ export function Today({
               <div className="summary-body">
                 <button className="fund" onClick={() => nav(3)}>
                   <span>
-                    Прогноз за месяц<b>{cash(d.forecast)}</b>
+                    В резерве<b>{cash(d.reserve)}</b>
                   </span>
                   <ChevronRight size={18} />
                 </button>

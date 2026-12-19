@@ -203,11 +203,30 @@ impl Book {
         if d["incomplete"] == true {
             a.push("Проверьте даты платежей и сверку счетов".into())
         }
-        if d["free"].as_i64().is_some_and(|v| v < 0) {
-            a.push("Месячный план превышает доходы".into())
+        if d["free"].as_i64().is_some_and(|v| v < 0)
+            && d["forecast"].as_i64().is_some_and(|v| v >= 0)
+        {
+            a.push("На лимиты категорий не хватает денег".into())
+        }
+        if d["unassigned"].as_i64().is_some_and(|n| n != 0) {
+            a.push("Сверьте резерв и суммы, распределённые по целям".into())
+        }
+        if d["partial_month"] == true {
+            a.push("Неполный месяц · учтены только записанные операции".into())
         }
         if !d["shortage"].is_null() {
             a.push("В прогнозе есть день с нехваткой средств".into())
+        }
+        for i in d["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|i| i["kind"] == "income" && i["overdue"] == true)
+        {
+            a.push(format!(
+                "Поступление исключено до подтверждения · {}",
+                i["name"].as_str().unwrap_or("")
+            ));
         }
         for i in d["items"]
             .as_array()

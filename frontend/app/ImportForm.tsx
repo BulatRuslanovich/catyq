@@ -202,6 +202,28 @@ export function ImportForm({
           Оставить ранее загруженные · {remainingMatches.length}
         </button>
       )}
+      {!batch.applied &&
+        batch.rows
+          .filter(
+            (r) =>
+              !r.duplicate &&
+              accounts.some(
+                (a) => a.id === batch.account && a.checked === r.date,
+              ),
+          )
+          .map((r) => (
+            <label key={r.id} className="check">
+              <input
+                type="checkbox"
+                checked={!f.after?.[r.id]}
+                onChange={(e) => {
+                  show(undefined);
+                  put("after", { ...f.after, [r.id]: !e.target.checked });
+                }}
+              />
+              {r.name} · {cash(r.amount)} уже входит в остаток
+            </label>
+          ))}
       {conflicts.filter((r) => !r.same_import).map(matchChoice)}
       {sameImports.length > 1 && !remainingMatches.length ? (
         <details>

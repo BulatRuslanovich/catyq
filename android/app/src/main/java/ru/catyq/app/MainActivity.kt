@@ -285,19 +285,20 @@ internal fun Hero(
 ) {
     val isHome = index == 0
     val free = requireNotNull(d.free)
-    val deficit = free < 0 && !LocalPrivacy.current
+
     val price =
         amount(
             when (index) {
                 1 -> requireNotNull(d.gross)
                 2 -> free
                 3 -> d.capital
-                else -> if (deficit) -free else requireNotNull(d.daily)
+                else -> requireNotNull(d.daily)
             }
         )
     val date = LocalDate.parse(d.today)
     val scene =
-        if (LocalPrivacy.current || d.stale) 0 else (reaction ?: d.mood).takeIf { it in moods.indices } ?: 0
+        if (LocalPrivacy.current || d.stale) 0
+        else (reaction ?: d.mood).takeIf { it in moods.indices } ?: 0
     val h = d.hour
     val time =
         when (h) {
@@ -392,16 +393,14 @@ internal fun Hero(
                     2 -> "Сверх плана"
                     3 -> "Всего накоплено"
                     else ->
-                        if (deficit) "Дефицит"
-                        else if (d.month != d.serverDate.orEmpty().take(7))
-                            "План · " + d.month
+                        if (d.month != d.serverDate.orEmpty().take(7)) "План · " + d.month
                         else "Сегодня · " + dateLabel(date.toString())
                 }
             )
             Heading(price, size = if (price.length <= 6) 40 else 27)
             if (isHome) {
                 Caption(
-                    if (deficit) "Расходы и резервы выше бюджета"
+                    if (d.expected > 0) "С учётом поступлений"
                     else "Осталось дней · " + requireNotNull(d.days)
                 )
                 Text(
@@ -471,7 +470,12 @@ fun Catyq(vm: Model) {
                             Heading("Первый месяц")
                             var t by remember { mutableStateOf("") }
                             var s by remember { mutableStateOf("") }
-                            var capital by remember { mutableStateOf("95000") }
+                            var capital by remember { mutableStateOf("") }
+                            var cash by remember { mutableStateOf("") }
+                            var reserve by remember { mutableStateOf("") }
+                            Caption(
+                                "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
+                            )
                             var partial by remember { mutableStateOf(false) }
                             Line("Только Т-Банк", if (partial) "Да" else "Нет") {
                                 partial = !partial
@@ -479,13 +483,15 @@ fun Catyq(vm: Model) {
                             Field("Т-Банк ₽", t, true) { t = it }
                             if (!partial) Field("Сбер ₽", s, true) { s = it }
                             Field("Накопительный счёт ₽", capital, true) { capital = it }
+                            Field("Наличные ₽", cash, true) { cash = it }
+                            Field("Оставить в резерве ₽", reserve, true) { reserve = it }
                             val plan = d.getJSONObject("plan")
                             val form = remember { mutableStateMapOf<String, String>() }
-                            val start = form["start"] ?: d.text("month") + "-01"
+                            val start = form["start"] ?: d.text("today")
                             val zone = form["zone"] ?: "Europe/Moscow"
-                            Field("Начало учёта ГГГГ-ММ-ДД", start) { form["start"] = it }
+                            Field("Дата сверки ГГГГ-ММ-ДД", start) { form["start"] = it }
                             Field("Часовой пояс", zone) { form["zone"] = it }
-                            var edit by remember { mutableStateOf(false) }
+                            var edit by remember { mutableStateOf(true) }
                             Line("Шаблон месяца", if (edit) "Свернуть" else "Изменить") {
                                 edit = !edit
                             }
@@ -516,58 +522,115 @@ fun Catyq(vm: Model) {
                                 val k = i.text("id")
                                 input(k, i.text("name"), i.optLong("amount"))
                                 if (edit)
-                                    Field("Дата ГГГГ-ММ-ДД", form["date" + k] ?: "") {
+                                    Field("Дата ГГГГ-ММ-ДД", form["date" + k] ?: i.text("date")) {
                                         form["date" + k] = it
                                     }
+                                if (edit)
+                                    Line(
+                                        if (i.text("kind") == "income") "Уже входит в остаток"
+                                        else "Уже оплачено до начала учёта",
+                                        if (form["done" + k] == "yes") "Да" else "Нет",
+                                    ) {
+                                        form["done" + k] =
+                                            if (form["done" + k] == "yes") "no" else "yes"
+                                    }
                             }
+                            Caption("Остатки лимитов до конца месяца")
                             val limits = plan.getJSONObject("limits")
                             limits.keys().forEach { k -> input(k, k, limits.getLong(k)) }
+                            if (edit && !start.endsWith("-01")) {
+                                Caption(
+                                    "Лимиты на полный месяц. Пустое поле повторяет сумму первого месяца."
+                                )
+                                limits.keys().forEach { k ->
+                                    Field(k + " на месяц ₽", form["full." + k].orEmpty(), true) {
+                                        form["full." + k] = it
+                                    }
+                                }
+                            }
                             input("target", "Накопления", plan.optLong("target"))
-                            Action("Создать бюджет") {
-                                runCatching {
-                                        LocalDate.parse(start)
-                                        val schedule = JSONObject(plan.toString())
-                                        schedule.list("items").forEach { i ->
-                                            val k = i.text("id")
-                                            form[k]?.let { i.put("amount", parse(it)) }
-                                            form["date" + k]
-                                                ?.takeIf { it.isNotBlank() }
-                                                ?.let {
-                                                    i.put("date", LocalDate.parse(it).toString())
-                                                }
-                                        }
-                                        form["target"]?.let { schedule.put("target", parse(it)) }
-                                        limits.keys().forEach { k ->
-                                            form[k]?.let {
-                                                schedule.getJSONObject("limits").put(k, parse(it))
-                                            }
-                                        }
-                                        fun account(id: String, name: String, v: String) =
-                                            obj(
-                                                "id" to id,
-                                                "name" to name,
-                                                "date" to start,
-                                                "opening" to
-                                                    v.takeIf { it.isNotBlank() }?.let(::parse),
-                                                "kind" to if (id == "save") "saving" else "card",
-                                            )
-                                        val a =
-                                            JSONArray()
-                                                .put(account("t", "Т-Банк", t))
-                                                .put(account("save", "Накопительный счёт", capital))
-                                        if (!partial) a.put(account("s", "Сбер", s))
-                                        vm.save(
-                                            "setup",
-                                            obj(
-                                                "start" to start,
-                                                "zone" to zone,
-                                                "accounts" to a,
-                                                "partial" to partial,
-                                                "schedules" to schedule,
-                                            ),
+                            fun setup(): JSONObject {
+                                LocalDate.parse(start)
+                                val schedule = JSONObject(plan.toString())
+                                schedule.list("items").forEach { i ->
+                                    val k = i.text("id")
+                                    form[k]?.let { i.put("amount", parse(it.ifBlank { "0" })) }
+                                    form["date" + k]?.let {
+                                        i.put(
+                                            "date",
+                                            if (it.isBlank()) JSONObject.NULL
+                                            else LocalDate.parse(it).toString(),
                                         )
                                     }
-                                    .onFailure { vm.error.value = "Проверьте суммы" }
+                                }
+                                form["target"]?.let {
+                                    schedule.put("target", parse(it.ifBlank { "0" }))
+                                }
+                                limits.keys().forEach { k ->
+                                    form[k]?.let {
+                                        schedule
+                                            .getJSONObject("limits")
+                                            .put(k, parse(it.ifBlank { "0" }))
+                                    }
+                                }
+                                fun account(id: String, name: String, v: String) =
+                                    obj(
+                                        "id" to id,
+                                        "name" to name,
+                                        "date" to start,
+                                        "checked" to start.takeIf { v.isNotBlank() },
+                                        "bank_balance" to
+                                            v.takeIf { it.isNotBlank() }?.let(::parse),
+                                        "opening" to v.takeIf { it.isNotBlank() }?.let(::parse),
+                                        "kind" to
+                                            when (id) {
+                                                "save" -> "saving"
+                                                "cash" -> "cash"
+                                                else -> "card"
+                                            },
+                                    )
+                                val a =
+                                    JSONArray()
+                                        .put(account("t", "Т-Банк", t))
+                                        .put(account("save", "Накопительный счёт", capital))
+                                if (!partial) a.put(account("s", "Сбер", s))
+                                a.put(account("cash", "Наличные", cash))
+                                val initial =
+                                    JSONObject(schedule.toString()).put("limits_since", start)
+                                limits.keys().forEach { k ->
+                                    form["full." + k]
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?.let { schedule.getJSONObject("limits").put(k, parse(it)) }
+                                }
+                                initial.list("items").forEach { i ->
+                                    if (form["done" + i.text("id")] == "yes")
+                                        i.put("status", "included")
+                                }
+                                return obj(
+                                    "start" to start,
+                                    "zone" to zone,
+                                    "accounts" to a,
+                                    "reserve" to parse(reserve.ifBlank { "0" }),
+                                    "partial" to partial,
+                                    "first_plan" to initial,
+                                    "schedules" to schedule,
+                                )
+                            }
+                            BudgetReview(
+                                vm,
+                                "setup/preview",
+                                listOf(form.toMap(), partial, t, s, cash, capital, reserve),
+                                ::setup,
+                            ) { review ->
+                                val accounts = setup().list("accounts")
+                                review.list("balances").forEachIndexed { index, b ->
+                                    Line(
+                                        accounts[index].text("name"),
+                                        if (b.isNull("balance")) "Неизвестно"
+                                        else amount(b.getLong("balance")),
+                                    )
+                                }
+                                Action("Создать бюджет") { vm.save("setup", setup()) }
                             }
                         }
                         Text(error)

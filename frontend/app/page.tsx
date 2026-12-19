@@ -155,7 +155,15 @@ function App() {
   );
   const cutoff = today?.startsWith(m) ? today.slice(8) : "";
   const other = useComparison(compare, cutoff, modal);
-  const put = (k: string, v: unknown) => form((old) => ({ ...old, [k]: v }));
+  const put = (k: string, v: unknown) => {
+    if (data?.setup || modal === "Сверка счетов" || modal === "Бюджет")
+      show(undefined);
+    form((old) => ({
+      ...old,
+      [k]: v,
+      ...(modal === "Сверка счетов" && k === "date" ? { included: {} } : {}),
+    }));
+  };
   const cash = (v: number | null | undefined) =>
     hidden ? "••••" : v == null ? "Неизвестно" : rub(v);
   const amount = (n: number | null | undefined) =>
@@ -262,7 +270,14 @@ function App() {
         list={k === "category" ? "categories" : undefined}
         placeholder={placeholder}
         required={required}
-        value={input(f, k) ?? (data?.setup && k === "start" ? m + "-01" : "")}
+        value={
+          input(f, k) ??
+          (data?.setup && k === "start"
+            ? today
+            : data?.setup && k.startsWith("date")
+              ? data.plan.items.find((i) => "date" + i.id === k)?.date || ""
+              : "")
+        }
         inputMode={
           type === "text" && /₽|км|литр|л\/100/.test(label)
             ? "decimal"
@@ -437,7 +452,7 @@ function App() {
       date: defaultDate,
       status: "open",
       ...r,
-      amount: amount(r.amount),
+      amount: amount(r.estimate ?? r.amount),
       cover: amount(r.cover || 0),
       funded: amount(r.funded),
       calc: !!r.trip,
@@ -617,10 +632,19 @@ function App() {
   const planFields = (p: Plan) => (
     <>
       {p.items.map((i) => (
-        <div className="pair plan-entry" key={i.id}>
-          {field(i.id, i.name + " ₽", "text", false, amount(i.amount))}
-          {field("date" + i.id, "Дата", "date")}
-        </div>
+        <React.Fragment key={i.id}>
+          <div className="pair plan-entry">
+            {field(i.id, i.name + " ₽", "text", false, amount(i.amount))}
+            {field("date" + i.id, "Дата", "date")}
+          </div>
+          {d.setup &&
+            toggle(
+              "done." + i.id,
+              i.kind === "income"
+                ? "Уже входит в остаток"
+                : "Уже оплачено до начала учёта",
+            )}
+        </React.Fragment>
       ))}
       {p.items.some((i) => i.id === "salary") &&
         !p.items.some((i) => i.id === "advance") && (
@@ -630,26 +654,39 @@ function App() {
             {field("advanceDate", "Дата аванса", "date")}
           </details>
         )}
-      <h3>Лимиты</h3>
+      <h3>
+        {d.setup && (f.start || today).slice(8) !== "01"
+          ? "Остатки лимитов до конца месяца"
+          : "Лимиты"}
+      </h3>
       <div className="fields">
         {Object.keys(p.limits).map((k) =>
           field(k, k + " ₽", "text", false, amount(p.limits[k])),
         )}
         {field("target", "Накопления ₽", "text", false, amount(p.target))}
       </div>
+      {d.setup && (f.start || today).slice(8) !== "01" && (
+        <details>
+          <summary>Лимиты на полные месяцы</summary>
+          <p>Если оставить пустыми, повторятся суммы первого месяца.</p>
+          {Object.keys(p.limits).map((k) =>
+            field("full." + k, k + " на месяц ₽"),
+          )}
+        </details>
+      )}
     </>
   );
   const makePlan = (p: Plan) => ({
     ...p,
     items: p.items.flatMap((i) => {
       const advance = i.id === "salary" ? cents(f.advanceAmount) : 0;
-      const total = cents(input(f, i.id) || amount(i.amount));
+      const total = cents(input(f, i.id) ?? amount(i.amount));
       if (advance < 0 || advance > total)
         throw Error("Аванс превышает зарплату");
       return [
         {
           ...i,
-          date: f["date" + i.id] || null,
+          date: (f["date" + i.id] ?? i.date) || null,
           amount: total - advance,
         },
         ...(advance
@@ -668,11 +705,21 @@ function App() {
     limits: Object.fromEntries(
       Object.keys(p.limits).map((k) => [
         k,
-        cents(input(f, k) || amount(p.limits[k])),
+        cents(input(f, k) ?? amount(p.limits[k])),
       ]),
     ),
-    target: cents(f.target || amount(p.target)),
+    target: cents(f.target ?? amount(p.target)),
   });
+  const resultLines = (v: Preview) => (
+    <div className="result" aria-live="polite">
+      {line("Доступно сейчас", v.available)}
+      {line("До конца месяца", v.forecast)}
+      {line("На день", v.daily)}
+      {line("Лимиты до конца месяца", v.variable)}
+      {line("Сверх плана", v.free)}
+      {v.salary && line("На день до " + fmt(v.salary), v.salary_daily)}
+    </div>
+  );
   if (d.setup)
     return shell(
       <main className="welcome">
@@ -685,30 +732,56 @@ function App() {
               return;
             }
             action(async () => {
-              const start = f.start || m + "-01",
-                schedules = makePlan(plan);
+              const start = f.start || today;
+              const schedules = makePlan(plan);
               const accounts = [
-                ["t", "Т-Банк"],
-                ...(!f.partial ? [["s", "Сбер"]] : []),
-                ["save", "Накопительный счёт"],
-              ].map(([id, name]) => ({
-                id,
-                name,
-                kind: id === "save" ? "saving" : "card",
-                date: start,
-                opening: f[id]
-                  ? cents(input(f, id))
-                  : id === "save"
-                    ? 9500000
-                    : null,
-              }));
-              await write("setup", {
+                ["t", "Т-Банк", "card"],
+                ...(!f.partial ? [["s", "Сбер", "card"]] : []),
+                ["save", "Накопительный счёт", "saving"],
+                ["cash", "Наличные", "cash"],
+              ].map(([id, name, kind]) => {
+                const opening = f[id] ? cents(input(f, id)) : null;
+                return {
+                  id,
+                  name,
+                  kind,
+                  date: start,
+                  opening,
+                  checked: opening == null ? null : start,
+                  bank_balance: opening,
+                };
+              });
+              const first_plan = {
+                ...schedules,
+                limits_since: start,
+                items: schedules.items.map((i) => ({
+                  ...i,
+                  status: f["done." + i.id] ? "included" : "open",
+                })),
+              };
+              schedules.limits = Object.fromEntries(
+                Object.entries(schedules.limits).map(([k, n]) => [
+                  k,
+                  f["full." + k] ? cents(input(f, "full." + k)) : n,
+                ]),
+              );
+              const data = {
                 start,
+                accounts,
                 zone: f.zone || "Europe/Moscow",
                 partial: !!f.partial,
                 schedules,
-                accounts,
-              });
+                first_plan,
+                reserve: cents(f.reserve),
+              };
+              if (!preview)
+                return show(
+                  await api<Preview>(
+                    "setup/preview?month=" + start.slice(0, 7),
+                    { version: d.version, data },
+                  ),
+                );
+              await write("setup", data);
             });
           }}
         >
@@ -733,13 +806,13 @@ function App() {
           </div>
           {phase === 0 ? (
             <>
-              <h2>Остатки на начало дня</h2>
+              <h2>Остатки на дату сверки</h2>
               <p>
-                Впишите суммы до первой операции. Неизвестные остатки можно
-                уточнить позже в разделе «Счета».
+                Введите суммы из банка. Ноль означает пустой счёт. Неизвестный
+                остаток оставьте пустым.
               </p>
               <div className="pair">
-                {field("start", "Начало учёта", "date")}
+                {field("start", "Дата сверки", "date", true)}
                 {field("zone", "Часовой пояс", "text", false, "Europe/Moscow")}
               </div>
               {toggle("partial", "Только Т-Банк")}
@@ -747,10 +820,14 @@ function App() {
                 {field("t", "Т-Банк ₽")}
                 {!f.partial && field("s", "Сбер ₽")}
               </div>
-              {field("save", "Накопительный счёт ₽", "text", false, "95000")}
+              <div className="pair">
+                {field("save", "Накопительный счёт ₽")}
+                {field("cash", "Наличные ₽")}
+              </div>
+              {field("reserve", "Оставить в резерве ₽")}
               <small>
-                Если оставить поле пустым, начальный капитал составит 95 000 ₽
-                по шаблону.
+                Резерв сохранится и в следующем месяце. Пополнение накоплений
+                его не увеличит.
               </small>
               {primary("Перейти к бюджету →", () => {
                 setPhase(1);
@@ -760,9 +837,31 @@ function App() {
           ) : (
             <>
               <h2>План на первый месяц</h2>
-              <p>Уточните даты поступлений и платежей для прогноза по дням.</p>
+              <p>
+                Проверьте прошедшие платежи и поступления. Галочки действуют
+                только в первом месяце. Пустая сумма не влияет на прогноз.
+              </p>
               {planFields(plan)}
-              {primary("Создать бюджет")}
+              {preview && (
+                <>
+                  <h3>Проверьте остатки</h3>
+                  {preview.balances?.map((a) =>
+                    line(
+                      (
+                        {
+                          t: "Т-Банк",
+                          s: "Сбер",
+                          save: "Накопительный счёт",
+                          cash: "Наличные",
+                        } as Record<string, string>
+                      )[a.id],
+                      a.balance,
+                    ),
+                  )}
+                  {resultLines(preview)}
+                </>
+              )}
+              {primary(preview ? "Создать бюджет" : "Проверить расчёт")}
             </>
           )}
           {fail}
@@ -828,12 +927,14 @@ function App() {
           ? " · не подтверждено"
           : i.fact
             ? " · оплачено " + cash(i.fact)
-            : i.status === "cancelled"
-              ? " · отменено"
-              : i.status === "draft"
-                ? " · черновик"
-                : ""),
-      missingIncome(i) ? i.amount - i.fact : i.left || i.fact,
+            : i.status === "included"
+              ? " · учтено в остатке"
+              : i.status === "cancelled"
+                ? " · отменено"
+                : i.status === "draft"
+                  ? " · черновик"
+                  : ""),
+      missingIncome(i) ? i.amount - i.fact : i.left || i.fact || i.amount,
       () => event(i),
       undefined,
       missingIncome(i) || (i.overdue && !!i.left),
@@ -884,7 +985,7 @@ function App() {
       <h2>Накопления</h2>
       {line("Цель месяца", d.target, () => editPlan(plan, "Бюджет"))}
       {line("Чистые переводы", d.saved, () => listing("Перевод"))}
-      {line("По текущему плану", d.forecast, calc)}
+      {line("В резерве", d.reserve, calc)}
       {line("Накоплено ранее", d.previous_capital)}
     </>
   );
@@ -919,10 +1020,16 @@ function App() {
   const pastMonth = m < today.slice(0, 7);
   const headline = cash(pastMonth ? d.result : d.daily);
   const shortfall = !hidden && !pastMonth && d.free < 0;
-  const lowCash = currentMonth && !hidden && d.cash != null && d.cash < d.daily;
-  const partialNotice = b.partial && (
+  const lowCash =
+    currentMonth &&
+    !hidden &&
+    d.card != null &&
+    d.card < d.daily &&
+    d.available >= d.daily;
+  const partialNotice = (d.partial_month || b.partial) && (
     <p className="partial">
-      Учтён только Т-Банк. Подтвердите доходы и платежи Сбера вручную.
+      {b.partial ? "Учтён только Т-Банк. " : ""}Неполный месяц. В отчёте только
+      записанные операции.
     </p>
   );
   const filtered = rows
@@ -965,6 +1072,17 @@ function App() {
       opening: amount(a.opening),
       bank_balance: amount(a.bank_balance),
     });
+  const reconcileData = (included = f.included) => ({
+    date: f.date,
+    reserve: cents(f.reserve),
+    accounts: accounts
+      .filter((a) => !!f["sum." + a.id])
+      .map((a) => ({
+        id: a.id,
+        amount: cents(input(f, "sum." + a.id)),
+        included: included?.[a.id] ?? {},
+      })),
+  });
   const timeline = d.projection.slice(0, Number(range) + 1) as number[],
     peak = Math.max(1, ...timeline),
     base = Math.min(0, ...timeline);
@@ -1360,6 +1478,10 @@ function App() {
                       { ...eventData(), id: f.id || undefined },
                       f.id ? "PATCH" : "POST",
                     );
+                  case "Сверка счетов":
+                    if (!preview)
+                      return previewData("reconcile/preview", reconcileData());
+                    return write("reconcile", reconcileData());
                   case "Счёт":
                     return write(
                       "accounts" + (f.id ? "/" + f.id : ""),
@@ -1441,6 +1563,11 @@ function App() {
                       ],
                     });
                   case "Бюджет":
+                    if (!preview)
+                      return previewData("budget/preview", {
+                        ...makePlan(plan),
+                        save_date: f.save_date || null,
+                      });
                     return write(
                       "plans/" + m,
                       { ...makePlan(plan), save_date: f.save_date || null },
@@ -1458,6 +1585,7 @@ function App() {
                       const options = {
                         decisions: f.decisions || {},
                         links: f.links || {},
+                        after_check: f.after || {},
                         profile_name: pdfImport ? "" : f.profile_name || "",
                         reopen: !!f.reopen,
                       };
@@ -1493,42 +1621,84 @@ function App() {
                   <p>
                     {pastMonth
                       ? "Из поступлений вычли расходы за месяц."
-                      : d.available > 0
-                        ? cash(d.available) +
-                          " делим на оставшиеся дни (" +
-                          d.days +
-                          "). Округляем вниз до копейки."
-                        : "После расходов, будущих платежей и накоплений на повседневные траты пока ничего не осталось."}
+                      : cash(d.forecast) +
+                        " делим на " +
+                        d.days +
+                        " дн. с учётом ожидаемых поступлений. Округляем вниз до копейки."}
                   </p>
                 </div>
-                {line("Уже получено", d.received)}
+                {partialNotice}
                 {pastMonth ? (
-                  line("Потрачено", d.gross)
+                  <>
+                    {line("Уже получено", d.received, () => {
+                      close();
+                      listing("Доход");
+                    })}
+                    {line("Потрачено", d.gross, () => {
+                      close();
+                      nav(1);
+                    })}
+                  </>
                 ) : (
                   <>
-                    {line("Ещё ожидается", d.expected)}
-                    {line("Потрачено из бюджета", d.actual)}
-                    {!!d.funded && line("Отдельно из накоплений", d.funded)}
-                    {line("Предстоящие платежи", d.pending)}
-                    {line("Цель накоплений", d.target)}
-                    {line("Остаток на месяц", d.available)}
-                    <p>
-                      Дневной бюджет включает траты по категориям. На них до
-                      конца месяца запланировано {cash(d.variable)}.
-                    </p>
-                    {line(
-                      shortfall
-                        ? "Не хватает на весь план"
-                        : "Свободно сверх плана",
-                      Math.abs(d.free),
+                    {line("Всего на счетах", d.total, () => open("Счета"))}
+                    {accounts.map((a, i) =>
+                      line(a.name, cash(d.balances[i]?.balance), () =>
+                        accountEdit(a),
+                      ),
                     )}
-                    {shortfall &&
-                      primary("Проверить бюджет", () =>
-                        editPlan(plan, "Бюджет"),
+                    {line("Резерв", d.reserve, () =>
+                      open("Сверка счетов", {
+                        date: today,
+                        reserve: amount(b.reserve),
+                      }),
+                    )}
+                    {line("Из него по целям", d.allocated, () => {
+                      close();
+                      nav(3);
+                    })}
+                    {d.unassigned !== 0 && (
+                      <small>
+                        Сверьте резерв и назначения. Разница{" "}
+                        {cash(d.unassigned)}.
+                      </small>
+                    )}
+                    {line("Осталось оплатить", d.pending, () =>
+                      editPlan(plan, "Бюджет"),
+                    )}
+                    {pending.map((i) => line(i.name, i.left, () => event(i)))}
+                    {line("Доступно сейчас", d.available, () =>
+                      open("Прогноз по дням"),
+                    )}
+                    {line("Ещё ожидается", d.expected, () =>
+                      editPlan(plan, "Бюджет"),
+                    )}
+                    {items
+                      .filter((i) => i.kind === "income" && i.left > 0)
+                      .map((i) => line(i.name, i.left, () => event(i)))}
+                    {line("До конца месяца", d.forecast, () =>
+                      open("Прогноз по дням"),
+                    )}
+                    {line("Лимиты до конца месяца", d.variable, () =>
+                      editPlan(plan, "Бюджет"),
+                    )}
+                    {cats.map((c) =>
+                      line(c.name, c.left, () => editPlan(plan, "Бюджет")),
+                    )}
+                    {line("Сверх плана", d.free, () =>
+                      editPlan(plan, "Бюджет"),
+                    )}
+                    <small>
+                      Траты по категориям уже входят в дневной ориентир.
+                    </small>
+                    {d.salary &&
+                      line(
+                        "До зарплаты · " + d.salary_days + " дн.",
+                        d.salary_balance,
+                        () => open("Прогноз по дням"),
                       )}
                   </>
                 )}
-                {b.partial && partialNotice}
               </>
             )}
             {modal === "Операция" && (
@@ -1662,6 +1832,10 @@ function App() {
                 )}
                 {select("status", "Состояние", {
                   open: "Запланировано",
+                  included:
+                    f.kind === "income"
+                      ? "Уже входит в остаток"
+                      : "Уже оплачено до начала учёта",
                   draft: "Черновик",
                   closed: "Закрыто",
                   cancelled: "Отменено",
@@ -1675,6 +1849,13 @@ function App() {
                     )}
                     {line("Сейчас свободно", d.free)}
                     {line("После изменения", preview.free)}
+                    {line("До конца месяца", preview.forecast)}
+                    {line("На день", preview.daily)}
+                    {preview.salary &&
+                      line(
+                        "До зарплаты " + fmt(preview.salary),
+                        preview.salary_daily,
+                      )}
                   </div>
                 )}
                 {f.id &&
@@ -1694,18 +1875,21 @@ function App() {
                       </details>
                       <details>
                         <summary>Связать с операцией</summary>
+                        {toggle("finalMatch", "Окончательный расчёт")}
                         {rows
                           .filter(
                             (t) =>
                               !t.item &&
-                              t.kind ===
-                                (f.kind === "income" ? "income" : "expense"),
+                              (f.kind === "income"
+                                ? ["income", "unknown"].includes(t.kind)
+                                : t.kind === "expense"),
                           )
                           .map((t) =>
                             line(t.name + " " + fmt(t.date), t.amount, () =>
                               action(() =>
                                 write("plan-items/" + f.id + "/match", {
                                   transaction: t.id,
+                                  final_payment: !!f.finalMatch,
                                 }),
                               ),
                             ),
@@ -1718,6 +1902,13 @@ function App() {
             )}
             {modal === "Счёт" && (
               <>
+                {f.id &&
+                  line("Сверить остатки", "", () =>
+                    open("Сверка счетов", {
+                      date: today,
+                      reserve: amount(b.reserve),
+                    }),
+                  )}
                 {field("name", "Название", "text", true)}
                 {select("kind", "Тип", {
                   card: "Карта",
@@ -1727,8 +1918,6 @@ function App() {
                 <div className="fields">
                   {field("date", "Начало", "date", true)}
                   {field("opening", "Начальный остаток ₽")}
-                  {field("checked", "Дата сверки", "date")}
-                  {field("bank_balance", "По данным банка ₽")}
                 </div>
                 {line(
                   "Разница последней сверки",
@@ -1852,8 +2041,9 @@ function App() {
             {modal === "Бюджет" && (
               <>
                 {planFields(plan)}
+                {preview && resultLines(preview)}
                 {field("save_date", "Дата пополнения", "date")}
-                {submit("Сохранить")}
+                {submit(preview ? "Сохранить" : "Проверить расчёт")}
               </>
             )}
             {modal === "Шаблон месяца" && (
@@ -1895,8 +2085,75 @@ function App() {
                 {submit("Применить")}
               </>
             )}
+            {modal === "Сверка счетов" && (
+              <>
+                {field("date", "Дата сверки", "date", true)}
+                <p>
+                  Введите фактические суммы. Пустые поля оставят счета без
+                  изменений.
+                </p>
+                {accounts.map((a) => field("sum." + a.id, a.name + " ₽"))}
+                {field("reserve", "Оставить в резерве ₽")}
+                {line("Распределено по целям", d.allocated)}
+                {preview && (
+                  <>
+                    {preview.reviews?.map((r) => (
+                      <React.Fragment key={r.id}>
+                        <h3>{acc(r.id)}</h3>
+                        {!!r.rows.length && (
+                          <p>Отметьте операции, уже вошедшие в сумму.</p>
+                        )}
+                        {r.rows.map((t) => (
+                          <label key={t.id} className="check">
+                            <input
+                              type="checkbox"
+                              checked={t.included}
+                              disabled={busy}
+                              onChange={(e) => {
+                                const included = {
+                                  ...f.included,
+                                  [r.id]: {
+                                    ...f.included?.[r.id],
+                                    [t.id]: e.target.checked,
+                                  },
+                                };
+                                put("included", included);
+                                action(() =>
+                                  previewData(
+                                    "reconcile/preview",
+                                    reconcileData(included),
+                                  ),
+                                );
+                              }}
+                            />
+                            {t.name} · {cash(t.amount)}
+                          </label>
+                        ))}
+                        {line(
+                          "По записям на момент сверки",
+                          cash(r.calculated),
+                        )}
+                        {line("Разница с банком", cash(r.difference))}
+                      </React.Fragment>
+                    ))}
+                    <h3>После сверки</h3>
+                    {preview.balances?.map((a) =>
+                      line(acc(a.id), cash(a.balance)),
+                    )}
+                    {resultLines(preview)}
+                  </>
+                )}
+                {submit(preview ? "Подтвердить сверку" : "Проверить расчёт")}
+              </>
+            )}
             {modal === "Счета" && (
               <>
+                {line("Сверить счета и резерв", d.reserve, () =>
+                  open("Сверка счетов", {
+                    date: today,
+                    reserve: amount(b.reserve),
+                  }),
+                )}
                 {accounts.map((a, i) =>
                   row(
                     a.id,
@@ -2242,8 +2499,8 @@ function App() {
             {modal === "Прогноз по дням" && (
               <>
                 <p>
-                  Сначала списания, затем поступления. Накопления без даты
-                  отнесены на конец месяца.
+                  Сначала обязательные списания, затем поступления. Резерв уже
+                  вычтен. Лимиты категорий в этот прогноз не входят.
                 </p>
                 {dayRows.map((r) => (
                   <details key={r.date}>
@@ -2268,8 +2525,8 @@ function App() {
                   nav(1);
                   setScope("review");
                 })}
-                {line("Резервы", d.pending)}
-                {line("К накоплению", d.forecast)}
+                {line("Осталось оплатить", d.pending)}
+                {line("До конца месяца", d.forecast)}
                 {items
                   .filter((i) => (i.overdue && i.left) || missingIncome(i))
                   .map(item)}
@@ -2311,6 +2568,7 @@ function App() {
             )}
             {modal === "Отчёты" && (
               <>
+                {partialNotice}
                 {m >= "2026-12" !== compare >= "2026-12" && (
                   <p>
                     С декабря 2026 года расходы на жильё и продукты относятся к

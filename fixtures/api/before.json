@@ -2,10 +2,10 @@
   "actual": 0,
   "alerts": [
     "Проверьте даты платежей и сверку счетов",
-    "Месячный план превышает доходы",
     "Обновите данные · Test"
   ],
-  "available": 0,
+  "allocated": 0,
+  "available": 100000,
   "average": 0,
   "balances": [
     {
@@ -19,6 +19,7 @@
       {
         "bank_balance": null,
         "checked": null,
+        "checks": {},
         "date": "2026-12-01",
         "id": "t",
         "kind": "card",
@@ -53,6 +54,7 @@
     },
     "profiles": {},
     "raised": false,
+    "reserve": 0,
     "rules": [],
     "schedules": {
       "baseline": 0,
@@ -68,6 +70,7 @@
     "zone": "Europe/Moscow"
   },
   "capital": 0,
+  "card": 100000,
   "cash": 100000,
   "categories": [
     {
@@ -94,117 +97,117 @@
     "Штрафы"
   ],
   "count": 0,
-  "daily": 0,
+  "daily": 7692,
   "days": 13,
   "expected": 0,
   "flow": [
     {
-      "balance": 98461,
+      "balance": 100000,
       "date": "2026-12-19",
       "income": 0,
-      "low": 98461,
-      "out": 1539,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 96922,
+      "balance": 100000,
       "date": "2026-12-20",
       "income": 0,
-      "low": 96922,
-      "out": 1539,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 95383,
+      "balance": 100000,
       "date": "2026-12-21",
       "income": 0,
-      "low": 95383,
-      "out": 1539,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 93844,
+      "balance": 100000,
       "date": "2026-12-22",
       "income": 0,
-      "low": 93844,
-      "out": 1539,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 92305,
+      "balance": 100000,
       "date": "2026-12-23",
       "income": 0,
-      "low": 92305,
-      "out": 1539,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 90766,
+      "balance": 100000,
       "date": "2026-12-24",
       "income": 0,
-      "low": 90766,
-      "out": 1539,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 89228,
+      "balance": 100000,
       "date": "2026-12-25",
       "income": 0,
-      "low": 89228,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 87690,
+      "balance": 100000,
       "date": "2026-12-26",
       "income": 0,
-      "low": 87690,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 86152,
+      "balance": 100000,
       "date": "2026-12-27",
       "income": 0,
-      "low": 86152,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 84614,
+      "balance": 100000,
       "date": "2026-12-28",
       "income": 0,
-      "low": 84614,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 83076,
+      "balance": 100000,
       "date": "2026-12-29",
       "income": 0,
-      "low": 83076,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 81538,
+      "balance": 100000,
       "date": "2026-12-30",
       "income": 0,
-      "low": 81538,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     },
     {
-      "balance": 80000,
+      "balance": 100000,
       "date": "2026-12-31",
       "income": 0,
-      "low": 80000,
-      "out": 1538,
+      "low": 100000,
+      "out": 0,
       "warnings": []
     }
   ],
-  "forecast": -20000,
-  "free": -20000,
+  "forecast": 100000,
+  "free": 80000,
   "freshness": 7,
   "funded": 0,
   "goals": [],
@@ -215,10 +218,11 @@
   "incomplete": true,
   "items": [],
   "last_import": null,
-  "low": 80000,
+  "low": 100000,
   "month": "2026-12",
-  "mood": 4,
+  "mood": 0,
   "next": null,
+  "partial_month": false,
   "pending": 0,
   "plan": {
     "baseline": -20000,
@@ -247,8 +251,13 @@
     54000000
   ],
   "received": 0,
+  "reserve": 0,
   "result": 0,
   "rows": [],
+  "salary": null,
+  "salary_balance": null,
+  "salary_daily": null,
+  "salary_days": null,
   "saved": 0,
   "server_date": "2026-12-19",
   "shortage": null,
@@ -345,6 +354,7 @@
     }
   ],
   "today": "2026-12-19",
+  "total": 100000,
   "two": [
     0,
     3000000,
@@ -361,6 +371,7 @@
     66000000
   ],
   "unassigned": 0,
+  "unknown_accounts": 0,
   "variable": 20000,
   "version": 1
 }

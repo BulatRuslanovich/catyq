@@ -17,6 +17,9 @@ test("OpenAPI accepts both dashboard states and requires the core financial fiel
     "month",
     "book",
     "daily",
+    "reserve",
+    "salary",
+    "forecast",
     "free",
     "rows",
     "plan",
@@ -61,4 +64,12 @@ test("expense, receipt, pending status and conflicts match the HTTP contract", (
       /transactions/,
     );
   }
+});
+
+test("reconciliation requires a reserve or dated observations in integer kopecks", () => {
+  const change = (data) => checkRequest("POST", "reconcile", { version: 1, data });
+  change({ reserve: 0 });
+  change({ date: "2026-12-19", accounts: [{ id: "t", amount: 0 }] });
+  for (const data of [{}, { reserve: -1 }, { reserve: 0.1 }, { accounts: [] }])
+    assert.throws(() => change(data), /reconcile/);
 });

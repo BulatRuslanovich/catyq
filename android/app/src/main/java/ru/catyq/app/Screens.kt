@@ -18,7 +18,14 @@ import org.json.*
 typealias Open = (String, JSONObject) -> Unit
 
 @Composable
-internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, open: Open, pick: () -> Unit) {
+internal fun Screen(
+    page: Int,
+    state: DashboardState,
+    vm: Model,
+    art: Boolean,
+    open: Open,
+    pick: () -> Unit,
+) {
     val settings by vm.settings.collectAsState()
     fun flag(k: String) = settings[booleanPreferencesKey(k)] == true
     val d = requireNotNull(state.dashboard)
@@ -31,9 +38,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
     val current = d.serverDate.orEmpty().take(7)
     val period = YearMonth.parse(d.month)
     fun missing(i: ApiContract.Item) =
-        i.kind == "income" &&
-            i.overdue &&
-            i.status !in listOf("closed", "cancelled", "draft")
+        i.kind == "income" && i.overdue && i.status !in listOf("closed", "cancelled", "draft")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (page != 0 || period.toString() != current) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -54,8 +59,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
         }
         if (page == 2) {
             val today =
-                if (current == period.toString()) LocalDate.parse(d.today)
-                else period.atDay(2)
+                if (current == period.toString()) LocalDate.parse(d.today) else period.atDay(2)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 for (k in -1L..5L) {
                     val day = today.plusDays(k)
@@ -112,21 +116,48 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
             0 -> {
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Caption("До конца месяца")
-                        Heading(amount(requireNotNull(d.available)))
+                        Caption(
+                            if (d.expected > 0) "С поступлениями до конца месяца"
+                            else "До конца месяца"
+                        )
+                        Heading(amount(d.forecast))
                     }
                     Column(Modifier.weight(1f)) {
                         Caption("Сверх плана")
                         Heading(amount(requireNotNull(d.free)))
                     }
                 }
+                Line("На картах", d.card?.let { amount(it) } ?: "Неизвестно") {
+                    open("Сверка счетов", obj())
+                }
+                Line("Доступно сейчас", amount(requireNotNull(d.available))) {
+                    open("Расчёт", obj())
+                }
+                Line(
+                    "Зарплата",
+                    d.salary?.let { dateLabel(it) } ?: "Указать дату",
+                    d.salaryDaily?.let { amount(it) + " в день до зарплаты" }.orEmpty(),
+                ) {
+                    open("Бюджет", state.plan)
+                }
+                if (d.unknownAccounts > 0) Caption("Учтены только известные остатки")
+                if (
+                    (d.card != null &&
+                        d.card < requireNotNull(d.daily) &&
+                        d.available >= d.daily) ||
+                        state.raw.list("flow").any {
+                            it.list("warnings").isNotEmpty() && it.optLong("low") >= 0
+                        }
+                )
+                    Caption("На карте мало денег. Переведите со своего счёта")
+                if (requireNotNull(d.free) < 0)
+                    Caption("На весь план не хватает " + amount(-d.free))
                 HorizontalDivider(thickness = 2.dp)
                 Caption(
                     accounts.joinToString(" · ") {
                         it.name +
                             " " +
-                            if (it.checked == null) "без сверки"
-                            else dateLabel(it.checked)
+                            if (it.checked == null) "без сверки" else dateLabel(it.checked)
                     }
                 )
                 if (book.partial) Caption("Неполное покрытие счетов")
@@ -136,8 +167,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                     }
                 }
                 Section("Ближайшее")
-                val payments =
-                    items.filter { it.kind != "income" && it.left > 0 }
+                val payments = items.filter { it.kind != "income" && it.left > 0 }
                 if (payments.isEmpty()) Caption("Платежей нет")
                 payments.take(2).forEach { r ->
                     Line(r.name, amount(r.left), dateLabel(r.date.orEmpty())) {
@@ -150,8 +180,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                     Line(
                         r.name,
                         amount(r.spent),
-                        if (r.over > 0 && !hidden)
-                            "! Превышение " + amount(r.over)
+                        if (r.over > 0 && !hidden) "! Превышение " + amount(r.over)
                         else "из " + amount(r.limit),
                     ) {
                         open("Категория", state.category(r.name))
@@ -161,9 +190,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                         Canvas(Modifier.fillMaxWidth().height(6.dp).border(1.dp, c)) {
                             val width =
                                 size.width *
-                                    (r.used.toFloat() /
-                                            r.limit.coerceAtLeast(1))
-                                        .coerceIn(0f, 1f)
+                                    (r.used.toFloat() / r.limit.coerceAtLeast(1)).coerceIn(0f, 1f)
                             drawRect(
                                 c,
                                 size = androidx.compose.ui.geometry.Size(width, size.height),
@@ -184,20 +211,14 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                     }
                 }
                 Line(
-                    "На счетах",
-                    if (d.cash == null) "Нет данных" else amount(d.cash),
-                    if (d.incomplete) "Остаток не подтверждён" else "",
+                    "Всего на счетах",
+                    d.total?.let { amount(it) } ?: "Нет данных",
+                    if (d.unknownAccounts > 0) "Неполные данные" else "",
                 ) {
                     open("По дням", obj())
                 }
-                d.shortage?.let {
-                    Line("Нехватка " + dateLabel(it.date), amount(it.amount))
-                }
-                Line(
-                    "Накопления",
-                    amount(d.saved),
-                    "Цель " + amount(d.target),
-                )
+                d.shortage?.let { Line("Нехватка " + dateLabel(it.date), amount(it.amount)) }
+                Line("Накопления", amount(d.saved), "Цель " + amount(d.target))
             }
             1 -> {
                 var search by rememberSaveable { mutableStateOf("") }
@@ -212,8 +233,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                     remember(search, d, scope, bank) {
                         rows.filter { t ->
                             val a = accounts.firstOrNull { it.id == t.account }
-                            val check =
-                                t.kind == "unknown" || t.category == "Без категории"
+                            val check = t.kind == "unknown" || t.category == "Без категории"
                             val type =
                                 mapOf(
                                     "transfer" to "Перевод",
@@ -247,8 +267,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                 if (matches.size > limit)
                     Line("Показано $limit из " + matches.size, "Ещё 100") { limit += 100 }
                 matches.take(limit).forEach { r ->
-                    val review =
-                        r.kind == "unknown" || r.category == "Без категории"
+                    val review = r.kind == "unknown" || r.category == "Без категории"
                     Line(
                         (if (review) "! " else "") + r.name,
                         amount(r.amount),
@@ -273,6 +292,7 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                                 r.name,
                                 amount(
                                     if (missing(r)) r.amount - r.fact
+                                    else if (r.status == "included") r.amount
                                     else if (done) r.fact else r.left
                                 ),
                                 dateLabel(r.date.orEmpty()),
@@ -308,21 +328,20 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                 }
                 Section("Мои цели")
                 d.goals.forEach { r ->
-                    Line(
-                        r.name,
-                        amount(r.balance),
-                        "из " + amount(r.amount),
-                    ) {
+                    Line(r.name, amount(r.balance), "из " + amount(r.amount)) {
                         open("Цель", state.edit("goals", r.id.orEmpty()))
                     }
                 }
-                Line("Не распределено", amount(d.unassigned))
+                Line("По целям", amount(d.allocated))
+                if (d.unassigned != 0L)
+                    Line("Сверить разницу", amount(d.unassigned)) { open("Сверка счетов", obj()) }
                 Action("Добавить цель") { open("Цель", obj()) }
                 Line("Цель месяца", amount(d.target))
-                Line("По текущему плану", amount(d.forecast))
+                Line("В резерве", amount(d.reserve)) { open("Сверка счетов", obj()) }
             }
             4 -> {
-                if (manga && !flag("hide")) Pic(R.drawable.m3, null, Modifier.fillMaxWidth().height(70.dp))
+                if (manga && !flag("hide"))
+                    Pic(R.drawable.m3, null, Modifier.fillMaxWidth().height(70.dp))
                 Section("Стиль приложения")
                 Choices(listOf("Классика", "Манга"), if (manga) "Манга" else "Классика") {
                     vm.setting("classic", it == "Классика")
@@ -367,12 +386,10 @@ internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, o
                     }
                 }
                 Section("Счета")
+                Line("Сверить счета и резерв", amount(d.reserve)) { open("Сверка счетов", obj()) }
                 accounts.forEachIndexed { i, r ->
                     val balance = d.balances.orEmpty().getOrNull(i)?.balance
-                    Line(
-                        r.name,
-                        if (balance == null) "Неизвестно" else amount(balance),
-                    ) {
+                    Line(r.name, if (balance == null) "Неизвестно" else amount(balance)) {
                         open("Счёт", state.edit("accounts", r.id.orEmpty()))
                     }
                 }
@@ -431,6 +448,8 @@ fun Sheet(
     fun v(k: String, initial: String = "") = values[k] ?: initial
     fun cash(k: String): String {
         val source = if (r.isNull(k)) r.optJSONObject("trip") ?: r else r
+        if (s == "Событие" && k == "amount" && !r.isNull("estimate"))
+            return r.getLong("estimate").toBigDecimal().movePointLeft(2).toPlainString()
         return if (source.isNull(k)) ""
         else source.optLong(k).toBigDecimal().movePointLeft(2).toPlainString()
     }
@@ -470,9 +489,72 @@ fun Sheet(
         }
     }
     when (s) {
+        "Сверка счетов" -> {
+            val date = v("checkDate", d.text("server_date"))
+            field("checkDate", "Дата сверки", date)
+            Caption("Пустые поля оставят счета без изменений")
+            accounts.forEach { field("sum." + it.text("id"), it.text("name") + " ₽", "", true) }
+            val reserve = book.optLong("reserve").toBigDecimal().movePointLeft(2).toPlainString()
+            field("reserve", "Оставить в резерве ₽", reserve, true)
+            Line("По целям", amount(d.optLong("allocated")))
+            fun changes(): JSONObject {
+                val list = JSONArray()
+                accounts.forEach {
+                    val key = it.text("id")
+                    val prefix = "included.$date.$key."
+                    if (v("sum.$key").isNotBlank())
+                        list.put(
+                            obj(
+                                "id" to key,
+                                "amount" to n("sum.$key"),
+                                "included" to
+                                    JSONObject(
+                                        values
+                                            .filterKeys { it.startsWith(prefix) }
+                                            .mapKeys { it.key.removePrefix(prefix) }
+                                            .mapValues { it.value.toBoolean() }
+                                    ),
+                            )
+                        )
+                }
+                return obj(
+                    "date" to date,
+                    "accounts" to list,
+                    "reserve" to parse(v("reserve", reserve).ifBlank { "0" }),
+                )
+            }
+            BudgetReview(vm, "reconcile/preview", values.toMap(), ::changes) { result ->
+                result.list("reviews").forEach { review ->
+                    val key = review.text("id")
+                    Section(names[key].orEmpty())
+                    review.list("rows").forEach { t ->
+                        val included = t.optBoolean("included")
+                        Line(
+                            t.text("name"),
+                            amount(t.optLong("amount")),
+                            if (included) "Входит в остаток" else "После сверки",
+                        ) {
+                            values["included.$date.$key." + t.text("id")] = (!included).toString()
+                        }
+                    }
+                    Line(
+                        "Разница с банком",
+                        if (review.isNull("difference")) "Неизвестно"
+                        else amount(review.optLong("difference")),
+                    )
+                }
+                result.list("balances").forEach { a ->
+                    Line(
+                        names[a.text("id")].orEmpty(),
+                        if (a.isNull("balance")) "Неизвестно" else amount(a.getLong("balance")),
+                    )
+                }
+                save("reconcile") { changes() }
+            }
+        }
         "Сверка месяца" -> {
             Line("Ожидается", amount(d.optLong("expected")))
-            Line("Резервы", amount(d.optLong("pending")))
+            Line("Осталось оплатить", amount(d.optLong("pending")))
             Line(
                 "Проверить",
                 d.list("rows")
@@ -541,7 +623,7 @@ fun Sheet(
                 )
                 field("day" + key, "Дата ГГГГ-ММ-ДД", i.text("date"))
             }
-            save(if (s == "Шаблон") "schedules" else "plans/" + d.text("month")) {
+            fun planData(): JSONObject {
                 val plan = data()
                 plan.put("target", n("target"))
                 for (k in limits.keys()) if (values.containsKey("limit" + k))
@@ -551,25 +633,73 @@ fun Sheet(
                     if (values.containsKey("sum" + key)) i.put("amount", n("sum" + key))
                     if (values.containsKey("day" + key)) i.put("date", nullable(v("day" + key)))
                 }
-                plan
+                return plan
             }
+            if (s == "Шаблон") save("schedules") { planData() }
+            else
+                BudgetReview(vm, "budget/preview", values.toMap(), ::planData) {
+                    save("plans/" + d.text("month")) { planData() }
+                }
         }
         "Расчёт",
         "Отчёты" -> {
-            mapOf(
-                    "income" to "Доходы",
-                    "received" to "Получено",
-                    "actual" to "Чистые расходы",
-                    "pending" to "Обязательства",
-                    "target" to "Накопления",
-                    "variable" to "Лимиты",
-                    "daily" to "На день",
-                    "free" to "Сверх плана",
-                    "average" to "Средний чек",
-                    "result" to "Итог месяца",
-                )
-                .forEach { (k, title) -> Line(title, amount(d.optLong(k))) }
+            if (d.optBoolean("partial_month"))
+                Caption("Неполный месяц · учтены записанные операции")
+            if (s == "Расчёт") {
+                Line("Всего на счетах", amount(d.optLong("total"))) { open("Сверка счетов", obj()) }
+                d.list("balances").forEach { a ->
+                    Line(
+                        names[a.text("id")].orEmpty(),
+                        if (a.isNull("balance")) "Неизвестно" else amount(a.getLong("balance")),
+                    ) {
+                        open("Сверка счетов", obj())
+                    }
+                }
+                Line("Резерв", amount(d.optLong("reserve"))) { open("Сверка счетов", obj()) }
+                Line("Из него по целям", amount(d.optLong("allocated"))) {
+                    open("Сверка счетов", obj())
+                }
+                if (d.optLong("unassigned") != 0L) Caption("Сверьте резерв и назначения")
+                d.list("items")
+                    .filter { it.optLong("left") > 0 }
+                    .forEach { i ->
+                        Line(
+                            i.text("name"),
+                            amount(i.optLong("left")),
+                            if (i.text("kind") == "income") "Ожидается" else "К оплате",
+                        ) {
+                            open("Событие", i)
+                        }
+                    }
+                mapOf(
+                        "pending" to "К оплате",
+                        "available" to "Доступно сейчас",
+                        "expected" to "Ожидается",
+                        "forecast" to "До конца месяца",
+                        "daily" to "На день",
+                        "variable" to "Лимиты",
+                        "free" to "Сверх плана",
+                    )
+                    .forEach { (key, title) ->
+                        Line(title, amount(d.optLong(key))) {
+                            open("Бюджет", d.getJSONObject("plan"))
+                        }
+                    }
+                d.list("categories").forEach { c ->
+                    Line(c.text("name"), amount(c.optLong("left"))) {
+                        open("Бюджет", d.getJSONObject("plan"))
+                    }
+                }
+                Line("Прогноз по дням") { open("По дням", obj()) }
+            }
             if (s == "Отчёты") {
+                mapOf(
+                        "received" to "Получено",
+                        "gross" to "Расходы",
+                        "average" to "Средний чек",
+                        "result" to "Итог месяца",
+                    )
+                    .forEach { (key, title) -> Line(title, amount(d.optLong(key))) }
                 val period = YearMonth.parse(d.text("month"))
                 var compare by remember { mutableStateOf(period.minusMonths(1)) }
                 var other by remember { mutableStateOf<JSONObject?>(null) }
@@ -638,7 +768,10 @@ fun Sheet(
                 Line(
                     dateLabel(t.text("date")),
                     if (t.isNull("balance")) "Неизвестно" else amount(t.optLong("balance")),
-                    "Списания " + amount(t.optLong("out")),
+                    "Списания " +
+                        amount(t.optLong("out")) +
+                        " · Поступления " +
+                        amount(t.optLong("income")),
                 )
             }
         "Операция" -> {
@@ -666,11 +799,34 @@ fun Sheet(
                 values["category"] = it
             }
             val type = v("kind", kind)
+            val linked =
+                v("item", r.text("item")).isNotEmpty() &&
+                    type in listOf("expense", "income") &&
+                    v("first").isEmpty() &&
+                    r.list("parts").isEmpty()
+            val finalPayment = v("final", r.optBoolean("final_payment").toString()).toBoolean()
+            if (linked)
+                Line("Закрыть по факту", if (finalPayment) "Да" else "Нет") {
+                    values["final"] = (!finalPayment).toString()
+                }
+            val included = v("included").toBoolean()
+            if (
+                id.isEmpty() &&
+                    accounts.any {
+                        it.text("id") == v("account", account) &&
+                            it.text("checked") == v("date", iso)
+                    }
+            )
+                Line("Уже входит в остаток", if (included) "Да" else "Нет") {
+                    values["included"] = (!included).toString()
+                }
             save(if (id.isBlank()) "transactions" else "transactions/$id") {
                 val sum = parse(v("amount", price))
                 require(sum > 0)
                 data()
                     .put("kind", type)
+                    .put("final_payment", linked && finalPayment)
+                    .apply { if (id.isEmpty()) put("after_check", !included) }
                     .put("date", v("date", iso))
                     .put(
                         "amount",
@@ -765,6 +921,8 @@ fun Sheet(
                             .associate { it.text("id") to it.text("name") },
                     r.text("item"),
                 )
+            if (id.isNotEmpty() && type == "unknown")
+                Caption("Выберите Доход, чтобы связать поступление с планом")
             if (id.isNotEmpty())
                 Action("Повторить") {
                     open(
@@ -803,6 +961,15 @@ fun Sheet(
                 options("goal", goals, r.text("goal"))
                 if (goal.isNotEmpty()) number("funded", "Из цели ₽")
             }
+            val included = v("included", (r.text("status") == "included").toString()).toBoolean()
+            if (kind != "event")
+                Line(
+                    if (kind == "income") "Уже входит в остаток"
+                    else "Уже оплачено до начала учёта",
+                    if (included) "Да" else "Нет",
+                ) {
+                    values["included"] = (!included).toString()
+                }
             fun make(): JSONObject {
                 val trip =
                     if (calc)
@@ -816,6 +983,11 @@ fun Sheet(
                     else JSONObject.NULL
                 return data()
                     .put("trip", trip)
+                    .put(
+                        "status",
+                        if (included) "included"
+                        else if (r.text("status") == "included") "open" else r.text("status"),
+                    )
                     .put("merchant", v("merchant", r.text("merchant")))
                     .put("kind", kind)
                     .put("category", v("category", cat))
@@ -834,6 +1006,9 @@ fun Sheet(
             }
             preview?.let { p ->
                 Line("После изменения", amount(p.optLong("free")))
+                Line("На день", amount(p.optLong("daily")))
+                if (!p.isNull("salary_daily"))
+                    Line("До зарплаты " + p.text("salary"), amount(p.optLong("salary_daily")))
                 if (calc)
                     Line(
                         "Поездка",
@@ -862,7 +1037,7 @@ fun Sheet(
                             "item" to id,
                             "account" to account,
                             "amount" to r.optLong("amount") - r.optLong("fact"),
-                            "date" to r.text("date").ifEmpty { today },
+                            "date" to r.text("date").ifEmpty { today }.coerceAtMost(today),
                             "category" to cat.ifEmpty { r.text("name") },
                             "name" to r.text("name"),
                             "kind" to if (kind == "income") "income" else "expense",
@@ -876,8 +1051,7 @@ fun Sheet(
             field("name", "Название")
             field("date", "Дата начала", iso)
             number("opening", "Начальный остаток ₽")
-            field("checked", "Дата сверки")
-            number("bank_balance", "По данным банка ₽")
+            Line("Сверить остатки") { open("Сверка счетов", obj()) }
             val kind = r.text("kind").ifBlank { "card" }
             options(
                 "kind",
@@ -1032,15 +1206,10 @@ fun Sheet(
                     )
                 if (result.pdf) Line("Документ", "Справка Т-Банка")
                 else if (profileName.isNotBlank()) Line("Профиль", profileName)
-                result.period?.let {
-                    if (it.size == 2) Caption(it[0] + " — " + it[1])
-                }
+                result.period?.let { if (it.size == 2) Caption(it[0] + " — " + it[1]) }
                 Line("Строк", rows.size.toString())
                 Line("Повторы", rows.count { it.duplicate }.toString())
-                Line(
-                    "Новые",
-                    rows.count { !it.duplicate && (it.candidate == null) }.toString(),
-                )
+                Line("Новые", rows.count { !it.duplicate && (it.candidate == null) }.toString())
                 Line("Приход", amount(result.income))
                 Line("Списания", amount(result.out))
                 Caption(
@@ -1053,18 +1222,11 @@ fun Sheet(
                         take = if (take == 0) 30 else 0
                     }
                 rows.take(take).forEach { t ->
-                    val source =
-                        if (t.page > 0) "стр. " + t.page
-                        else "№ " + t.line
-                    Line(
-                        t.name,
-                        amount(t.amount),
-                        source + " · " + t.date + " " + t.time,
-                    )
+                    val source = if (t.page > 0) "стр. " + t.page else "№ " + t.line
+                    Line(t.name, amount(t.amount), source + " · " + t.date + " " + t.time)
                 }
                 if (take in 1 until rows.size) Line("Ещё строки") { take += 30 }
-                val candidates =
-                    rows.filter { it.candidate != null && !it.duplicate }
+                val candidates = rows.filter { it.candidate != null && !it.duplicate }
                 candidates.forEach { t ->
                     Caption(t.name + " " + amount(t.amount))
                     options(t.id, mapOf("skip" to "Повтор", "new" to "Новая"), "")
@@ -1078,14 +1240,37 @@ fun Sheet(
                             mapOf("" to "Не связывать") +
                                 t.matches.associate { it.id to it.name } +
                                 t.transfers.associate {
-                                    it.id to
-                                        ("Перевод " + it.name + " " + it.date)
+                                    it.id to ("Перевод " + it.name + " " + it.date)
                                 },
                             "",
                         )
                     }
+                rows
+                    .filter { row ->
+                        !row.duplicate &&
+                            accounts.any {
+                                it.text("id") == result.account && it.text("checked") == row.date
+                            }
+                    }
+                    .forEach { row ->
+                        val after = v("after." + row.id).toBoolean()
+                        Line(
+                            row.name,
+                            amount(row.amount),
+                            if (after) "После сверки" else "Входит в остаток",
+                        ) {
+                            values["after." + row.id] = (!after).toString()
+                        }
+                    }
                 val choices =
                     obj(
+                        "after_check" to
+                            JSONObject(
+                                values
+                                    .filterKeys { it.startsWith("after.") }
+                                    .mapKeys { it.key.removePrefix("after.") }
+                                    .mapValues { it.value.toBoolean() }
+                            ),
                         "decisions" to
                             JSONObject(
                                 candidates

@@ -2480,6 +2480,214 @@
           }
         }
       }
+    },
+    "/reconcile": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reconcile"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reconcile/preview": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reconcile"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/budget/preview": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetPreview"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/setup/preview": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Setup"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2583,6 +2791,47 @@
           "date": {
             "type": "string",
             "format": "date"
+          },
+          "checked": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "bank_balance": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "checks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "$ref": "#/components/schemas/Kopecks"
+                },
+                "difference": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "included": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "required": [
+                "amount",
+                "difference",
+                "included"
+              ]
+            }
           }
         }
       },
@@ -2611,6 +2860,13 @@
           },
           "closed": {
             "type": "boolean"
+          },
+          "limits_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         }
       },
@@ -2714,6 +2970,15 @@
           },
           "id": {
             "type": "string"
+          },
+          "final_payment": {
+            "type": "boolean"
+          },
+          "after_check": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "allOf": [
@@ -2874,6 +3139,15 @@
           },
           "manual": {
             "type": "boolean"
+          },
+          "final_payment": {
+            "type": "boolean"
+          },
+          "after_check": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "allOf": [
@@ -2975,6 +3249,14 @@
               },
               "partial": {
                 "type": "boolean"
+              },
+              "reserve": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000000
+              },
+              "first_plan": {
+                "$ref": "#/components/schemas/Plan"
               }
             }
           }
@@ -3091,10 +3373,12 @@
                 "$ref": "#/components/schemas/Kopecks"
               },
               "available": {
-                "$ref": "#/components/schemas/Kopecks"
+                "$ref": "#/components/schemas/Kopecks",
+                "description": "Confirmed balances less reserve and unpaid bills. Excludes future income."
               },
               "free": {
-                "$ref": "#/components/schemas/Kopecks"
+                "$ref": "#/components/schemas/Kopecks",
+                "description": "Forecast less remaining category limits."
               },
               "gross": {
                 "$ref": "#/components/schemas/Kopecks"
@@ -3123,7 +3407,30 @@
               "balances": {
                 "type": "array",
                 "items": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "balance": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "difference": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "balance",
+                    "difference"
+                  ]
                 }
               },
               "projection": {
@@ -3149,6 +3456,17 @@
               "closed_version": {
                 "$ref": "#/components/schemas/Version"
               }
+            }
+          },
+          {
+            "if": {
+              "type": "object",
+              "required": [
+                "closed_version"
+              ]
+            },
+            "else": {
+              "$ref": "#/components/schemas/BalanceForecast"
             }
           }
         ]
@@ -3320,6 +3638,18 @@
           },
           "profile_name": {
             "type": "string"
+          },
+          "after_check": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          "final_payment": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
           }
         }
       },
@@ -3380,6 +3710,296 @@
             "type": "object"
           }
         }
+      },
+      "Reconcile": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "reserve": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000000
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": -10000000000,
+                      "maximum": 10000000000
+                    },
+                    "included": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "amount"
+                  ]
+                },
+                "maxItems": 100
+              }
+            },
+            "required": [],
+            "anyOf": [
+              {
+                "required": [
+                  "reserve"
+                ],
+                "properties": {
+                  "reserve": {}
+                }
+              },
+              {
+                "required": [
+                  "accounts",
+                  "date"
+                ],
+                "properties": {
+                  "accounts": {},
+                  "date": {}
+                }
+              }
+            ],
+            "dependentRequired": {
+              "accounts": [
+                "date"
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "data"
+        ]
+      },
+      "BudgetPreview": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Plan"
+          }
+        },
+        "required": [
+          "version",
+          "data"
+        ]
+      },
+      "Preview": {
+        "type": "object",
+        "properties": {
+          "daily": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "available": {
+            "$ref": "#/components/schemas/Kopecks",
+            "description": "Confirmed balances less reserve and unpaid bills. Excludes future income."
+          },
+          "free": {
+            "$ref": "#/components/schemas/Kopecks",
+            "description": "Forecast less remaining category limits."
+          },
+          "balances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "balance": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "difference": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "balance",
+                "difference"
+              ]
+            }
+          },
+          "reviews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "calculated": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "difference": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "amount": {
+                        "$ref": "#/components/schemas/Kopecks"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "included": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "amount",
+                      "name",
+                      "included"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "calculated",
+                "difference",
+                "rows"
+              ]
+            }
+          }
+        },
+        "required": [
+          "daily",
+          "available",
+          "free",
+          "balances"
+        ],
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BalanceForecast"
+          }
+        ]
+      },
+      "BalanceForecast": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "card": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reserve": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000000
+          },
+          "allocated": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "pending": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "variable": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "partial_month": {
+            "type": "boolean"
+          },
+          "unknown_accounts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "salary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "salary_days": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "salary_daily": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "salary_balance": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "total",
+          "card",
+          "reserve",
+          "allocated",
+          "expected",
+          "pending",
+          "forecast",
+          "variable",
+          "partial_month",
+          "unknown_accounts",
+          "salary",
+          "salary_days",
+          "salary_daily",
+          "salary_balance"
+        ]
       }
     },
     "responses": {
@@ -3432,6 +4052,37 @@
             }
           }
         }
+      }
+    },
+    "parameters": {
+      "month": {
+        "name": "month",
+        "in": "query",
+        "schema": {
+          "type": "string",
+          "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+        }
+      },
+      "X-Catyq": {
+        "name": "X-Catyq",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "1"
+          ]
+        }
+      },
+      "Idempotency-Key": {
+        "name": "Idempotency-Key",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        },
+        "in": "header",
+        "description": "Reuse only for the identical request, including the month and body."
       }
     }
   },

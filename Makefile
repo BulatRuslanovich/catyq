@@ -38,7 +38,7 @@ web-check:
 deploy-check:
 	bash -n catyq.sh
 	$(PYTHON) deploy/package.py version
-	OWNER_HASH=dummy docker compose --profile https --env-file /dev/null -f compose.yaml config --quiet
+	bash -c 'OWNER_HASH=dummy docker compose --profile https --env-file /dev/null -f compose.yaml config --quiet'
 	node --test tests/contract.test.mjs tests/config.test.mjs tests/docs.test.mjs
 
 test-db:
@@ -57,7 +57,7 @@ android-check:
 	cd android && sh gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 
 layout:
-	frontend/node_modules/.bin/playwright test -c frontend/playwright.config.mjs
+	npx --no-install --prefix frontend playwright test -c frontend/playwright.config.mjs
 
 .PHONY: images
 images:

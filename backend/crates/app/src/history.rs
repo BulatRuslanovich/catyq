@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 type Records = BTreeMap<(String, String), Value>;
 fn records(b: &Book) -> Records {
     let mut r = Records::new();
+    r.insert(("reserve".into(), "owner".into()), json!(b.reserve));
     for (section, items) in [
         ("accounts", json!(b.accounts)),
         ("rules", json!(b.rules)),
@@ -165,7 +166,9 @@ pub fn rebuild_loan(b: &mut Book, today: chrono::NaiveDate) -> R<()> {
             .cloned()
             .collect();
         for old in &current.items {
-            if (old.id == "loan" || old.id.starts_with("loan@")) && b.payment(&m, old).0 > 0 {
+            if (old.id == "loan" || old.id.starts_with("loan@"))
+                && (b.payment(&m, old).0 > 0 || old.inactive())
+            {
                 items.push(old.clone())
             }
         }

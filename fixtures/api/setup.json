@@ -17,6 +17,7 @@
     },
     "profiles": {},
     "raised": false,
+    "reserve": 0,
     "rules": [],
     "schedules": {
       "baseline": 0,
@@ -32,15 +33,15 @@
   "imports": [],
   "month": "2026-12",
   "plan": {
-    "baseline": 380000,
+    "baseline": 0,
     "closed": false,
     "items": [
       {
         "account": "",
-        "amount": 8300000,
+        "amount": 0,
         "category": "",
         "cover": 0,
-        "date": null,
+        "date": "2026-12-04",
         "dates": [],
         "end": "",
         "frequency": "",
@@ -50,7 +51,7 @@
         "interval": 0,
         "kind": "income",
         "merchant": "",
-        "name": "Зарплата",
+        "name": "Зарплата · первая часть",
         "route": "",
         "start": "",
         "status": "",
@@ -58,7 +59,28 @@
       },
       {
         "account": "",
-        "amount": 600000,
+        "amount": 0,
+        "category": "",
+        "cover": 0,
+        "date": "2026-12-18",
+        "dates": [],
+        "end": "",
+        "frequency": "",
+        "funded": 0,
+        "goal": "",
+        "id": "advance",
+        "interval": 0,
+        "kind": "income",
+        "merchant": "",
+        "name": "Зарплата · вторая часть",
+        "route": "",
+        "start": "",
+        "status": "",
+        "trip": null
+      },
+      {
+        "account": "",
+        "amount": 0,
         "category": "",
         "cover": 0,
         "date": null,
@@ -79,7 +101,7 @@
       },
       {
         "account": "",
-        "amount": 3000000,
+        "amount": 0,
         "category": "",
         "cover": 0,
         "date": null,
@@ -100,7 +122,7 @@
       },
       {
         "account": "",
-        "amount": 500000,
+        "amount": 0,
         "category": "",
         "cover": 0,
         "date": null,
@@ -113,7 +135,7 @@
         "interval": 0,
         "kind": "bill",
         "merchant": "",
-        "name": "Коммунальные услуги",
+        "name": "Квартплата",
         "route": "",
         "start": "",
         "status": "",
@@ -121,10 +143,10 @@
       },
       {
         "account": "",
-        "amount": 60000,
+        "amount": 0,
         "category": "",
         "cover": 0,
-        "date": null,
+        "date": "2026-12-13",
         "dates": [],
         "end": "",
         "frequency": "",
@@ -142,12 +164,13 @@
       }
     ],
     "limits": {
-      "Парковки": 60000,
-      "Продукты": 1200000,
-      "Топливо": 700000
+      "Парковки": 0,
+      "Продукты": 0,
+      "Топливо": 0
     },
+    "limits_since": null,
     "save_date": null,
-    "target": 3000000
+    "target": 0
   },
   "setup": true,
   "today": "2026-12-19",

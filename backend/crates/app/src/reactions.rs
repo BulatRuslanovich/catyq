@@ -90,7 +90,7 @@ mod tests {
         let now = first("2026-03").unwrap() + Days::new(1);
         let mut b = Book {
             start: first("2026-01").unwrap(),
-            schedules: Plan::template(),
+            schedules: Plan::template(now),
             ..Book::default()
         };
         b.accounts.push(Account {
@@ -121,6 +121,7 @@ mod tests {
         record(&mut db, &old, &b, now).await.ok().unwrap();
         assert_eq!(claim(&mut db).await.ok().unwrap(), None);
         b.accounts[0].checked = Some(now);
+        b.schedules.limits.insert("Продукты".into(), 100000);
         b.goals.push(Goal {
             id: "goal".into(),
             amount: 100,

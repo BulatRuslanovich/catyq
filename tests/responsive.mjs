@@ -404,7 +404,13 @@ export default async function checkLayout(root) {
         received: 4600000,
         average: 142500,
         capital: 9600000,
-        forecast: 817550,
+        forecast: -1297050,
+        card: 123456,
+        reserve: 8000000,
+        total: 9723456,
+        allocated: 8000000,
+        salary: "2027-01-04",
+        salary_daily: 0,
         target: 3000000,
         saved: 0,
         daily: 0,
@@ -739,12 +745,12 @@ export default async function checkLayout(root) {
         await click(page.locator("nav button").nth(i));
         await shot(name, false);
       };
-      await page.goto("http://127.0.0.1:8795/");
+      await page.goto("/");
       await text("Войти").waitFor();
       await shot("login", false);
       state = "setup";
       await page.reload();
-      await text("Остатки на начало дня").waitFor();
+      await text("Остатки на дату сверки").waitFor();
       await shot("setup", false);
       await click(text("2. Бюджет"));
       await shot("start-plan", false);
@@ -921,9 +927,10 @@ export default async function checkLayout(root) {
       await close();
       await open(text("Запланировать поездку"), "trip");
       // Wait for this calculation, not the result of the previous form state.
-      const calculated = page.waitForResponse((response) =>
-        response.url().includes("/scenarios/preview") &&
-        !!response.request().postDataJSON().data.trip,
+      const calculated = page.waitForResponse(
+        (response) =>
+          response.url().includes("/scenarios/preview") &&
+          !!response.request().postDataJSON().data.trip,
       );
       await click(text("Рассчитать поездку"));
       await calculated;

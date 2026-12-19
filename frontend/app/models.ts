@@ -59,6 +59,9 @@ export type Draft = Partial<{
   interval: number | string;
   newDate: string;
   partial: boolean;
+  reserve: string;
+  included: Record<string, Record<string, boolean>>;
+  after: Record<string, boolean>;
   zone: string;
   freshness: number | string;
   calc: boolean;
@@ -115,6 +118,21 @@ export type Batch = {
   rows: ImportRow[];
 };
 export type Preview = {
+  total?: number;
+  reserve?: number;
+  available?: number;
+  forecast?: number;
+  daily?: number;
+  variable?: number;
+  salary?: string | null;
+  salary_daily?: number | null;
+  balances?: { id: string; balance: number | null }[];
+  reviews?: {
+    id: string;
+    calculated: number | null;
+    difference: number | null;
+    rows: { id: string; name: string; included: boolean; amount: number }[];
+  }[];
   items?: { id: string; suggested?: number; amount: number }[];
   free?: number;
   months?: { month: string; before: number; after: number }[];

@@ -47,7 +47,7 @@ test("one expense after a lost response", async ({ page }) => {
     }
     return route.fulfill({ json: {} });
   });
-  await page.goto("http://127.0.0.1:8795/");
+  await page.goto("/");
   await page.locator(".square.add").click({ timeout: 10000 });
   const form = page.getByRole("dialog");
   await form.getByLabel("Сумма ₽", { exact: true }).fill("35,42");

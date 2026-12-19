@@ -112,3 +112,17 @@ Use `GET /health/ready` at the site root, outside the API prefix. It returns HTT
 ```json
 {"ready":true,"version":"0.3.0","maintenance_failed":false}
 ```
+
+## Reconciliation and forecasting
+
+All amounts are integer kopecks. The server uses the owner's local calendar. The dashboard returns `total` for known balances and `unknown_accounts` for excluded balances. Each unknown balance is null. A known zero is 0. `card` sums known card balances only. `available = total - reserve - pending`, `forecast = available + expected` and `free = forecast - variable`. `daily` divides the nonnegative forecast by the inclusive day count. `salary_daily` uses the separate interval ending before `salary`. The server looks for salary and advance entries across the current month and the next twelve months. Pre-existing frozen reports retain their original fields.
+
+Use the same versioned body for preview and confirmation. Preview routes return the calculated figures without writing state. Confirmation supports the same idempotency key and receipt lookup as transactions.
+
+| Preview | Confirmation | Data |
+|---|---|---|
+| POST /setup/preview | POST /setup | Include optional `first_plan` for the start month, `reserve`, and accounts with `checked` and `bank_balance`. Use `status: "included"` on settled first-month items and `limits_since` on remaining allowances. |
+| POST /reconcile/preview | POST /reconcile | Send `reserve` and/or `date` with `accounts`. Each account supplies `id`, `amount` and an optional `included` map from transaction ID to boolean. The response includes same-day rows and differences in `reviews`. |
+| POST /budget/preview?month=YYYY-MM | PUT /plans/YYYY-MM | Supply a full plan. A month edit leaves the recurring template unchanged. |
+
+An earlier transaction has no effect on a confirmed balance. For new same-day rows, `after_check` defaults to true for manual entries and false for imports. Import decisions accept a map keyed by row ID. A linked transaction with `final_payment: true` settles the item at the actual total. Removing the transaction also removes that settlement.

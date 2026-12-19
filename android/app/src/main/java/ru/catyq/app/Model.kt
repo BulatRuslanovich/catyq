@@ -30,11 +30,12 @@ class Model(val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { app.settings.edit { it[booleanPreferencesKey(k)] = v } }
     }
 
-
     private val session = SessionManager(vault, ::clear)
     private val budget = BudgetRepository(session, vault)
     private val imports = ImportRepository(app, session, vault)
-    val url get() = session.url
+    val url
+        get() = session.url
+
     private var period = ""
     var autoFile = false
 
@@ -44,7 +45,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
         state.value = data
     }
 
-    suspend fun report(month: String, days: String) = session.call("reports?month=$month&days=$days")
+    suspend fun report(month: String, days: String) =
+        session.call("reports?month=$month&days=$days")
 
     suspend fun importDiff(id: String, choices: JSONObject) =
         session.call("imports/$id/preview", obj("version" to editingVersion, "data" to choices))
@@ -103,7 +105,9 @@ class Model(val app: Application) : AndroidViewModel(app) {
             session.restore()
             if (session.signedIn) {
                 refresh()
-                vault.load("import")?.let { if (batch.value == null) batch.value = imports.resume(it) }
+                vault.load("import")?.let {
+                    if (batch.value == null) batch.value = imports.resume(it)
+                }
             }
         } catch (e: java.io.IOException) {
             offline.value = true
@@ -147,13 +151,13 @@ class Model(val app: Application) : AndroidViewModel(app) {
     fun claim() =
         viewModelScope.launch {
             if (!session.signedIn || offline.value || celebration.value != null) return@launch
-            val event = runCatching { session.call("reactions/claim", obj()) }.getOrNull() ?: return@launch
+            val event =
+                runCatching { session.call("reactions/claim", obj()) }.getOrNull() ?: return@launch
             if (event.isNull("mood")) return@launch
             celebration.value = event.optInt("mood")
             delay(4000)
             celebration.value = null
         }
-
 
     fun export(uri: Uri, format: String) = task { session.export(app, uri, format) }
 
@@ -162,9 +166,13 @@ class Model(val app: Application) : AndroidViewModel(app) {
         batch.value = imports.upload(uri, account, totals)
     }
 
-    suspend fun preview(data: JSONObject): JSONObject =
+    suspend fun preview(data: JSONObject, path: String = "scenarios/preview"): JSONObject =
         session.call(
-            monthPath("scenarios/preview"),
-            obj("version" to requireNotNull(state.value?.dashboard).version, "data" to data),
+            if (path == "setup/preview") "$path?month=" + data.text("start").take(7)
+            else monthPath(path),
+            obj(
+                "version" to (editingVersion ?: requireNotNull(state.value?.dashboard).version),
+                "data" to data,
+            ),
         )
 }

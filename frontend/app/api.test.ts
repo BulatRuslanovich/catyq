@@ -31,6 +31,10 @@ test("one expense changes the dashboard total in kopecks", () => {
   const before = dashboard.parse(example("before"));
   const after = dashboard.parse(example("after"));
   const expense = transactionRequest.parse(example("expense"));
+  expect(before.daily).toBe(7692);
+  expect(after.daily).toBe(7419);
+  expect(after.card).toBe(96458);
+  expect(after.free).toBe(80000);
   expect(before.version).toBe(expense.version);
   expect(after.version).toBe(receipt.parse(example("receipt")).version);
   expect(after.rows).toMatchObject([expense.data]);

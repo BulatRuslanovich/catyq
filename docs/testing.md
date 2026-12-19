@@ -61,11 +61,13 @@ make layout
 make test-expense
 ```
 
-Keep port 8795 free. Playwright starts a local server, mocks the API and writes screenshots under `output/playwright` when run from the project root.
+Keep port 8795 free or set `CATYQ_LAYOUT_PORT` to another free port. Set `CATYQ_LAYOUT_WORKERS` to run multiple independent themes in parallel if the host has enough resources. The default is one worker. Playwright starts a local server, mocks the API and writes screenshots under `output/playwright` when run from the project root.
 
 The separate [browser integration test](../frontend/expense.mjs) interrupts one purchase after commit and a second purchase before the server sees it. The browser should recover the first by looking up its key and replay the second exactly once. The test checks the transaction count and spending total after each purchase.
 
 For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `ANDROID_HOME`. CI builds the instrumentation APK. To run the UI tests, start a test emulator and run `./gradlew connectedDebugAndroidTest` from `android`.
+
+The [balance workflow](../frontend/balances.mjs) also runs under `make test-expense`. To include the native Android round trip, use a fresh disposable emulator with both debug APKs installed, adb on PATH and `CATYQ_TEST_EMULATOR` set to its serial (for example `emulator-5554`). The test forwards the disposable server to emulator loopback, signs in, compares the totals, changes the reserve on Android and reloads the browser. The ordinary instrumentation suite skips this case without the temporary server arguments.
 
 ## Windows PowerShell
 
@@ -84,7 +86,7 @@ node --test tests/contract.test.mjs tests/config.test.mjs tests/docs.test.mjs
 .\android\gradlew.bat -p android testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
 ```
 
-Use Linux or WSL for the isolated HTTP runner. It uses the native Linux executable. [Start-Catyq.ps1](../Start-Catyq.ps1) also builds a WASI reader for Windows and opens the local SQLite file. Pass a new `-DataDirectory` for manual testing.
+The isolated HTTP runner also supports Windows with Python, the built WASI reader and Node.js on PATH. Set `CATYQ_READER` to the compiled reader if it is outside the default target directory. [Start-Catyq.ps1](../Start-Catyq.ps1) also builds a WASI reader for Windows and opens the local SQLite file. Pass a new `-DataDirectory` for manual testing.
 
 ## Windows reader checks
 

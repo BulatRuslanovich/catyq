@@ -293,7 +293,8 @@ async fn preview(
             i.account == *account
                 && i.date.is_some()
                 && !i.merchant.trim().is_empty()
-                && !matches!(i.status.as_str(), "cancelled" | "closed" | "draft")
+                && !i.inactive()
+                && !b.is_final(m, i)
         }) {
             let due = item.amount - b.payment(m, item).0;
             if due > 0 {
@@ -481,6 +482,9 @@ pub async fn apply(
                 }
             }
             let mut t: Tx = from_value(row.clone())?;
+            if let Some(flag) = options["after_check"][&t.id].as_bool() {
+                t.after_check = Some(flag);
+            }
             let choice = value(&options["links"], &t.id);
             if !choice.is_empty() {
                 if row["matches"]
@@ -491,6 +495,7 @@ pub async fn apply(
                         return Err("Платёж уже выбран".into());
                     }
                     t.item = choice.into();
+                    t.final_payment = options["final_payment"][&t.id] == true;
                     if t.amount > 0 {
                         t.kind = "income".into();
                         t.category = "Доход".into()

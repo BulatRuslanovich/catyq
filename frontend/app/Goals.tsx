@@ -116,6 +116,7 @@ export function Goals({
         {line("Автокредит", b.loan_end || "Ещё 2–3 платежа", () =>
           open("Автокредит", {
             ...b,
+            reserve: amount(b.reserve),
             payments: b.loan_payments.map((p) => ({
               ...p,
               amount: amount(p.amount),
@@ -138,7 +139,20 @@ export function Goals({
             g.balance / (g.amount || 1),
           ),
         )}
-        {line("Не распределено", d.unassigned)}
+        {line("Резерв", d.reserve, () =>
+          open("Сверка счетов", {
+            date: d.server_date,
+            reserve: amount(b.reserve),
+          }),
+        )}
+        {line("По целям", d.allocated)}
+        {d.unassigned !== 0 &&
+          line("Сверить разницу", d.unassigned, () =>
+            open("Сверка счетов", {
+              date: d.server_date,
+              reserve: amount(b.reserve),
+            }),
+          )}
         {primary("Добавить цель", () => goal())}
         {savings}
       </section>

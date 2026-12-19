@@ -51,7 +51,7 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
         .cloned()
         .unwrap_or_else(|| ym(today));
     first(&m).map_err(|msg| Error::from(msg).at("month"))?;
-    let frozen = if b.plans.get(&m).is_some_and(|p| p.closed) && !q.contains_key("days") {
+    let frozen = if b.plans.get(&m).is_some_and(|p| p.closed) {
         history::frozen(&mut db, &m).await?
     } else {
         None
@@ -67,7 +67,7 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     let mut d = if let Some(snapshot) = frozen {
         snapshot
     } else if b.accounts.is_empty() {
-        json!({"setup":true,"today":today,"month":m,"plan":Plan::template()})
+        json!({"setup":true,"today":today,"month":m,"plan":Plan::template(first(&m)?)})
     } else {
         b.dashboard(&m, today, now.hour())?
     };

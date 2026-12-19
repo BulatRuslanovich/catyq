@@ -63,11 +63,21 @@ pub async fn execute(
     let preview = path.starts_with("imports/") && path.ends_with("/preview")
         || matches!(
             path.as_str(),
-            "scenarios/preview" | "routes/preview" | "rules/preview"
+            "setup/preview"
+                | "reconcile/preview"
+                | "budget/preview"
+                | "scenarios/preview"
+                | "routes/preview"
+                | "rules/preview"
         );
     let mut db = pool.begin().await?;
     let (version, mut b, timer) = persistence::load(&mut db).await?;
-    let now = Utc::now().with_timezone(&b.zone.parse().unwrap_or(chrono_tz::Europe::Moscow));
+    let zone = if b.accounts.is_empty() && path.starts_with("setup") {
+        value(&v["data"], "zone")
+    } else {
+        &b.zone
+    };
+    let now = Utc::now().with_timezone(&zone.parse().unwrap_or(chrono_tz::Europe::Moscow));
     let today = now.date_naive();
     let m = q
         .get("month")
@@ -129,6 +139,10 @@ pub async fn execute(
     if matches!(
         parts.as_slice(),
         ["setup"]
+            | ["setup", "preview"]
+            | ["budget", "preview"]
+            | ["reconcile"]
+            | ["reconcile", "preview"]
             | ["transactions"]
             | ["transactions", _]
             | ["imports", _, "apply" | "undo" | "preview"]
@@ -189,7 +203,8 @@ pub async fn execute(
         }};
     }
     match parts.as_slice() {
-        ["setup"] if b.accounts.is_empty() => {
+        ["setup"] | ["setup", "preview"] if b.accounts.is_empty() => {
+            let first_plan = data.get("first_plan").cloned();
             b = from_value(data)?;
             b.zone
                 .parse::<chrono_tz::Tz>()
@@ -197,13 +212,75 @@ pub async fn execute(
             b.plans.clear();
             b.validate()?;
             let month = ym(b.start);
-            b.plans.insert(month.clone(), b.plan(&month)?);
+            let mut initial = if let Some(v) = first_plan {
+                from_value::<Plan>(v)?.instantiate(first(&month)?)
+            } else {
+                b.plan(&month)?
+            };
+            initial.closed = false;
+            b.plans.insert(month.clone(), initial);
+            for a in &mut b.accounts {
+                a.checks.clear();
+                if let (Some(date), Some(amount)) = (a.checked, a.bank_balance) {
+                    if Some(date) < a.date || date > today {
+                        return Err("Проверьте дату сверки".into());
+                    }
+                    a.checks.insert(
+                        date,
+                        Checkpoint {
+                            amount,
+                            difference: None,
+                            included: Default::default(),
+                        },
+                    );
+                }
+            }
             let current = ym(today);
             if b.start <= today {
                 b.plans.insert(current.clone(), b.plan(&current)?);
             }
         }
 
+        ["reconcile"] | ["reconcile", "preview"] => {
+            if b.accounts.is_empty()
+                || (data.get("reserve").is_none() && data.get("accounts").is_none())
+            {
+                return Err("Укажите счета или резерв".into());
+            }
+            if preview {
+                check(&p)?;
+            }
+            let mut reviews = vec![];
+            if let Some(reserve) = data.get("reserve") {
+                b.reserve = from_value(reserve.clone())?;
+            }
+            if let Some(accounts) = data.get("accounts") {
+                let date = from_value(data["date"].clone())?;
+                if date > today || b.plans.get(&ym(date)).is_some_and(|p| p.closed) {
+                    return Err("Выберите прошедший день или сегодня в открытом месяце".into());
+                }
+                let mut ids = HashSet::new();
+                for record in accounts.as_array().ok_or("Проверьте счета")? {
+                    let account = value(record, "id");
+                    if !ids.insert(account) {
+                        return Err("Повтор счёта".into());
+                    }
+                    let choices = from_value(record.get("included").cloned().unwrap_or(json!({})))?;
+                    reviews.push(b.reconcile(
+                        account,
+                        date,
+                        from_value(record["amount"].clone())?,
+                        &choices,
+                    )?);
+                }
+            }
+            if preview {
+                b.validate()?;
+                let mut report = b.dashboard(&m, today, now.hour())?;
+                report["reviews"] = json!(reviews);
+                return Ok(Json(report).into_response());
+            }
+        }
         ["transactions"] | ["transactions", _] => {
             transactions::apply(&mut b, method, &parts, data)?
         }
@@ -268,7 +345,19 @@ pub async fn execute(
                 }
             }
         }
-        ["accounts"] | ["accounts", _] => upsert!(b.accounts, Account),
+        ["accounts"] | ["accounts", _] => {
+            // Metadata edits by older clients must not erase the reconciliation history.
+            if let Some(existing) = b.accounts.iter().find(|a| a.id == value(&data, "id")) {
+                data["checks"] = json!(existing.checks);
+                if !existing.checks.is_empty() {
+                    data["bank_balance"] = json!(existing.bank_balance);
+                    data["checked"] = json!(existing.checked);
+                }
+            } else {
+                data["checks"] = json!({});
+            }
+            upsert!(b.accounts, Account)
+        }
         ["goals"] | ["goals", _] => upsert!(b.goals, Goal),
         ["rules"] | ["rules", _] => upsert!(b.rules, Rule),
         ["schedules"] | ["schedules", _] => {
@@ -289,7 +378,7 @@ pub async fn execute(
             b.validate_extra()?;
             history::rebuild_loan(&mut b, today)?;
         }
-        ["plans", month] if *month == m => {
+        ["plans", _] | ["budget", "preview"] => {
             check(&p)?;
             let mut next: Plan = from_value(data)?;
             next.closed = false;
@@ -325,6 +414,10 @@ pub async fn execute(
                 return Err("Проверьте существующую привязку".into());
             }
             t.item = item.to_string();
+            if t.kind == "unknown" {
+                t.kind = "income".into();
+            }
+            t.final_payment = data["final_payment"] == true;
         }
         ["transfers", "link"] => {
             let (a, c) = (value(&data, "first"), value(&data, "second"));

@@ -76,6 +76,10 @@ pub fn method_error(parts: &[&str], method: &Method) -> Option<Response> {
             "PATCH, DELETE"
         }
         ["setup"]
+        | ["setup", "preview"]
+        | ["reconcile"]
+        | ["reconcile", "preview"]
+        | ["budget", "preview"]
         | ["imports"]
         | ["imports", _, "apply" | "undo" | "preview"]
         | ["plans", _, "close" | "reopen"]

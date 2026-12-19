@@ -1,6 +1,6 @@
 """Run integration checks with temporary SQLite files and synthetic data."""
 import argparse
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import os
 from pathlib import Path
 import secrets
@@ -13,7 +13,10 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "backend/target/debug/catyq-app"
+if os.name == "nt":
+    APP = APP.with_suffix(".exe")
 FONT = next((Path(p) for p in [
+    "C:/Windows/Fonts/arial.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
 ] if Path(p).exists()), None)
@@ -79,11 +82,15 @@ def suite(name, args=()):
                    OWNER_HASH=output(APP, "hash", input=password))
         with server(env, port):
             run(APP, "healthcheck", env=env)
-            script = "frontend/expense.mjs" if name == "expense" else f"tests/{name}.mjs"
+            script = {"expense":"frontend/expense.mjs", "browser":"frontend/balances.mjs"}.get(name, f"tests/{name}.mjs")
             run("node", script, *args, env=dict(os.environ,
                 CATYQ_TEST_API=f"http://{address}/api/v1/", CATYQ_TEST_PASSWORD=password))
+        if name == "balances":
+            with server(env, port):
+                run("node", script, "restart", env=dict(os.environ,
+                    CATYQ_TEST_API=f"http://{address}/api/v1/", CATYQ_TEST_PASSWORD=password))
         if name == "advanced":
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db:
                 for table in ("closed_months", "batches", "revisions"):
                     assert db.execute(f"select count(*) from {table}").fetchone()[0] > 0
                 assert db.execute("pragma integrity_check").fetchone() == ("ok",)
@@ -101,11 +108,13 @@ if __name__ == "__main__":
     run("cargo", "build", "--locked", "-p", "catyq-app", cwd="backend")
     if mode == "expense":
         suite(mode)
+        suite("browser")
     else:
         with tempfile.TemporaryDirectory() as tmp:
             pdfs, bench = fixtures(Path(tmp))
             if mode == "smoke":
                 suite("smoke")
+                suite("balances")
                 suite("advanced", pdfs)
             else:
                 suite("benchmark", [bench])

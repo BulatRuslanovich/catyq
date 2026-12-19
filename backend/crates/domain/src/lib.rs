@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap as Map, HashMap, HashSet};
 
+mod budget;
 mod features;
+pub use budget::*;
 pub use features::*;
 pub type Result<T> = std::result::Result<T, &'static str>;
 pub const MAX: i64 = 10_000_000_000;
@@ -29,6 +31,7 @@ pub struct Account {
     pub opening: Option<i64>,
     pub checked: Option<Date>,
     pub bank_balance: Option<i64>,
+    pub checks: Map<Date, Checkpoint>,
 }
 #[derive(Serialize, Deserialize, Default, Debug, Clone, PartialEq)]
 #[serde(default)]
@@ -58,6 +61,8 @@ pub struct Tx {
     pub batch: String,
     pub external: String,
     pub manual: bool,
+    pub final_payment: bool,
+    pub after_check: Option<bool>,
     pub note: String,
     pub goal: String,
     pub funded: i64,
@@ -136,34 +141,30 @@ pub struct Plan {
     pub baseline: i64,
     pub closed: bool,
     pub save_date: Option<Date>,
+    pub limits_since: Option<Date>,
 }
 impl Plan {
-    pub fn template() -> Self {
+    pub fn template(month: Date) -> Self {
         let mut p = Plan {
-            target: 3000000,
-            baseline: 380000,
-            limits: [
-                ("Продукты", 1200000),
-                ("Топливо", 700000),
-                ("Парковки", 60000),
-            ]
-            .into_iter()
-            .map(|(k, v)| (k.into(), v))
-            .collect(),
+            limits: ["Продукты", "Топливо", "Парковки"]
+                .into_iter()
+                .map(|k| (k.into(), 0))
+                .collect(),
             ..Default::default()
         };
-        for (id, name, kind, amount) in [
-            ("salary", "Зарплата", "income", 83000),
-            ("study", "Стипендия", "income", 6000),
-            ("loan", "Автокредит", "bill", 30000),
-            ("home", "Коммунальные услуги", "bill", 5000),
-            ("net", "Интернет и связь", "bill", 600),
+        for (id, name, kind, day) in [
+            ("salary", "Зарплата · первая часть", "income", 4),
+            ("advance", "Зарплата · вторая часть", "income", 18),
+            ("study", "Стипендия", "income", 0),
+            ("loan", "Автокредит", "bill", 0),
+            ("home", "Квартплата", "bill", 0),
+            ("net", "Интернет и связь", "bill", 13),
         ] {
             p.items.push(Item {
                 id: id.into(),
                 name: name.into(),
                 kind: kind.into(),
-                amount: amount * 100,
+                date: month.with_day(day),
                 ..Default::default()
             })
         }
@@ -225,6 +226,7 @@ pub struct Book {
     pub rules: Vec<Rule>,
     pub zone: String,
     pub partial: bool,
+    pub reserve: i64,
     pub start: Date,
     pub loan_end: String,
     pub raised: bool,
@@ -245,6 +247,9 @@ impl Book {
         self.validate_extra()?;
         // Bounded cardinalities keep all sums below i64 and the JSON safe integer limit.
         let ok = |v: i64| (0..=MAX).contains(&v);
+        if !ok(self.reserve) {
+            return Err("Проверьте сумму резерва");
+        }
         if self.tx.len() > 500000
             || self.accounts.len() > 100
             || self.goals.len() > 1000
@@ -261,6 +266,9 @@ impl Book {
                 || a.bank_balance
                     .is_some_and(|x| x.unsigned_abs() > MAX as u64)
                 || a.date.is_none()
+                || a.checks
+                    .iter()
+                    .any(|(d, c)| Some(*d) < a.date || c.amount.unsigned_abs() > MAX as u64)
             {
                 return Err("Проверьте счёт и начальный остаток");
             }
@@ -285,6 +293,7 @@ impl Book {
                 || p.limits.len() > 1000
                 || !ok(p.target)
                 || p.limits.values().any(|v| !ok(*v))
+                || p.limits_since.is_some_and(|d| ym(d) != m)
                 || p.save_date.is_some_and(|d| ym(d) != m)
             {
                 return Err("Проверьте лимиты и цель");
@@ -315,6 +324,7 @@ impl Book {
                 || !accounts.contains(&t.account)
                 || t.amount == 0
                 || t.amount.unsigned_abs() > MAX as u64
+                || (t.final_payment && (t.item.is_empty() || !t.parts.is_empty()))
                 || t.parts.len() > 100
                 || !(1900..=2200).contains(&t.date.year())
             {
@@ -387,9 +397,11 @@ impl Book {
         }
         let mut reservations = HashMap::<String, i64>::new();
         for (month, plan) in &self.plans {
-            for item in plan.items.iter().filter(|i| {
-                i.funded > 0 && !matches!(i.status.as_str(), "cancelled" | "closed" | "draft")
-            }) {
+            for item in plan
+                .items
+                .iter()
+                .filter(|i| i.funded > 0 && !i.inactive() && !self.is_final(month, i))
+            {
                 let (paid, covered) = self.payment(month, item);
                 let reserve = (item.amount - paid)
                     .max(0)
@@ -413,7 +425,15 @@ impl Book {
             }
             allocated += g.allocated - self.spent_goal(&g.id)
         }
-        if !used.is_empty() || allocated > self.capital(Date::MAX).max(0) {
+        if !used.is_empty()
+            || allocated
+                > self
+                    .accounts
+                    .iter()
+                    .filter_map(|a| self.balance(a, Date::MAX))
+                    .sum::<i64>()
+                    .max(0)
+        {
             return Err("Распределение превышает капитал");
         }
         Ok(())
@@ -489,7 +509,7 @@ impl Book {
             .iter_mut()
             .find(|i| i.id == id)
             .ok_or("Нет строки плана")?;
-        if item.status == "closed" || item.status == "cancelled" {
+        if item.inactive() || self.is_final(month, item) {
             return Err("Платёж уже закрыт");
         }
         let (paid, covered) = self.payment(month, item);
@@ -516,29 +536,6 @@ impl Book {
             .filter(|a| a.goal == id)
             .map(|a| a.funded)
             .sum()
-    }
-    fn balance(&self, a: &Account, date: Date) -> Option<i64> {
-        let start = a.date?;
-        if date < start {
-            return None;
-        }
-        Some(
-            a.opening?
-                + self
-                    .tx
-                    .iter()
-                    .filter(|t| t.date >= start && t.date <= date)
-                    .map(|t| {
-                        if t.account == a.id {
-                            t.amount
-                        } else if t.kind == "transfer" && t.peer == a.id {
-                            -t.amount
-                        } else {
-                            0
-                        }
-                    })
-                    .sum::<i64>(),
-        )
     }
     fn capital(&self, d: Date) -> i64 {
         self.accounts
@@ -579,7 +576,9 @@ impl Book {
                     saved += t.amount * (saving(&t.account) as i64 - saving(&t.peer) as i64)
                 }
                 "income" => {
-                    received += t.amount;
+                    if t.date <= day {
+                        received += t.amount;
+                    }
                     *paid.entry(t.item.clone()).or_insert(0) += t.amount
                 }
                 "expense" => {
@@ -590,6 +589,9 @@ impl Book {
                         funded += a.funded;
                         *spent.entry(a.category.clone()).or_insert(0) += a.amount;
                         if a.item.is_empty() {
+                            if t.before_limit(plan.limits_since) {
+                                continue;
+                            }
                             *counted.entry(a.category).or_insert(0) += a.amount - a.funded
                         } else {
                             *paid.entry(a.item).or_insert(0) += a.amount
@@ -599,7 +601,7 @@ impl Book {
                 "refund" => {
                     gross -= t.amount;
                     *spent.entry(t.category.clone()).or_insert(0) -= t.amount;
-                    if originals.contains(&t.original) {
+                    if originals.contains(&t.original) && !t.before_limit(plan.limits_since) {
                         *counted.entry(t.category.clone()).or_insert(0) -= t.amount
                     }
                 }
@@ -609,46 +611,65 @@ impl Book {
         let mut expected = 0;
         let mut pending = 0;
         let mut items = vec![];
-        let mut incomplete = self.partial;
+        let partial_month = self.partial || self.start > start;
+        let mut incomplete = partial_month;
+        let finals: HashSet<_> = rows
+            .iter()
+            .filter(|t| t.final_payment)
+            .map(|t| &t.item)
+            .collect();
+        let mut salary = None;
         let mut schedule = vec![];
+        // A dated entry after the cut-off has not reached the current balance yet.
+        // Its linked plan line is already reduced by the entry, so schedule the entry itself once.
+        for t in rows.iter().filter(|t| t.date > day && t.kind != "transfer") {
+            if t.amount > 0 {
+                expected += t.amount;
+                if matches!(t.item.as_str(), "salary" | "advance") {
+                    salary = Some(salary.map_or(t.date, |d: Date| d.min(t.date)));
+                }
+            } else {
+                pending -= t.amount;
+            }
+            schedule.push((t.date, t.amount, t.account.clone()));
+        }
         for i in &plan.items {
             let fact = *paid.get(&i.id).unwrap_or(&0);
             let overdue = i.date.is_some_and(|d| d < today);
             let income = i.kind == "income";
-            let left = if matches!(i.status.as_str(), "closed" | "cancelled" | "draft")
-                || (income && overdue)
-            {
+            let done = i.inactive() || finals.contains(&i.id);
+            let left = if done || (income && (overdue || i.date.is_none())) {
                 0
             } else {
                 (i.amount - fact).max(0)
             };
+            if !done && i.date.is_none() && i.amount > fact {
+                incomplete = true;
+            }
             if income {
-                expected += left
+                expected += left;
+                if left > 0 && i.salary() {
+                    salary = salary.into_iter().chain(i.date).min();
+                }
             } else {
-                let from_goal = if i.funded > 0 {
-                    left.min((i.funded - self.payment(m, i).1).max(0))
-                } else {
-                    0
-                };
-                pending += left - from_goal;
+                pending += left;
                 *counted.entry(i.category.clone()).or_insert(0) += i.cover.min(fact + left)
             }
             if left > 0 {
-                if i.date.is_none() {
-                    incomplete = true
-                }
-                if !income || i.date.is_some() {
-                    schedule.push((
-                        i.date.unwrap_or(day).max(day),
-                        if income { left } else { -left },
-                        i.account.clone(),
-                    ))
-                }
+                schedule.push((
+                    i.date.unwrap_or(day).max(day),
+                    if income { left } else { -left },
+                    i.account.clone(),
+                ));
             }
             let mut v = json!(i);
             v["left"] = json!(left);
             v["fact"] = json!(fact);
-            v["overdue"] = json!(overdue && fact < i.amount);
+            v["overdue"] = json!(!done && overdue && fact < i.amount);
+            if finals.contains(&i.id) {
+                v["estimate"] = json!(i.amount);
+                v["amount"] = json!(fact);
+            }
             items.push(v)
         }
         items.sort_by_key(|i| i["date"].as_str().unwrap_or("9999").to_string());
@@ -680,86 +701,54 @@ impl Book {
         }
         let income = received + expected;
         let actual = gross - funded;
-        let available = income - actual - pending - plan.target;
-        let free = available - variable;
-        let daily = available.max(0) / days;
-        let mut cash = Some(0);
         let mut balances = vec![];
         let mut cards = HashMap::new();
+        let mut total = 0;
+        let mut cash = Some(0);
+        let mut card = None;
+        let mut known = 0;
         for a in &self.accounts {
             let balance = self.balance(a, day);
+            if let Some(n) = balance {
+                total += n;
+                known += 1;
+                cards.insert(a.id.clone(), n);
+            }
             if a.kind != "saving" {
                 cash = cash.zip(balance).map(|(x, y)| x + y);
-                if let Some(v) = balance {
-                    cards.insert(a.id.clone(), v);
+                if a.kind != "cash"
+                    && let Some(n) = balance
+                {
+                    card = Some(card.unwrap_or(0) + n)
                 }
             }
             incomplete |= balance.is_none()
                 || a.checked
                     .is_none_or(|d| d < day - Days::new(self.freshness()));
-            let difference = a
-                .checked
-                .and_then(|d| self.balance(a, d))
-                .zip(a.bank_balance)
-                .map(|(x, y)| y - x);
+            let difference = if let Some((_, check)) = a.checks.range(..=day).next_back() {
+                check.difference
+            } else {
+                a.checked
+                    .and_then(|d| self.balance(a, d))
+                    .zip(a.bank_balance)
+                    .map(|(x, y)| y - x)
+            };
             balances.push(json!({"id":a.id,"balance":balance,"difference":difference}))
         }
-        let remaining = (plan.target - saved).max(0);
-        if remaining > 0 {
-            schedule.push((
-                plan.save_date.unwrap_or(end).max(day),
-                -remaining,
-                String::new(),
-            ))
-        }
-        let mut flow = vec![];
-        let mut running = cash;
-        let mut low = cash;
-        let mut next = None;
-        let mut shortage = None;
-        if today <= end {
-            for k in 0..days {
-                let date = day + Days::new(k as u64);
-                let mut out = variable / days + i64::from(k < variable % days);
-                let mut add = 0;
-                let mut warnings = vec![];
-                for (_, n, acc) in schedule.iter().filter(|(d, _, _)| *d == date) {
-                    if *n < 0 {
-                        out -= *n;
-                        if let Some(x) = cards.get_mut(acc) {
-                            *x += n;
-                            if *x < 0 {
-                                warnings.push(json!({"account":acc,"missing":-*x}))
-                            }
-                        }
-                    } else {
-                        add += n
-                    }
-                }
-                for (_, n, acc) in schedule.iter().filter(|(d, n, _)| *d == date && *n > 0) {
-                    if let Some(x) = cards.get_mut(acc) {
-                        *x += n
-                    }
-                }
-                let min = running.map(|x| x - out);
-                if next.is_none() {
-                    low = low.min(min);
-                    if add > 0 {
-                        next = Some(date)
-                    }
-                }
-                if shortage.is_none()
-                    && let Some(x) = min
-                    && x < 0
-                {
-                    shortage = Some(json!({"date":date,"amount":-x}))
-                }
-                running = min.map(|x| x + add);
-                flow.push(json!({"date":date,"out":out,"income":add,"low":min,"balance":running,"warnings":warnings}))
-            }
-        }
+        let available = total - self.reserve - pending;
+        let forecast = available + expected;
+        let free = forecast - variable;
+        let daily = forecast.max(0) / days;
+        let flow = self.budget_flow(
+            day,
+            end,
+            schedule,
+            salary,
+            (known > 0).then_some(total - self.reserve),
+            cards,
+        )?;
         let capital = self.capital(day);
-        let mut unassigned = capital;
+        let mut unassigned = self.reserve;
         let mut goals = vec![];
         for g in &self.goals {
             let mut v = json!(g);
@@ -774,30 +763,25 @@ impl Book {
                 .map(|k| capital + 3000000 * k.min(n) + 6000000 * (k - n).max(0))
                 .collect()
         };
-        let mut forecast = vec![capital];
+        let mut projection_values = vec![capital];
         let mut timeline = vec![];
         for k in 0..12 {
             let pm = ym(start + Months::new(k));
             let p = self.plan(&pm)?;
-            let n = if self.loan_end.is_empty() && k >= 3 && !self.plans.contains_key(&pm) {
-                6000000
-            } else {
-                p.target
-            };
+            let n = p.target;
             let purchases = p
                 .items
                 .iter()
-                .filter(|i| {
-                    i.funded > 0 && !matches!(i.status.as_str(), "cancelled" | "closed" | "draft")
-                })
+                .filter(|i| i.funded > 0 && !i.inactive() && !self.is_final(&pm, i))
                 .map(|i| {
                     let (paid, covered) = self.payment(&pm, i);
                     (i.amount - paid).max(0).min((i.funded - covered).max(0))
                 })
                 .sum::<i64>();
             timeline.push(json!({"month":pm,"deposit":if k==0{(n-saved).max(0)}else{n},"purchases":purchases,"final_loan":pm==self.loan_end}));
-            forecast.push(
-                forecast.last().unwrap() + if k == 0 { (n - saved).max(0) } else { n } - purchases,
+            projection_values.push(
+                projection_values.last().unwrap() + if k == 0 { (n - saved).max(0) } else { n }
+                    - purchases,
             )
         }
         let previous_capital = self.capital(start - Days::new(1))
@@ -820,8 +804,60 @@ impl Book {
         } else {
             0
         };
-        Ok(
-            json!({"previous_capital":previous_capital,"timeline":timeline,"stale":stale,"month":m,"today":today,"hour":hour,"days":days,"income":income,"expected":expected,"received":received,"actual":actual,"gross":gross,"funded":funded,"pending":pending,"target":plan.target,"variable":variable,"available":available,"daily":daily,"free":free,"forecast":free+plan.target,"result":received-gross,"saved":saved,"cash":cash,"low":low,"next":next,"shortage":shortage,"incomplete":incomplete,"flow":flow,"items":items,"categories":cats,"balances":balances,"capital":capital,"goals":goals,"unassigned":unassigned,"projection":forecast,"two":projection(2),"three":projection(3),"mood":mood,"plan":plan,"spent":spent,"count":count,"average":expenses/count.max(1),"rows":rows}),
-        )
+        Ok(json!({
+            "previous_capital": previous_capital,
+            "timeline": timeline,
+            "stale": stale,
+            "month": m,
+            "today": today,
+            "hour": hour,
+            "days": days,
+            "income": income,
+            "expected": expected,
+            "received": received,
+            "actual": actual,
+            "gross": gross,
+            "funded": funded,
+            "pending": pending,
+            "target": plan.target,
+            "variable": variable,
+            "available": available,
+            "daily": daily,
+            "free": free,
+            "forecast": forecast,
+            "total": total,
+            "card": card,
+            "reserve": self.reserve,
+            "allocated": self.reserve-unassigned,
+            "partial_month": partial_month,
+            "unknown_accounts": self.accounts.len()-known,
+            "salary": flow.salary,
+            "salary_days": flow.days,
+            "salary_daily": flow.daily,
+            "salary_balance": flow.balance,
+            "result": received-gross,
+            "saved": saved,
+            "cash": cash,
+            "low": flow.low,
+            "next": flow.next,
+            "shortage": flow.shortage,
+            "incomplete": incomplete,
+            "flow": flow.rows,
+            "items": items,
+            "categories": cats,
+            "balances": balances,
+            "capital": capital,
+            "goals": goals,
+            "unassigned": unassigned,
+            "projection": projection_values,
+            "two": projection(2),
+            "three": projection(3),
+            "mood": mood,
+            "plan": plan,
+            "spent": spent,
+            "count": count,
+            "average": expenses/count.max(1),
+            "rows": rows
+        }))
     }
 }
