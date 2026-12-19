@@ -274,3 +274,23 @@ export type Row = z.infer<typeof row>;
 export type Account = z.infer<typeof account>;
 export type Goal = z.infer<typeof goal>;
 export type Category = z.infer<typeof category>;
+
+const spendingPeriod = z
+  .object({
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    daily: z.array(money).min(1).max(31),
+    activity: flag,
+    partial: flag,
+    gross: money,
+    received: money,
+    average: money,
+    result: money,
+    saved: money,
+    spent: z.record(text, money),
+  })
+  .refine((p) => p.daily.reduce((sum, n) => sum + n, 0) === p.gross);
+export const comparison = z.object({
+  selected: spendingPeriod,
+  comparison: spendingPeriod,
+});
+export type SpendingPeriod = z.infer<typeof spendingPeriod>;

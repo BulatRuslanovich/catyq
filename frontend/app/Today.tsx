@@ -380,6 +380,7 @@ export function Today({
                   </button>
                 </div>
                 {cats.map(category)}
+                {line("Аналитика расходов", "", () => open("Отчёты"))}
               </div>
             </details>
           </section>

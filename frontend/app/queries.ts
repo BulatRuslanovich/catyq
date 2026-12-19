@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, getDashboard, NetworkError } from "./api";
-import type { Report } from "./schema";
+import { comparison } from "./schema";
 import type { Revision } from "./models";
 export function temporaryFailure(error: unknown) {
   return (
@@ -19,11 +19,22 @@ export function useDashboard(month: string) {
         : false,
   });
 }
-export function useComparison(compare: string, cutoff: string, modal: string) {
+export function useComparison(
+  month: string,
+  compare: string,
+  version: number,
+  today: string,
+) {
   return useQuery({
-    queryKey: ["compare", compare, cutoff],
-    queryFn: () => api<Report>("reports?month=" + compare + "&days=" + cutoff),
-    enabled: !!compare && modal === "Отчёты",
+    queryKey: ["compare", month, compare, version, today],
+    queryFn: async () =>
+      comparison.parse(
+        await api(
+          "reports/comparison?" + new URLSearchParams({ month, compare }),
+        ),
+      ),
+    enabled: !!compare,
+    retry: false,
   });
 }
 export function useHistory(

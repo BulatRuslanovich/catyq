@@ -490,92 +490,116 @@ fun Catyq(vm: Model) {
                             Action("Войти") { vm.login(url, pw) }
                             if (vm.url.isNotBlank()) Action("Повторить подключение") { vm.resume() }
                         } else {
-                            Heading("Первый месяц")
+                            var quick by remember { mutableStateOf(true) }
+                            Heading(if (quick) "Начнём с одной карты" else "Первый месяц")
                             var t by remember { mutableStateOf("") }
                             var s by remember { mutableStateOf("") }
                             var capital by remember { mutableStateOf("") }
                             var cash by remember { mutableStateOf("") }
                             var reserve by remember { mutableStateOf("") }
-                            Caption(
-                                "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
-                            )
                             var partial by remember { mutableStateOf(false) }
-                            Line("Только основная карта", if (partial) "Да" else "Нет") {
-                                partial = !partial
-                            }
-                            Field("Основная карта ₽", t, true) { t = it }
-                            if (!partial) Field("Вторая карта ₽", s, true) { s = it }
-                            Field("Накопительный счёт ₽", capital, true) { capital = it }
-                            Field("Наличные ₽", cash, true) { cash = it }
-                            Field("Оставить в резерве ₽", reserve, true) { reserve = it }
-                            Caption("Эту сумму Catyq исключит из бюджета на повседневные расходы.")
                             val plan = d.getJSONObject("plan")
                             val form = remember { mutableStateMapOf<String, String>() }
-                            val start = form["start"] ?: d.text("today")
-                            val zone = form["zone"] ?: "Europe/Moscow"
-                            Field("Дата сверки ГГГГ-ММ-ДД", start) { form["start"] = it }
-                            Field("Часовой пояс", zone) { form["zone"] = it }
-                            var edit by remember { mutableStateOf(true) }
-                            Line("Шаблон месяца", if (edit) "Свернуть" else "Изменить") {
-                                edit = !edit
-                            }
-                            @Composable
-                            fun input(k: String, title: String, cents: Long) {
-                                if (edit)
-                                    Field(
-                                        title + " ₽",
-                                        form[k]
-                                            ?: cents
-                                                .toBigDecimal()
-                                                .movePointLeft(2)
-                                                .toPlainString(),
-                                        true,
-                                    ) {
-                                        form[k] = it
-                                    }
-                                else
-                                    Line(
-                                        title,
-                                        amount(
-                                            form[k]?.let { runCatching { parse(it) }.getOrNull() }
-                                                ?: cents
-                                        ),
-                                    )
-                            }
-                            plan.list("items").forEach { i ->
-                                val k = i.text("id")
-                                input(k, i.text("name"), i.optLong("amount"))
-                                if (edit)
-                                    Field("Дата ГГГГ-ММ-ДД", form["date" + k] ?: i.text("date")) {
-                                        form["date" + k] = it
-                                    }
-                                if (edit)
-                                    Line(
-                                        if (i.text("kind") == "income") "Уже входит в остаток"
-                                        else "Уже оплачено до начала учёта",
-                                        if (form["done" + k] == "yes") "Да" else "Нет",
-                                    ) {
-                                        form["done" + k] =
-                                            if (form["done" + k] == "yes") "no" else "yes"
-                                    }
-                            }
-                            Caption("Остатки лимитов до конца месяца")
-                            val limits = plan.getJSONObject("limits")
-                            limits.keys().forEach { k -> input(k, k, limits.getLong(k)) }
-                            if (edit && !start.endsWith("-01")) {
+                            val start = if (quick) d.text("today") else form["start"] ?: d.text("today")
+                            val zone = if (quick) "Europe/Moscow" else form["zone"] ?: "Europe/Moscow"
+                            if (quick) {
+                                Caption("Введите остаток на сегодня, ${dateLabel(d.text("today"))} по Москве. Доходы и платежи можно добавить позже в «Плане».")
+                                Field("Основная карта ₽", t, true) { t = it }
+                                Field("Оставить в резерве ₽", reserve, true) { reserve = it }
+                                Caption("Резерв необязателен. Эту сумму не включаем в лимит трат.")
+                            } else {
                                 Caption(
-                                    "Лимиты на полный месяц. Пустое поле повторяет сумму первого месяца."
+                                    "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
                                 )
-                                limits.keys().forEach { k ->
-                                    Field(k + " на месяц ₽", form["full." + k].orEmpty(), true) {
-                                        form["full." + k] = it
+                                Line("Только основная карта", if (partial) "Да" else "Нет") {
+                                    partial = !partial
+                                }
+                                Field("Основная карта ₽", t, true) { t = it }
+                                if (!partial) Field("Вторая карта ₽", s, true) { s = it }
+                                Field("Накопительный счёт ₽", capital, true) { capital = it }
+                                Field("Наличные ₽", cash, true) { cash = it }
+                                Field("Оставить в резерве ₽", reserve, true) { reserve = it }
+                                Caption("Эту сумму Catyq исключит из бюджета на повседневные расходы.")
+                                Field("Дата сверки ГГГГ-ММ-ДД", start) { form["start"] = it }
+                                Field("Часовой пояс", zone) { form["zone"] = it }
+                                var edit by remember { mutableStateOf(true) }
+                                Line("Шаблон месяца", if (edit) "Свернуть" else "Изменить") {
+                                    edit = !edit
+                                }
+                                @Composable
+                                fun input(k: String, title: String, cents: Long) {
+                                    if (edit)
+                                        Field(
+                                            title + " ₽",
+                                            form[k]
+                                                ?: cents
+                                                    .toBigDecimal()
+                                                    .movePointLeft(2)
+                                                    .toPlainString(),
+                                            true,
+                                        ) {
+                                            form[k] = it
+                                        }
+                                    else
+                                        Line(
+                                            title,
+                                            amount(
+                                                form[k]?.let { runCatching { parse(it) }.getOrNull() }
+                                                    ?: cents
+                                            ),
+                                        )
+                                }
+                                plan.list("items").forEach { i ->
+                                    val k = i.text("id")
+                                    input(k, i.text("name"), i.optLong("amount"))
+                                    if (edit)
+                                        Field("Дата ГГГГ-ММ-ДД", form["date" + k] ?: i.text("date")) {
+                                            form["date" + k] = it
+                                        }
+                                    if (edit)
+                                        Line(
+                                            if (i.text("kind") == "income") "Уже входит в остаток"
+                                            else "Уже оплачено до начала учёта",
+                                            if (form["done" + k] == "yes") "Да" else "Нет",
+                                        ) {
+                                            form["done" + k] =
+                                                if (form["done" + k] == "yes") "no" else "yes"
+                                        }
+                                }
+                                Caption("Остатки лимитов до конца месяца")
+                                val limits = plan.getJSONObject("limits")
+                                limits.keys().forEach { k -> input(k, k, limits.getLong(k)) }
+                                if (edit && !start.endsWith("-01")) {
+                                    Caption(
+                                        "Лимиты на полный месяц. Пустое поле повторяет сумму первого месяца."
+                                    )
+                                    limits.keys().forEach { k ->
+                                        Field(k + " на месяц ₽", form["full." + k].orEmpty(), true) {
+                                            form["full." + k] = it
+                                        }
                                     }
                                 }
+                                input("target", "Накопления", plan.optLong("target"))
                             }
-                            input("target", "Накопления", plan.optLong("target"))
                             fun setup(): JSONObject {
                                 LocalDate.parse(start)
+                                val limits = plan.getJSONObject("limits")
                                 val schedule = JSONObject(plan.toString())
+                                if (quick) {
+                                    val balance = parse(t)
+                                    val card = obj(
+                                        "id" to "t", "name" to "Основная карта", "kind" to "card",
+                                        "date" to start, "opening" to balance, "checked" to start,
+                                        "bank_balance" to balance,
+                                    )
+                                    return obj(
+                                        "start" to start, "zone" to zone,
+                                        "accounts" to JSONArray().put(card),
+                                        "reserve" to parse(reserve.ifBlank { "0" }),
+                                        "partial" to false, "schedules" to schedule,
+                                        "first_plan" to JSONObject(schedule.toString()).put("limits_since", start),
+                                    )
+                                }
                                 schedule.list("items").forEach { i ->
                                     val k = i.text("id")
                                     form[k]?.let { i.put("amount", parse(it.ifBlank { "0" })) }
@@ -643,11 +667,12 @@ fun Catyq(vm: Model) {
                             BudgetReview(
                                 vm,
                                 "setup/preview",
-                                listOf(form.toMap(), partial, t, s, cash, capital, reserve),
+                                listOf(quick, start, form.toMap(), partial, t, s, cash, capital, reserve),
                                 ::setup,
+                                quick = quick,
                             ) { review ->
                                 val accounts = setup().list("accounts")
-                                review.list("balances").forEachIndexed { index, b ->
+                                if (!quick) review.list("balances").forEachIndexed { index, b ->
                                     Line(
                                         accounts[index].text("name"),
                                         if (b.isNull("balance")) "Неизвестно"
@@ -655,6 +680,11 @@ fun Catyq(vm: Model) {
                                     )
                                 }
                                 Action("Создать бюджет") { vm.save("setup", setup()) }
+                            }
+                            Line(if (quick) "Подробная настройка" else "Быстрый старт",
+                                sub = if (quick) "Другие счета, зарплата, платежи и часовой пояс" else "Начать с одной карты") {
+                                quick = !quick
+                                vm.error.value = ""
                             }
                         }
                         Text(error)

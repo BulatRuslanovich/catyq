@@ -24,6 +24,29 @@ internal object ApiContract {
         }
     }
 
+    @Serializable
+    data class SpendingPeriod(
+        val month: String,
+        val daily: List<Long>,
+        val activity: Boolean,
+        val partial: Boolean,
+        val gross: Long,
+        val received: Long,
+        val average: Long,
+        val result: Long,
+        val saved: Long,
+        val spent: Map<String, Long>,
+    ) {
+        init {
+            require(daily.size in 1..31 && daily.sum() == gross)
+        }
+    }
+
+    @Serializable
+    data class Comparison(val selected: SpendingPeriod, val comparison: SpendingPeriod)
+
+    fun comparison(raw: String) = decode<Comparison>(raw)
+
     @Serializable data class ErrorBody(val code: Int, val field: String, val message: String)
 
     @Serializable

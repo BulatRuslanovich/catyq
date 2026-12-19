@@ -652,6 +652,52 @@
         }
       }
     },
+    "/reports/comparison": {
+      "get": {
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "compare",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "description": "Net spending by day. If either month is current, both series stop at the same elapsed day."
+      }
+    },
     "/reports": {
       "get": {
         "parameters": [
@@ -2703,6 +2749,77 @@
       }
     },
     "schemas": {
+      "Comparison": {
+        "type": "object",
+        "properties": {
+          "selected": {
+            "$ref": "#/components/schemas/SpendingPeriod"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/SpendingPeriod"
+          }
+        },
+        "required": [
+          "selected",
+          "comparison"
+        ]
+      },
+      "SpendingPeriod": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+          },
+          "daily": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 31,
+            "items": {
+              "$ref": "#/components/schemas/Kopecks"
+            }
+          },
+          "activity": {
+            "type": "boolean"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "gross": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "average": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "saved": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "received": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "spent": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Kopecks"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "daily",
+          "activity",
+          "partial",
+          "gross",
+          "average",
+          "result",
+          "saved",
+          "received",
+          "spent"
+        ]
+      },
       "Version": {
         "type": "integer",
         "minimum": 0,

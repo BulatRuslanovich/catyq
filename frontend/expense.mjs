@@ -21,18 +21,15 @@ try {
   };
   const first = await dash();
   expect(first.setup).toBe(true);
-  const start = first.month + "-01";
-  await write("setup", {
-    version: first.version,
-    data: {
-      zone: "Europe/Moscow",
-      start,
-      accounts: [
-        { id: "t", name: "Test", kind: "card", opening: 100000, date: start },
-      ],
-      schedules: { items: [], limits: { Продукты: 20000 }, target: 0 },
-    },
-  });
+  await page.goto(new URL(endpoint).origin);
+  await page.getByLabel("Основная карта ₽").fill("1000");
+  await page.getByLabel("Оставить в резерве ₽").fill("100");
+  await page.getByText("Рассчитать лимит").click();
+  await expect(page.locator(".start-preview")).toContainText("900 ₽");
+  expect((await dash()).setup).toBe(true);
+  await page.getByText("Создать бюджет").click();
+  await expect(page.locator(".home")).toBeVisible();
+  expect((await dash()).book.accounts).toHaveLength(1);
   // First lose the receipt after Rust commits. Then interrupt a different
   // purchase before it reaches Rust, so the browser must replay it once.
   const opening = (await dash()).day_budget;
@@ -120,8 +117,13 @@ try {
   const repeated = await dash();
   expect(repeated.rows).toHaveLength(2);
   expect(repeated.rows[0].id).not.toBe(repeated.rows[1].id);
+  await page.locator(".expenses summary").click();
+  await page.getByText("Аналитика расходов").click();
+  await expect(page.locator(".summary-stats em")).toHaveText("70,84 ₽");
+  await page.getByRole("button", { name: "Календарь", exact: true }).click();
+  await expect(page.locator(".heatmap button").last()).toHaveAccessibleName(/70,84/);
   console.log(
-    "PASS Chromium with real Rust API: lost responses, edit, delete, split, merge and repeat",
+    "PASS Chromium with real Rust API: quick start, lost responses, edit, delete, split, merge, repeat and analytics",
   );
 } finally {
   await browser.close();

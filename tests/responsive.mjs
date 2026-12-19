@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+const comparison = JSON.parse(readFileSync(new URL("../fixtures/api/comparison.json",import.meta.url)));
 export default async function checkLayout(root) {
   // An optional URL fragment selects the interaction pass for a style and theme.
   const variant = root
@@ -583,12 +585,7 @@ export default async function checkLayout(root) {
               section: "transactions",
               entity: "test",
             })),
-            reports: {
-              ...sample,
-              gross: 23289565,
-              received: 24234350,
-              spent: { Продукты: 9345677 },
-            },
+            "reports/comparison": comparison,
             imports: batch,
             "scenarios/preview": {
               ...sample,
@@ -764,6 +761,9 @@ export default async function checkLayout(root) {
       await shot("login", false);
       state = "setup";
       await page.reload();
+      await text("Начнём с одной карты").waitFor();
+      await shot("quick-start", false);
+      await click(text("Подробная настройка"));
       await text("Остатки на дату сверки").waitFor();
       await shot("setup", false);
       await click(text("2. Бюджет"));

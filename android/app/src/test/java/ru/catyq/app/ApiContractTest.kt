@@ -28,6 +28,16 @@ class ApiContractTest {
     }
 
     @Test
+    fun comparisonMatchesDailyKopecks() {
+        val d = ApiContract.comparison(fixture("comparison"))
+        assertEquals(493500L, d.selected.gross)
+        assertEquals(-5000L, d.selected.daily[17])
+        assertThrows(IllegalArgumentException::class.java) {
+            ApiContract.comparison(fixture("comparison").replace("493500","493501"))
+        }
+    }
+
+    @Test
     fun incompleteResponsesCannotConfirmWritesOrReplaceTheBudget() {
         assertThrows(IllegalArgumentException::class.java) { ApiContract.status("{}") }
         assertThrows(IllegalArgumentException::class.java) { ApiContract.receipt(fixture("pending")) }

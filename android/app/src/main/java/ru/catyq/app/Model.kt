@@ -58,8 +58,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    suspend fun report(month: String, days: String) =
-        session.call("reports?month=$month&days=$days")
+    internal suspend fun comparison(month: String, other: String) =
+        ApiContract.comparison(session.call("reports/comparison?month=$month&compare=$other").toString())
 
     suspend fun importDiff(id: String, choices: JSONObject) =
         session.call("imports/$id/preview", obj("version" to editingVersion, "data" to choices))

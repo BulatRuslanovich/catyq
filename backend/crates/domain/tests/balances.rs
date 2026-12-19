@@ -424,3 +424,55 @@ fn zero_and_one_day_budgets_are_defined() {
     assert_eq!(d["remaining"], 0);
     assert_eq!(d["over"], 500);
 }
+
+#[test]
+fn comparison_aligns_days_and_applies_refunds_once() {
+    let mut b = december();
+    b.tx = from_value(json!([
+        {"id":"a","kind":"expense","date":"2026-12-01","amount":-3000,"category":"Еда","parts":[{"amount":1000,"category":"Еда"},{"amount":2000,"category":"Быт"}]},
+        {"id":"b","kind":"refund","date":"2026-12-03","amount":1200,"original":"a","category":"Еда"},
+        {"kind":"transfer","date":"2026-12-04","amount":-8000,"peer":"save"},
+        {"kind":"income","date":"2026-12-05","amount":18000},
+        {"kind":"expense","date":"2026-12-20","amount":-2500},
+        {"kind":"expense","date":"2026-11-20","amount":-3000}
+    ])).unwrap();
+    let result = b
+        .comparison("2026-12", "2026-11", b.start, [None, None])
+        .unwrap();
+    let p = &result["selected"];
+    assert_eq!(p["daily"].as_array().unwrap().len(), 19);
+    assert_eq!(p["daily"][0], 3000);
+    assert_eq!(p["daily"][2], -1200);
+    assert_eq!(p["gross"], 1800);
+    assert_eq!(p["result"], 16200);
+    assert_eq!(p["saved"], 8000);
+    assert_eq!(p["spent"]["Быт"], 1800);
+    assert_eq!(result["comparison"]["activity"], false);
+    let leap = b
+        .comparison("2024-03", "2024-02", day("2024-03-31"), [None, None])
+        .unwrap();
+    assert_eq!(leap["selected"]["daily"].as_array().unwrap().len(), 29);
+    let full = b
+        .comparison("2024-03", "2024-02", b.start, [None, None])
+        .unwrap();
+    assert_eq!(full["selected"]["daily"].as_array().unwrap().len(), 31);
+    assert_eq!(full["comparison"]["daily"].as_array().unwrap().len(), 29);
+}
+
+#[test]
+fn comparison_uses_frozen_rows_even_when_old_totals_are_missing() {
+    let b = december();
+    let snapshot = json!({
+        "rows": [{"kind":"expense","date":"2024-01-03","amount":-600,"category":"Быт"}],
+        "saved": 2500
+    });
+    let result = b
+        .comparison("2024-01", "2024-02", b.start, [Some(&snapshot), None])
+        .unwrap();
+    let p = &result["selected"];
+    assert_eq!(p["daily"][2], 600);
+    assert_eq!(p["spent"]["Быт"], 600);
+    assert_eq!(p["average"], 600);
+    assert_eq!(p["saved"], 2500);
+    assert_eq!(p["partial"], true);
+}

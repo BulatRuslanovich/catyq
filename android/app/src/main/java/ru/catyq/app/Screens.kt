@@ -556,7 +556,7 @@ fun Sheet(
         }
         "Расчёт",
         "Отчёты" -> {
-            if (d.optBoolean("partial_month"))
+            if (s == "Расчёт" && d.optBoolean("partial_month"))
                 Caption("Неполный месяц · учтены записанные операции")
             if (s == "Расчёт") {
                 Line("Всего на счетах", amount(d.optLong("total"))) { open("Сверка счетов", obj()) }
@@ -596,49 +596,7 @@ fun Sheet(
                 }
                 Line("Прогноз по дням") { open("По дням", obj()) }
             }
-            if (s == "Отчёты") {
-                mapOf(
-                        "received" to "Получено",
-                        "gross" to "Расходы",
-                        "average" to "Средний чек",
-                        "result" to "Итог месяца",
-                    )
-                    .forEach { (key, title) -> Line(title, amount(d.optLong(key))) }
-                val period = YearMonth.parse(d.text("month"))
-                var compare by remember { mutableStateOf(period.minusMonths(1)) }
-                var other by remember { mutableStateOf<JSONObject?>(null) }
-                var failure by remember { mutableStateOf(false) }
-                val days =
-                    if (d.text("server_date").startsWith(d.text("month")))
-                        d.text("server_date").takeLast(2)
-                    else ""
-                LaunchedEffect(compare) {
-                    other = null
-                    failure = false
-                    try {
-                        other = vm.report(compare.toString(), days)
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        failure = true
-                    }
-                }
-                Section("Сравнить с " + compare.toString())
-                Row {
-                    TextButton({ compare = compare.minusMonths(1) }) { Text("‹ Месяц") }
-                    TextButton({ compare = compare.plusMonths(1) }) { Text("Месяц ›") }
-                }
-                if (failure) Caption("Нет данных")
-                other?.let { v ->
-                    if (days.isNotEmpty()) Caption("По " + days + " число")
-                    Line("Расходы", amount(v.optLong("gross")))
-                    Line("Изменение", amount(d.optLong("gross") - v.optLong("gross")))
-                    val a = d.getJSONObject("spent")
-                    val b = v.getJSONObject("spent")
-                    (a.keys().asSequence() + b.keys().asSequence()).distinct().forEach { k ->
-                        Line(k, amount(a.optLong(k)) + " / " + amount(b.optLong(k)))
-                    }
-                }
-            }
+            if (s == "Отчёты") SpendingAnalytics(d, vm, open)
         }
         "Маскот" -> {
             var season by remember { mutableStateOf("Зима") }

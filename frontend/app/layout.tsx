@@ -3,6 +3,7 @@ import "./style.css";
 import "./desktop.css";
 import "./dashboard.css";
 import "./interaction.css";
+import "./analytics.css";
 export const viewport = {
   width: "device-width",
   initialScale: 1,

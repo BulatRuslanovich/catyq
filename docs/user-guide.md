@@ -4,6 +4,10 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 
 ## First month
 
+For a quick start, enter the balance on your main card. Enter 0 for an empty card. Optionally add an amount to keep in reserve. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. You can add income and payments later in **План**.
+
+Choose **Подробная настройка** to set a different start date or time zone, include more accounts or fill in the monthly plan before you start.
+
 1. Choose **Дата сверки** and enter each balance as it appears now, including cash and savings. Enter 0 for a known zero. Leave unknown balances blank. Only known balances contribute to the displayed totals. If the first day is after the first of the month, reports indicate partial coverage.
 2. Enter **Оставить в резерве** once for the whole budget. It carries forward until you change it. Allocations to goals describe how you intend to use the reserve. Review any difference under **Как посчитано**. Your monthly savings target tracks planned transfers separately.
 3. Enter each salary payment separately. The suggested dates are the 4th and 18th. Set the scholarship date and amount separately. Mark income received before you started as **Уже входит в остаток**. For bills such as internet, use **Уже оплачено до начала учёта**. These choices apply to this month only and create no transactions.
@@ -15,6 +19,12 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 Open **Ещё → Счета → Сверить счета и резерв**. Choose the date and fill only the balances that need updating. Check the operations included in each bank balance. Review the difference and the resulting balances before confirming. Reconciliation preserves transaction history. A manual entry on that date normally counts as new. An imported row for that day normally counts as included. Change the selection if needed. Importing an earlier purchase updates the report without spending the money again.
 
 Transfer between your own accounts by choosing **Перевод** and the destination. If both statements have already been imported, link the two sides. The combined balance, reserve and daily allowance stay the same.
+
+## Compare spending
+
+Open **Ещё → Отчёты** or expand **Расходы** on **Сегодня** and choose **Аналитика расходов**. The report compares the selected month with the previous month by default. Change the comparison month in the report. When either month is current, both periods run from day one through the same day, capped at the end of the shorter month. Two past months include all days. Check the coverage notice if you started recording partway through a month.
+
+Choose **Итого** for cumulative spending or **По дням** for daily amounts. Select a day to see both figures. **Календарь** highlights the selected month's busiest spending days. Refunds reduce spending on the day they arrive. Teal marks days when refunds exceeded purchases. Transfers between accounts do not count as spending. Below the chart you can compare categories and review the largest purchases.
 
 ## Daily spending
 

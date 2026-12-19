@@ -83,6 +83,23 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     } else {
         None
     };
+    if path == "reports/comparison" {
+        let compare = q
+            .get("compare")
+            .ok_or(Error::new(422, "Выберите месяц").at("compare"))?;
+        first(compare).map_err(|msg| Error::from(msg).at("compare"))?;
+        let other = if b.plans.get(compare).is_some_and(|p| p.closed) {
+            history::frozen(&mut db, compare).await?
+        } else {
+            None
+        };
+        db.commit().await?;
+        timer.committed("comparison");
+        return Ok(
+            Json(b.comparison(&m, compare, today, [frozen.as_ref(), other.as_ref()])?)
+                .into_response(),
+        );
+    }
     db.commit().await?;
     timer.committed("dashboard");
     if path == "reports"

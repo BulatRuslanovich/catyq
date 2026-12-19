@@ -74,3 +74,11 @@ test("reconciliation requires a reserve or dated observations in integer kopecks
   for (const data of [{}, { reserve: -1 }, { reserve: 0.1 }, { accounts: [] }])
     assert.throws(() => change(data), /reconcile/);
 });
+
+test("comparison returns integer daily amounts for two months", () => {
+  const d = fixture("comparison");
+  const check = () => checkResponse("GET", "reports/comparison", 200, d);
+  check();
+  d.selected.daily[0] = 0.1;
+  assert.throws(check, /comparison/);
+});

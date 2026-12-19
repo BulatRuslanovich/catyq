@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { checkExchange } from "./contract.mjs";
+import { checkExchange, checkResponse } from "./contract.mjs";
 import { testConfig } from "./test-api.mjs";
 
 const { endpoint, password } = testConfig();
@@ -148,7 +148,13 @@ d = await home();
 assert.equal(d.expected, 800000);
 assert.equal(d.card, 40200);
 await save("plans/" + d.month + "/close", {});
+const comparePath = "reports/comparison?month=" + d.month + "&compare=2024-01";
+const afterClose = await request(comparePath);
+checkResponse("GET", comparePath, 200, afterClose);
+assert.equal(afterClose.selected.gross, afterClose.selected.daily.reduce((sum, n) => sum + n, 0));
+assert.equal(afterClose.selected.gross, d.gross);
 await save("reconcile", { reserve: 20000 });
+assert.deepEqual(await request(comparePath), afterClose);
 assert.equal(d.available, 30200);
 assert.equal(
   (await request("reports?month=" + d.month + "&days=1")).reserve,

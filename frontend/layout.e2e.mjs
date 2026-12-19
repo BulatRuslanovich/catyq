@@ -260,3 +260,92 @@ test("inclusion in the reconciled balance is specific to the date and account", 
   await dialog.getByText("Добавить расход").click();
   expect((await request).postDataJSON().data.after_check).toBe(true);
 });
+
+test("quick start requires one balance and previews before creating", async ({
+  page,
+}) => {
+  const setup = JSON.parse(
+    readFileSync(new URL("../fixtures/api/setup.json", import.meta.url)),
+  );
+  let created;
+  const previews = [];
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    if (request.url().includes("setup/preview")) {
+      previews.push(request.postDataJSON().data);
+      return route.fulfill({ json: sampleReport() });
+    }
+    if (request.url().includes("/setup?")) {
+      created = request.postDataJSON().data;
+      return route.fulfill({ json: { version: 1 } });
+    }
+    return route.fulfill({ json: created ? sampleReport() : setup });
+  });
+  await page.goto("/");
+  await page.getByLabel("Основная карта ₽").fill("1200,50");
+  await page.getByText("Подробная настройка").click();
+  await expect(page.getByLabel("Основная карта ₽")).toHaveValue("1200,50");
+  await page.getByLabel("Вторая карта ₽").fill("300");
+  await page.getByText("Быстрый старт").click();
+  await page.getByText("Рассчитать лимит").click();
+  await expect(page.getByText("Создать бюджет")).toBeVisible();
+  expect(created).toBeUndefined();
+  await page.getByLabel("Оставить в резерве ₽").fill("100");
+  await page.getByText("Рассчитать лимит").click();
+  await page.getByText("Создать бюджет").click();
+  await expect(page.locator(".home")).toBeVisible();
+  expect(created).toEqual(previews[1]);
+  expect(created.accounts).toHaveLength(1);
+  expect(created.accounts[0]).toMatchObject({
+    id: "t",
+    opening: 120050,
+    checked: setup.today,
+  });
+  expect(created.reserve).toBe(10000);
+});
+
+test("expense chart compares days and shows refunds, empty months and privacy", async ({
+  page,
+}) => {
+  const sample = JSON.parse(
+    readFileSync(new URL("../fixtures/api/comparison.json", import.meta.url)),
+  );
+  const empty = {
+    ...sample.comparison,
+    daily: [0],
+    gross: 0,
+    spent: {},
+    activity: false,
+  };
+  await page.route("**/api/v1/**", (route) => {
+    const url = new URL(route.request().url());
+    const comparison =
+      url.searchParams.get("compare") === "2026-10"
+        ? { selected: empty, comparison: empty }
+        : sample;
+    return route.fulfill({
+      json: url.pathname.endsWith("/comparison") ? comparison : sampleReport(),
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("nav button").last().click();
+  await page.getByTitle("Приватность").click();
+  await page.getByText("Отчёты", { exact: true }).click();
+  await expect(page.locator(".analytics")).toHaveCount(0);
+  await page.getByText("Показать суммы").click();
+  await expect(page.locator(".legend")).toContainText("4 935 ₽");
+  await expect(page.locator(".ring")).toBeVisible();
+  await page.getByRole("button", { name: "По дням", exact: true }).click();
+  await page.getByRole("slider").press("ArrowLeft");
+  await expect(page.locator(".legend")).toContainText("−50 ₽");
+  await page.getByRole("button", { name: "Календарь", exact: true }).click();
+  await page.locator(".heatmap button").nth(4).click();
+  await expect(page.locator(".legend")).toContainText("1 200 ₽");
+  await page.getByLabel("Сравнить с периодом").fill("");
+  await expect(page.locator(".trend")).toHaveCount(0);
+  await expect(page.getByText(/Выберите месяц с января/)).toBeVisible();
+  await page.getByLabel("Сравнить с периодом").fill("2026-10");
+  await expect(page.getByText("Пока нет расходов")).toBeVisible();
+  await expect(page.locator(".plot")).toHaveCount(0);
+});

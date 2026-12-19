@@ -31,6 +31,7 @@ import {
 import { api, ApiError, InvalidResponseError, saveChange } from "./api";
 import { rub, cents } from "./money";
 import type { Item, Row, Plan, Goal, Account, Category } from "./schema";
+import { Analytics } from "./Analytics";
 import { Today } from "./Today";
 import { Operations } from "./Operations";
 import { Planning } from "./Planning";
@@ -41,12 +42,7 @@ import { ImportForm } from "./ImportForm";
 import { expenseData, repeatTransaction } from "./expense";
 import { upload } from "./imports";
 import type { Batch, Draft, Preview } from "./models";
-import {
-  temporaryFailure,
-  useDashboard,
-  useComparison,
-  useHistory,
-} from "./queries";
+import { temporaryFailure, useDashboard, useHistory } from "./queries";
 const titles = ["Сегодня", "Операции", "План", "Цели", "Ещё"],
   icons = [House, ArrowRightLeft, CalendarDays, Target, Ellipsis];
 const moods = [
@@ -128,7 +124,7 @@ export default function Page() {
 function App() {
   const [bank, setBank] = useState(""),
     [range, setRange] = useState("6"),
-    [phase, setPhase] = useState(0);
+    [phase, setPhase] = useState(-1);
   const [tab, go] = useState(0),
     [month, setMonth] = useState(""),
     [modal, set] = useState(""),
@@ -137,7 +133,6 @@ function App() {
     [busy, wait] = useState(false),
     [search, filter] = useState(""),
     [preview, show] = useState<Preview>(),
-    [compare, setCompare] = useState(""),
     [picked, pick] = useState<string[]>([]),
     [day, setDay] = useState(""),
     [weekAnchor, setWeekAnchor] = useState(""),
@@ -187,8 +182,6 @@ function App() {
         .map((t) => t.category),
     [rows],
   );
-  const cutoff = today?.startsWith(m) ? today.slice(8) : "";
-  const other = useComparison(compare, cutoff, modal);
   // A slow preview must never validate a newer draft or another dialog.
   const draftVersion = useRef(0);
   const form = (next: React.SetStateAction<Draft>) => {
@@ -233,7 +226,6 @@ function App() {
     show(undefined);
     set(s);
     setManualCategory(false);
-    if (s === "Отчёты") setCompare(shift(m, -1));
     dialog.current?.scrollTo(0, 0);
   };
   const close = () => {
@@ -813,6 +805,14 @@ function App() {
       {line("Сверх плана", v.free)}
     </div>
   );
+  const quick = phase === -1;
+  const changePhase = (next: number) => {
+    draftVersion.current++;
+    show(undefined);
+    err("");
+    setPhase(next);
+    window.scrollTo(0, 0);
+  };
   if (d.setup)
     return shell(
       <main className="welcome">
@@ -821,48 +821,54 @@ function App() {
           onSubmit={(e) => {
             e.preventDefault();
             if (phase === 0) {
-              setPhase(1);
+              changePhase(1);
               return;
             }
             action(async () => {
-              const start = f.start || today;
-              const schedules = makePlan(plan);
+              if (quick && !f.t?.toString().trim())
+                throw Error(
+                  "Введите остаток на карте. Для пустого счёта укажите 0.",
+                );
+              const start = quick ? today : f.start || today;
+              const schedules = quick ? { ...plan } : makePlan(plan);
               const accounts = [
                 ["t", "Основная карта", "card"],
                 ...(!f.partial ? [["s", "Вторая карта", "card"]] : []),
                 ["save", "Накопительный счёт", "saving"],
                 ["cash", "Наличные", "cash"],
-              ].map(([id, name, kind]) => {
-                const opening = f[id] ? cents(input(f, id)) : null;
-                return {
-                  id,
-                  name,
-                  kind,
-                  date: start,
-                  opening,
-                  checked: opening == null ? null : start,
-                  bank_balance: opening,
-                };
-              });
+              ]
+                .filter(([id]) => !quick || id === "t")
+                .map(([id, name, kind]) => {
+                  const opening = f[id] ? cents(input(f, id)) : null;
+                  return {
+                    id,
+                    name,
+                    kind,
+                    date: start,
+                    opening,
+                    checked: opening == null ? null : start,
+                    bank_balance: opening,
+                  };
+                });
               const first_plan = {
                 ...schedules,
                 limits_since: start,
                 items: schedules.items.map((i) => ({
                   ...i,
-                  status: f["done." + i.id] ? "included" : "open",
+                  status: !quick && f["done." + i.id] ? "included" : "open",
                 })),
               };
               schedules.limits = Object.fromEntries(
                 Object.entries(schedules.limits).map(([k, n]) => [
                   k,
-                  f["full." + k] ? cents(input(f, "full." + k)) : n,
+                  !quick && f["full." + k] ? cents(input(f, "full." + k)) : n,
                 ]),
               );
               const data = {
                 start,
                 accounts,
-                zone: f.zone || "Europe/Moscow",
-                partial: !!f.partial,
+                zone: quick ? "Europe/Moscow" : f.zone || "Europe/Moscow",
+                partial: !quick && !!f.partial,
                 schedules,
                 first_plan,
                 reserve: cents(f.reserve),
@@ -878,79 +884,132 @@ function App() {
             {artwork(0)}
           </div>
           {refreshNotice}
-          <div className="steps">
-            {["Счета", "Бюджет"].map((x, i) => (
+          {quick ? (
+            <div className="quick-start">
+              <h2>Начнём с одной карты</h2>
+              <p>
+                Введите остаток на сегодня, {fmt(today)} по Москве. Доходы и
+                платежи можно добавить позже в «Плане».
+              </p>
+              {field("t", "Основная карта ₽", "text", true, "0,00")}
+              {field(
+                "reserve",
+                "Оставить в резерве ₽",
+                "text",
+                false,
+                "Необязательно",
+              )}
+              <small>
+                Резерв останется на карте, но не войдёт в лимит трат.
+              </small>
+              {preview?.day_budget && (
+                <div className="start-preview" aria-live="polite">
+                  <span>Лимит на сегодня</span>
+                  <em>{cash(preview.day_budget.remaining)}</em>
+                  <span>
+                    Доступно на {preview.day_budget.days} дн. ·{" "}
+                    {cash(preview.day_budget.available)}
+                  </span>
+                  {preview.day_budget.available < 0 && (
+                    <strong>Резерв больше остатка на карте</strong>
+                  )}
+                </div>
+              )}
+              {primary(preview ? "Создать бюджет" : "Рассчитать лимит")}
               <button
                 type="button"
-                key={x}
-                aria-current={i === phase ? "step" : undefined}
-                onClick={() => {
-                  setPhase(i);
-                  window.scrollTo(0, 0);
-                }}
+                className="setup-mode"
+                onClick={() => changePhase(0)}
               >
-                {i + 1}. {x}
+                Подробная настройка <ChevronRight size={17} />
               </button>
-            ))}
-          </div>
-          {phase === 0 ? (
-            <>
-              <h2>Остатки на дату сверки</h2>
-              <p>
-                Введите суммы из банка. Ноль означает пустой счёт. Неизвестный
-                остаток оставьте пустым.
-              </p>
-              <div className="pair">
-                {field("start", "Дата сверки", "date", true)}
-                {field("zone", "Часовой пояс", "text", false, "Europe/Moscow")}
-              </div>
-              {toggle("partial", "Только основная карта")}
-              <div className="pair">
-                {field("t", "Основная карта ₽")}
-                {!f.partial && field("s", "Вторая карта ₽")}
-              </div>
-              <div className="pair">
-                {field("save", "Накопительный счёт ₽")}
-                {field("cash", "Наличные ₽")}
-              </div>
-              {field("reserve", "Оставить в резерве ₽")}
-              <small>
-                Эту сумму Catyq исключит из повседневных расходов. Резерв
-                сохранится в следующем месяце.
-              </small>
-              {primary("Перейти к бюджету →", () => {
-                setPhase(1);
-                window.scrollTo(0, 0);
-              })}
-            </>
+              <small>Другие счета, зарплата, платежи и часовой пояс</small>
+            </div>
           ) : (
             <>
-              <h2>План на первый месяц</h2>
-              <p>
-                Проверьте прошедшие платежи и поступления. Галочки действуют
-                только в первом месяце. Пустая сумма не влияет на прогноз.
-              </p>
-              {planFields(plan)}
-              {preview && (
+              <button
+                type="button"
+                className="setup-mode"
+                onClick={() => changePhase(-1)}
+              >
+                <ChevronLeft size={17} />
+                Быстрый старт
+              </button>
+              <div className="steps">
+                {["Счета", "Бюджет"].map((x, i) => (
+                  <button
+                    type="button"
+                    key={x}
+                    aria-current={i === phase ? "step" : undefined}
+                    onClick={() => changePhase(i)}
+                  >
+                    {i + 1}. {x}
+                  </button>
+                ))}
+              </div>
+              {phase === 0 ? (
                 <>
-                  <h3>Проверьте остатки</h3>
-                  {preview.balances?.map((a) =>
-                    line(
-                      (
-                        {
-                          t: "Основная карта",
-                          s: "Вторая карта",
-                          save: "Накопительный счёт",
-                          cash: "Наличные",
-                        } as Record<string, string>
-                      )[a.id],
-                      a.balance,
-                    ),
+                  <h2>Остатки на дату сверки</h2>
+                  <p>
+                    Введите суммы из банка. Ноль означает пустой счёт.
+                    Неизвестный остаток оставьте пустым.
+                  </p>
+                  <div className="pair">
+                    {field("start", "Дата сверки", "date", true)}
+                    {field(
+                      "zone",
+                      "Часовой пояс",
+                      "text",
+                      false,
+                      "Europe/Moscow",
+                    )}
+                  </div>
+                  {toggle("partial", "Только основная карта")}
+                  <div className="pair">
+                    {field("t", "Основная карта ₽")}
+                    {!f.partial && field("s", "Вторая карта ₽")}
+                  </div>
+                  <div className="pair">
+                    {field("save", "Накопительный счёт ₽")}
+                    {field("cash", "Наличные ₽")}
+                  </div>
+                  {field("reserve", "Оставить в резерве ₽")}
+                  <small>
+                    Эту сумму Catyq исключит из повседневных расходов. Резерв
+                    сохранится в следующем месяце.
+                  </small>
+                  {primary("Перейти к бюджету →")}
+                </>
+              ) : (
+                <>
+                  <h2>План на первый месяц</h2>
+                  <p>
+                    Проверьте прошедшие платежи и поступления. Галочки действуют
+                    только в первом месяце. Пустая сумма не влияет на прогноз.
+                  </p>
+                  {planFields(plan)}
+                  {preview && (
+                    <>
+                      <h3>Проверьте остатки</h3>
+                      {preview.balances?.map((a) =>
+                        line(
+                          (
+                            {
+                              t: "Основная карта",
+                              s: "Вторая карта",
+                              save: "Накопительный счёт",
+                              cash: "Наличные",
+                            } as Record<string, string>
+                          )[a.id],
+                          a.balance,
+                        ),
+                      )}
+                      {resultLines(preview)}
+                    </>
                   )}
-                  {resultLines(preview)}
+                  {primary(preview ? "Создать бюджет" : "Проверить расчёт")}
                 </>
               )}
-              {primary(preview ? "Создать бюджет" : "Проверить расчёт")}
             </>
           )}
           {fail}
@@ -2750,83 +2809,17 @@ function App() {
               </>
             )}
             {modal === "Отчёты" && (
-              <>
-                {partialNotice}
-                {m >= "2026-12" !== compare >= "2026-12" && (
-                  <p>
-                    С декабря 2026 года расходы на жильё и продукты относятся к
-                    самостоятельной жизни.
-                  </p>
-                )}
-
-                <label>
-                  Сравнить с периодом
-                  {cutoff ? " по " + Number(cutoff) + " число" : ""}
-                  <input
-                    type="month"
-                    value={compare}
-                    onChange={(e) => setCompare(e.target.value)}
-                  />
-                </label>
-                {other.isError && <p>Период недоступен</p>}
-                {other.isLoading && <p>Загрузка…</p>}
-                {other.data && (
-                  <div className="report">
-                    <div>
-                      <strong>Показатель</strong>
-                      <strong>{monthName(m)}</strong>
-                      <strong>{monthName(compare)}</strong>
-                      <strong>Разница</strong>
-                    </div>
-                    {Object.entries({
-                      received: "Получено",
-                      gross: "Расходы",
-                      average: "Средний чек",
-                      result: "Итог",
-                      saved: "Накопления",
-                    }).map(([name, v]) => {
-                      const k = name as
-                        "received" | "gross" | "average" | "result" | "saved";
-                      return (
-                        <div key={k}>
-                          <span>{v}</span>
-                          <b>{cash(d[k])}</b>
-                          <span>{cash(other.data[k])}</span>
-                          <span>{cash(d[k] - other.data[k])}</span>
-                        </div>
-                      );
-                    })}
-                    {[
-                      ...new Set([
-                        ...Object.keys(d.spent),
-                        ...Object.keys(other.data.spent),
-                      ]),
-                    ].map((k) => (
-                      <button
-                        type="button"
-                        key={k}
-                        onClick={() => {
-                          close();
-                          listing(k);
-                        }}
-                      >
-                        <span>{k}</span>
-                        <b>{cash(d.spent[k] || 0)}</b>
-                        <span>{cash(other.data.spent[k] || 0)}</span>
-                        <span>
-                          {cash((d.spent[k] || 0) - (other.data.spent[k] || 0))}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <h3>Крупные покупки</h3>
-                {rows
-                  .filter((t) => t.kind === "expense")
-                  .sort((a, b) => a.amount - b.amount)
-                  .slice(0, 5)
-                  .map((t) => line(t.name, t.amount, () => tx(t)))}
-              </>
+              <Analytics
+                key={m}
+                d={d}
+                previous={shift(m, -1)}
+                controls={controls}
+                selectCategory={(k) => {
+                  close();
+                  listing(k);
+                }}
+                edit={tx}
+              />
             )}
             {modal === "Реакции маскота" && (
               <>

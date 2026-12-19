@@ -109,3 +109,11 @@ test("shared Rust payday period and today’s remaining allowance", () => {
     usage: 58,
   });
 });
+
+test("comparison totals match the daily net spending series", async () => {
+  const { comparison } = await import("./schema");
+  const data = example("comparison");
+  expect(comparison.parse(data).selected.gross).toBe(493500);
+  data.selected.daily[0]++;
+  expect(comparison.safeParse(data).success).toBe(false);
+});

@@ -358,6 +358,7 @@ internal fun MonthlySummary(state: DashboardState, open: Open) {
     SectionLink("За $month", "Сверить месяц") { open("Сверка месяца", state.plan) }
     DashboardCard {
         Expandable("Расходы", R.drawable.basket, amount(requireNotNull(d.gross))) {
+            Line("Аналитика расходов") { open("Отчёты", obj()) }
             Line("Сверх плана", amount(requireNotNull(d.free))) { open("Расчёт", obj()) }
             d.categories.orEmpty().forEach { r ->
                 Line(
