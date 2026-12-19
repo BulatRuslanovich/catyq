@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<application android:allowBackup="false" android:label="Catyq" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@drawable/m0">
+<receiver android:name=".Reminder" android:exported="false"/>
+<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+<intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/pdf"/><data android:mimeType="text/csv"/><data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/></intent-filter>
+</activity></application></manifest>

@@ -1,0 +1,55 @@
+name: catyq
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: catyq
+      POSTGRES_USER: catyq
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U catyq -d catyq"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [private]
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://catyq:${DB_PASSWORD}@db:5432/catyq
+      BACKUP_DIR: /backup
+      BACKUP_KEY_FILE: /run/secrets/backup.key
+      PASSWORD_FILE: /run/secrets/owner.hash
+    volumes:
+      - ${SECRETS_DIR:?Set SECRETS_DIR}:/run/secrets:ro
+      - ${BACKUP_DIR:?Set BACKUP_DIR}:/backup
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [private]
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN}
+    ports: ["80:80","443:443"]
+    depends_on: [app]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    networks: [private, public]
+networks:
+  private:
+    internal: true
+  public: {}
+volumes:
+  db: {}
+  tls: {}

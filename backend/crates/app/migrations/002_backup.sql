@@ -1,0 +1,2 @@
+create table backup_status(id int primary key, created timestamptz not null);
+create table reactions(id text primary key, mood int not null, created timestamptz not null default now(), seen boolean not null default false);

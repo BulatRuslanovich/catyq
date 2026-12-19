@@ -1,0 +1,234 @@
+.classic,
+.manga {
+  --hover: color-mix(in srgb, var(--accent) 10%, var(--soft));
+  --pressed: color-mix(in srgb, var(--accent) 22%, var(--soft));
+  --action-hover: color-mix(in srgb, var(--accent) 80%, var(--fg));
+  --action-pressed: color-mix(in srgb, var(--accent) 55%, var(--fg));
+  --control-radius: calc(var(--radius) * 0.6);
+}
+.manga {
+  --action-hover: color-mix(in srgb, var(--fg) 85%, var(--bg));
+  --action-pressed: color-mix(in srgb, var(--fg) 74%, var(--bg));
+}
+
+.toggle,
+form select {
+  cursor: pointer;
+}
+.switch {
+  gap: 3px;
+}
+.manga h2 button {
+  text-decoration: none;
+}
+.classic .fund em,
+.file-picker span {
+  color: var(--action-hover);
+}
+.month button,
+.week button,
+.entry button[title],
+.pair a,
+.mobile .pair > button {
+  border-radius: var(--control-radius);
+}
+
+/* Keep focus inside tight grids, sticky footers and clipped illustrations. */
+:is(button, a, summary, select, input):focus-visible,
+.file-picker:has(:focus-visible) span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+:is(
+  .row,
+  .line,
+  .record,
+  summary,
+  .report button,
+  .totals button,
+  .spend button
+):focus-visible {
+  border-radius: var(--control-radius);
+  outline-offset: 0;
+}
+:is(.switch, .calendar, .week, .steps, .hero) button:focus-visible {
+  outline-offset: -3px;
+}
+:is(.switch, .calendar, .week) button[aria-pressed="true"]:focus-visible,
+.manga nav button[aria-current]:focus-visible {
+  outline-color: var(--bg);
+  outline-offset: -4px;
+}
+.hero .picture:focus-visible img {
+  outline: 3px solid white;
+  outline-offset: -7px;
+  border: 3px solid black;
+}
+
+/* Rows keep their dividers and transparent gutters in both styles. */
+@media (hover: hover) and (pointer: fine) {
+  :is(.row, .line):enabled:hover > :is(span, svg),
+  .record:hover strong,
+  .row:hover strong,
+  .report button:hover > :first-child,
+  .bankstrip button:hover,
+  .totals button:hover em,
+  .spend button:hover b,
+  .steps button:hover,
+  .agenda button:not([class]):hover,
+  form
+    button:not(
+      [class],
+      [aria-pressed],
+      .report button,
+      .installment button
+    ):hover,
+  .empty button:hover,
+  h2 button:hover,
+  summary:hover {
+    color: var(--accent);
+  }
+  :is(
+    .line:enabled:hover > span,
+    .record:hover strong,
+    .report button:hover > :first-child,
+    h2 button:hover,
+    .figures:hover strong,
+    .bankstrip button:not(:last-child):hover,
+    summary:hover,
+    .spend button:hover b,
+    .totals button:hover em,
+    .agenda button:not([class]):hover,
+    form
+      button:not(
+        [class],
+        [aria-pressed],
+        .report button,
+        .installment button
+      ):hover,
+    .empty button:not(.outline):hover
+  ) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .row:hover i {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .hero .picture:hover {
+    filter: brightness(0.94) contrast(1.06);
+  }
+  .bankstrip button:last-child:hover {
+    background: var(--hover);
+  }
+  :is(nav, .tools, .switch, .chips, .calendar, .week)
+    button:enabled:not([aria-current], [aria-pressed="true"]):hover,
+  :is(
+    aside > button,
+    .import,
+    .notice,
+    .fund,
+    .outline,
+    .square:not(.add),
+    .month button,
+    .mobile .pair > button,
+    .installment button,
+    .entry button[title],
+    .pair a
+  ):hover,
+  .file-picker:hover span {
+    background-color: var(--hover);
+  }
+  :is(nav, .tools) button:not([aria-current]):hover {
+    box-shadow: inset 0 0 0 2px var(--bg);
+  }
+  :is(
+    .outline,
+    .chips button:not([aria-pressed="true"]),
+    .calendar button,
+    .steps button
+  ):hover,
+  .file-picker:hover span,
+  .classic form input:enabled:not([type="checkbox"]):hover,
+  :is(input:not([type="checkbox"]), select):enabled:hover {
+    border-color: var(--accent);
+  }
+  :is(input:not([type="checkbox"], [type="file"]), select):enabled:hover {
+    background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  }
+  input[type="checkbox"]:enabled:hover,
+  .toggle:hover input[type="checkbox"]:enabled {
+    box-shadow: 0 0 0 4px var(--hover);
+  }
+  button.primary:enabled:hover,
+  .square.add:hover {
+    background: var(--action-hover);
+  }
+}
+
+/* Press feedback also applies when hover is unavailable. */
+:is(
+    .row,
+    .line,
+    .record,
+    .report button,
+    .figures,
+    .totals button,
+    .spend button,
+    .bankstrip button,
+    .steps button,
+    .agenda button:not([class]),
+    h2 button,
+    .empty button:not(.outline),
+    form button:not([class], [aria-pressed], .installment button),
+    summary
+  ):not(:disabled):is(:active, [data-touching]) {
+  color: var(--action-pressed);
+  opacity: 0.9;
+}
+.hero .picture:is(:active, [data-touching]) {
+  filter: brightness(0.82);
+}
+.row:is(:active, [data-touching]) i {
+  background: var(--action-pressed);
+  color: var(--bg);
+}
+:is(
+  aside > button,
+  .square:not(.add),
+  .import,
+  .notice,
+  .fund,
+  .outline,
+  .month button,
+  .installment button,
+  .entry button[title],
+  .mobile .pair > button,
+  .pair a
+):is(:active, [data-touching]),
+:is(nav, .tools, .switch, .chips, .calendar, .week)
+  button:enabled:not([aria-current], [aria-pressed="true"]):is(
+    :active,
+    [data-touching]
+  ),
+.file-picker:is(:active, [data-touching]) span {
+  background-color: var(--pressed);
+}
+button.primary:enabled:is(:active, [data-touching]),
+.square.add:is(:active, [data-touching]),
+nav button[aria-current]:is(:active, [data-touching]),
+:is(.calendar, .week, .switch, .chips)
+  button[aria-pressed="true"]:is(:active, [data-touching]) {
+  background: var(--action-pressed);
+}
+:is(input:not([type="checkbox"], [type="file"]), select):enabled:is(
+    :active,
+    [data-touching]
+  ) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+input[type="checkbox"]:enabled:is(:active, [data-touching]),
+.toggle:is(:active, [data-touching]) input[type="checkbox"]:enabled {
+  box-shadow: 0 0 0 4px var(--pressed);
+}
