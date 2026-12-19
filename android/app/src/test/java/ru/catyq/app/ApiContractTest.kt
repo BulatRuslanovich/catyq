@@ -28,6 +28,29 @@ class ApiContractTest {
     }
 
     @Test
+    fun paymentAlarmsAdvanceAcrossNewYear() {
+        val today = java.time.LocalDate.parse("2026-12-31")
+        val dates = setOf(today.plusDays(1), today.plusDays(5))
+        assertEquals(today, nextReminder(dates, today, null))
+        assertEquals(today.plusDays(1), nextReminder(dates, today, today.toString()))
+        assertEquals(today.plusDays(4), nextReminder(dates, today.plusDays(2), null))
+        assertNull(nextReminder(dates, today.plusDays(6), null))
+    }
+
+    @Test
+    fun comparisonMatchesDailyKopecks() {
+        val d = ApiContract.comparison(fixture("comparison"))
+        assertEquals(493500L, d.selected.gross)
+        assertEquals(12, d.history.size)
+        assertEquals(21600000L, d.history.last().total)
+        assertEquals(196000L, d.selected.merchants.first().amount)
+        assertEquals(-5000L, d.selected.daily[17])
+        assertThrows(IllegalArgumentException::class.java) {
+            ApiContract.comparison(fixture("comparison").replace("493500","493501"))
+        }
+    }
+
+    @Test
     fun incompleteResponsesCannotConfirmWritesOrReplaceTheBudget() {
         assertThrows(IllegalArgumentException::class.java) { ApiContract.status("{}") }
         assertThrows(IllegalArgumentException::class.java) { ApiContract.receipt(fixture("pending")) }

@@ -26,11 +26,13 @@ import {
   Check,
   X,
   ArrowDownLeft,
-  LogOut,
+  ChevronDown,
 } from "lucide-react";
-import { api, ApiError, saveChange } from "./api";
+import { api, ApiError, InvalidResponseError, saveChange } from "./api";
 import { rub, cents } from "./money";
 import type { Item, Row, Plan, Goal, Account, Category } from "./schema";
+import { PaymentAlerts, usePayments } from "./Reminders";
+import { Analytics } from "./Analytics";
 import { Today } from "./Today";
 import { Operations } from "./Operations";
 import { Planning } from "./Planning";
@@ -38,10 +40,10 @@ import { Goals } from "./Goals";
 import { More } from "./More";
 import { ExpenseForm } from "./ExpenseForm";
 import { ImportForm } from "./ImportForm";
-import { expenseData } from "./expense";
+import { expenseData, repeatTransaction } from "./expense";
 import { upload } from "./imports";
 import type { Batch, Draft, Preview } from "./models";
-import { useDashboard, useComparison, useHistory } from "./queries";
+import { temporaryFailure, useDashboard, useHistory } from "./queries";
 const titles = ["Сегодня", "Операции", "План", "Цели", "Ещё"],
   icons = [House, ArrowRightLeft, CalendarDays, Target, Ellipsis];
 const moods = [
@@ -60,6 +62,33 @@ const types: Record<string, string> = {
   refund: "Возврат",
   unknown: "На проверке",
 };
+function Logo() {
+  return (
+    <div className="logo">
+      <svg
+        width="26"
+        height="32"
+        viewBox="0 0 26 32"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M5 8V3h14v5l5 7v14H2V15z" fill="currentColor" />
+        <path d="M5 8h14l-4 7H2m13 0v14" stroke="var(--bg)" strokeWidth="1.6" />
+        <path
+          d="M7 21q1.6 2 3.2 0"
+          stroke="var(--bg)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <path d="M5 8V3h14v5l5 7v14H2V15z" />
+      </svg>
+      Catyq
+    </div>
+  );
+}
 const query = new QueryClient();
 const uid = () => crypto.randomUUID();
 const fmt = (
@@ -96,16 +125,15 @@ export default function Page() {
 function App() {
   const [bank, setBank] = useState(""),
     [range, setRange] = useState("6"),
-    [phase, setPhase] = useState(0);
+    [phase, setPhase] = useState(-1);
   const [tab, go] = useState(0),
     [month, setMonth] = useState(""),
     [modal, set] = useState(""),
-    [f, form] = useState<Draft>({}),
+    [f, setDraft] = useState<Draft>({}),
     [error, err] = useState(""),
     [busy, wait] = useState(false),
     [search, filter] = useState(""),
     [preview, show] = useState<Preview>(),
-    [compare, setCompare] = useState(""),
     [picked, pick] = useState<string[]>([]),
     [day, setDay] = useState(""),
     [weekAnchor, setWeekAnchor] = useState(""),
@@ -116,6 +144,7 @@ function App() {
   };
   const [style, change] = useSetting("style", "manga"),
     [theme, paint] = useSetting("theme", "light"),
+    [reminderMode, toggleReminders] = useSetting("payments", "off"),
     [privacy, hide] = useSetting("private", "off"),
     [motion, move] = useSetting("motion", "animate"),
     [drawing, draw] = useSetting("drawing", "auto");
@@ -127,6 +156,8 @@ function App() {
     pendingWrite = useRef<{ fingerprint: string; key: string } | null>(null),
     revision = useRef(0);
   const dash = useDashboard(month);
+  const refreshFailed = temporaryFailure(dash.error);
+  const canDisplay = !dash.error || refreshFailed;
   const data = dash.data,
     report = data?.setup ? undefined : data,
     m = data?.month ?? "",
@@ -135,6 +166,11 @@ function App() {
     accounts = data?.book.accounts ?? [],
     items = report?.items ?? [],
     cats = report?.categories ?? [];
+  const due = usePayments(
+    dash.error ? undefined : report,
+    reminderMode === "on",
+  );
+  const alertCount = due.length + (report?.alerts.length ?? 0);
   const [scope, setScope] = useState("all");
   const [selecting, setSelecting] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -153,14 +189,29 @@ function App() {
         .map((t) => t.category),
     [rows],
   );
-  const cutoff = today?.startsWith(m) ? today.slice(8) : "";
-  const other = useComparison(compare, cutoff, modal);
+  // A slow preview must never validate a newer draft or another dialog.
+  const draftVersion = useRef(0);
+  const form = (next: React.SetStateAction<Draft>) => {
+    draftVersion.current++;
+    setDraft(next);
+  };
+  const previewData = async (path: string, payload: unknown, month = m) => {
+    const version = draftVersion.current;
+    const result = await api<Preview>(path + "?month=" + month, {
+      version: data?.setup ? data.version : revision.current,
+      data: payload,
+    });
+    if (version === draftVersion.current) show(result);
+  };
   const put = (k: string, v: unknown) => {
     if (data?.setup || modal === "Сверка счетов" || modal === "Бюджет")
       show(undefined);
     form((old) => ({
       ...old,
       [k]: v,
+      ...(modal === "Операция" && (k === "account" || k === "date")
+        ? { alreadyIncluded: false }
+        : {}),
       ...(modal === "Сверка счетов" && k === "date" ? { included: {} } : {}),
     }));
   };
@@ -182,7 +233,6 @@ function App() {
     show(undefined);
     set(s);
     setManualCategory(false);
-    if (s === "Отчёты") setCompare(shift(m, -1));
     dialog.current?.scrollTo(0, 0);
   };
   const close = () => {
@@ -195,7 +245,7 @@ function App() {
   useEffect(() => {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
-  }, [modal]);
+  }, [modal, canDisplay]);
   useEffect(() => {
     if (batch) dialog.current?.scrollTo(0, 0);
   }, [batch]);
@@ -209,11 +259,16 @@ function App() {
   useEffect(() => {
     if (dash.error instanceof ApiError && dash.error.status === 401) {
       query.removeQueries({ type: "inactive" });
-      set("");
-      form({});
-      setBatch(undefined);
+      // Discard the active report too, before a later failed refresh can reuse it.
+      if (data)
+        void query.resetQueries({
+          queryKey: ["dashboard", month],
+          exact: true,
+        });
+      close();
+      show(undefined);
     }
-  }, [dash.error]);
+  }, [dash.error, data, month]);
   const setStyle = (s: string) => {
     change(s);
     draw("auto");
@@ -373,7 +428,7 @@ function App() {
         ? Fuel
         : name === "Парковки"
           ? CircleParking
-          : name === "net"
+          : name === "net" || /интернет|связь/i.test(name)
             ? Wifi
             : name === "home"
               ? Building2
@@ -433,7 +488,8 @@ function App() {
     accounts.find((a) => a.id === prefs?.favorite)?.id ||
     accounts.find((a) => a.id === "t")?.id ||
     accounts[0]?.id;
-  const tx = (r: Partial<Row> = {}, repeat = false) =>
+  const tx = (source: Partial<Row> = {}, repeat = false) => {
+    const r = repeat ? repeatTransaction(source, rows) : source;
     open("Операция", {
       incoming: (r.amount ?? 0) > 0,
       kind: "expense",
@@ -441,17 +497,15 @@ function App() {
       category: names.includes("Продукты") ? "Продукты" : names[0] || "",
       item: "",
       ...r,
-      id: repeat ? "" : r.id,
-      split: !repeat && r.parts?.length === 2,
+      split: r.parts?.length === 2,
       first: amount(r.parts?.[0]?.amount),
       second: r.parts?.[1]?.category,
-      date: repeat ? defaultDate : r.date || defaultDate,
-      itemId: repeat ? "" : r.parts?.[0]?.item || r.item || "",
+      date: r.date || defaultDate,
+      itemId: r.parts?.[0]?.item || r.item || "",
       amount: r.amount ? amount(Math.abs(r.amount)) : "",
-      funded: repeat ? "" : amount(r.funded),
-      parts: repeat ? [] : r.parts,
-      goal: repeat ? "" : r.goal,
+      funded: amount(r.funded),
     });
+  };
   const event = (r: Partial<Item> = {}) =>
     open("Планирование", {
       kind: "event",
@@ -598,12 +652,12 @@ function App() {
       )}
     </p>
   );
-  if (!data || dash.error)
+  if (!data || !canDisplay)
     return shell(
       <main className="welcome">
         <div className="login">
           <div className="cover">
-            <div className="logo">Catyq</div>
+            <Logo />
             {artwork(0)}
           </div>
           {dash.isLoading ? (
@@ -626,7 +680,16 @@ function App() {
             </form>
           ) : (
             <>
-              {fail || "Нет подключения к серверу"}
+              {fail || (
+                <p role="alert">
+                  {dash.error instanceof InvalidResponseError ||
+                  dash.error instanceof SyntaxError
+                    ? "Не удалось прочитать данные бюджета. Проверьте, что сервер и веб-приложение обновлены вместе."
+                    : dash.error instanceof ApiError
+                      ? dash.error.message
+                      : "Нет подключения к серверу"}
+                </p>
+              )}
               {primary("Повторить", () => dash.refetch())}
             </>
           )}
@@ -636,6 +699,19 @@ function App() {
   const d = data,
     b = d.book,
     plan = d.plan;
+  const refreshNotice = refreshFailed && (
+    <p role="alert">
+      Не удалось обновить бюджет. Показаны последние загруженные данные.{" "}
+      <button
+        type="button"
+        className="outline"
+        disabled={dash.isFetching}
+        onClick={() => dash.refetch()}
+      >
+        Повторить
+      </button>
+    </p>
+  );
   const planFields = (p: Plan) => (
     <>
       {p.items.map((i) => (
@@ -743,6 +819,14 @@ function App() {
       {line("Сверх плана", v.free)}
     </div>
   );
+  const quick = phase === -1;
+  const changePhase = (next: number) => {
+    draftVersion.current++;
+    show(undefined);
+    err("");
+    setPhase(next);
+    window.scrollTo(0, 0);
+  };
   if (d.setup)
     return shell(
       <main className="welcome">
@@ -751,140 +835,195 @@ function App() {
           onSubmit={(e) => {
             e.preventDefault();
             if (phase === 0) {
-              setPhase(1);
+              changePhase(1);
               return;
             }
             action(async () => {
-              const start = f.start || today;
-              const schedules = makePlan(plan);
+              if (quick && !f.t?.toString().trim())
+                throw Error(
+                  "Введите остаток на карте. Для пустого счёта укажите 0.",
+                );
+              const start = quick ? today : f.start || today;
+              const schedules = quick ? { ...plan } : makePlan(plan);
               const accounts = [
                 ["t", "Основная карта", "card"],
                 ...(!f.partial ? [["s", "Вторая карта", "card"]] : []),
                 ["save", "Накопительный счёт", "saving"],
                 ["cash", "Наличные", "cash"],
-              ].map(([id, name, kind]) => {
-                const opening = f[id] ? cents(input(f, id)) : null;
-                return {
-                  id,
-                  name,
-                  kind,
-                  date: start,
-                  opening,
-                  checked: opening == null ? null : start,
-                  bank_balance: opening,
-                };
-              });
+              ]
+                .filter(([id]) => !quick || id === "t")
+                .map(([id, name, kind]) => {
+                  const opening = f[id] ? cents(input(f, id)) : null;
+                  return {
+                    id,
+                    name,
+                    kind,
+                    date: start,
+                    opening,
+                    checked: opening == null ? null : start,
+                    bank_balance: opening,
+                  };
+                });
               const first_plan = {
                 ...schedules,
                 limits_since: start,
                 items: schedules.items.map((i) => ({
                   ...i,
-                  status: f["done." + i.id] ? "included" : "open",
+                  status: !quick && f["done." + i.id] ? "included" : "open",
                 })),
               };
               schedules.limits = Object.fromEntries(
                 Object.entries(schedules.limits).map(([k, n]) => [
                   k,
-                  f["full." + k] ? cents(input(f, "full." + k)) : n,
+                  !quick && f["full." + k] ? cents(input(f, "full." + k)) : n,
                 ]),
               );
               const data = {
                 start,
                 accounts,
-                zone: f.zone || "Europe/Moscow",
-                partial: !!f.partial,
+                zone: quick ? "Europe/Moscow" : f.zone || "Europe/Moscow",
+                partial: !quick && !!f.partial,
                 schedules,
                 first_plan,
                 reserve: cents(f.reserve),
               };
               if (!preview)
-                return show(
-                  await api<Preview>(
-                    "setup/preview?month=" + start.slice(0, 7),
-                    { version: d.version, data },
-                  ),
-                );
+                return previewData("setup/preview", data, start.slice(0, 7));
               await write("setup", data);
             });
           }}
         >
           <div className="cover">
-            <div className="logo">Catyq</div>
+            <Logo />
             {artwork(0)}
           </div>
-          <div className="steps">
-            {["Счета", "Бюджет"].map((x, i) => (
+          {refreshNotice}
+          {quick ? (
+            <div className="quick-start">
+              <h2>Начнём с одной карты</h2>
+              <p>
+                Введите остаток на сегодня, {fmt(today)} по Москве. Доходы и
+                платежи можно добавить позже в «Плане».
+              </p>
+              {field("t", "Основная карта ₽", "text", true, "0,00")}
+              {field(
+                "reserve",
+                "Оставить в резерве ₽",
+                "text",
+                false,
+                "Необязательно",
+              )}
+              <small>
+                Резерв останется на карте, но не войдёт в лимит трат.
+              </small>
+              {preview?.day_budget && (
+                <div className="start-preview" aria-live="polite">
+                  <span>Лимит на сегодня</span>
+                  <em>{cash(preview.day_budget.remaining)}</em>
+                  <span>
+                    Доступно на {preview.day_budget.days} дн. ·{" "}
+                    {cash(preview.day_budget.available)}
+                  </span>
+                  {preview.day_budget.available < 0 && (
+                    <strong>Резерв больше остатка на карте</strong>
+                  )}
+                </div>
+              )}
+              {primary(preview ? "Создать бюджет" : "Рассчитать лимит")}
               <button
                 type="button"
-                key={x}
-                aria-current={i === phase ? "step" : undefined}
-                onClick={() => {
-                  setPhase(i);
-                  window.scrollTo(0, 0);
-                }}
+                className="setup-mode"
+                onClick={() => changePhase(0)}
               >
-                {i + 1}. {x}
+                Подробная настройка <ChevronRight size={17} />
               </button>
-            ))}
-          </div>
-          {phase === 0 ? (
-            <>
-              <h2>Остатки на дату сверки</h2>
-              <p>
-                Введите суммы из банка. Ноль означает пустой счёт. Неизвестный
-                остаток оставьте пустым.
-              </p>
-              <div className="pair">
-                {field("start", "Дата сверки", "date", true)}
-                {field("zone", "Часовой пояс", "text", false, "Europe/Moscow")}
-              </div>
-              {toggle("partial", "Только основная карта")}
-              <div className="pair">
-                {field("t", "Основная карта ₽")}
-                {!f.partial && field("s", "Вторая карта ₽")}
-              </div>
-              <div className="pair">
-                {field("save", "Накопительный счёт ₽")}
-                {field("cash", "Наличные ₽")}
-              </div>
-              {field("reserve", "Оставить в резерве ₽")}
-              <small>
-                Эту сумму Catyq исключит из повседневных расходов. Резерв
-                сохранится в следующем месяце.
-              </small>
-              {primary("Перейти к бюджету →", () => {
-                setPhase(1);
-                window.scrollTo(0, 0);
-              })}
-            </>
+              <small>Другие счета, зарплата, платежи и часовой пояс</small>
+            </div>
           ) : (
             <>
-              <h2>План на первый месяц</h2>
-              <p>
-                Проверьте прошедшие платежи и поступления. Галочки действуют
-                только в первом месяце. Пустая сумма не влияет на прогноз.
-              </p>
-              {planFields(plan)}
-              {preview && (
+              <button
+                type="button"
+                className="setup-mode"
+                onClick={() => changePhase(-1)}
+              >
+                <ChevronLeft size={17} />
+                Быстрый старт
+              </button>
+              <div className="steps">
+                {["Счета", "Бюджет"].map((x, i) => (
+                  <button
+                    type="button"
+                    key={x}
+                    aria-current={i === phase ? "step" : undefined}
+                    onClick={() => changePhase(i)}
+                  >
+                    {i + 1}. {x}
+                  </button>
+                ))}
+              </div>
+              {phase === 0 ? (
                 <>
-                  <h3>Проверьте остатки</h3>
-                  {preview.balances?.map((a) =>
-                    line(
-                      (
-                        {
-                          t: "Основная карта",
-                          s: "Вторая карта",
-                          save: "Накопительный счёт",
-                          cash: "Наличные",
-                        } as Record<string, string>
-                      )[a.id],
-                      a.balance,
-                    ),
+                  <h2>Остатки на дату сверки</h2>
+                  <p>
+                    Введите суммы из банка. Ноль означает пустой счёт.
+                    Неизвестный остаток оставьте пустым.
+                  </p>
+                  <div className="pair">
+                    {field("start", "Дата сверки", "date", true)}
+                    {field(
+                      "zone",
+                      "Часовой пояс",
+                      "text",
+                      false,
+                      "Europe/Moscow",
+                    )}
+                  </div>
+                  {toggle("partial", "Только основная карта")}
+                  <div className="pair">
+                    {field("t", "Основная карта ₽")}
+                    {!f.partial && field("s", "Вторая карта ₽")}
+                  </div>
+                  <div className="pair">
+                    {field("save", "Накопительный счёт ₽")}
+                    {field("cash", "Наличные ₽")}
+                  </div>
+                  {field("reserve", "Оставить в резерве ₽")}
+                  <small>
+                    Эту сумму Catyq исключит из повседневных расходов. Резерв
+                    сохранится в следующем месяце.
+                  </small>
+                  {primary("Перейти к бюджету →")}
+                </>
+              ) : (
+                <>
+                  <h2>План на первый месяц</h2>
+                  <p>
+                    Проверьте прошедшие платежи и поступления. Галочки действуют
+                    только в первом месяце. Пустая сумма не влияет на прогноз.
+                  </p>
+                  {planFields(plan)}
+                  {preview && (
+                    <>
+                      <h3>Проверьте остатки</h3>
+                      {preview.balances?.map((a) =>
+                        line(
+                          (
+                            {
+                              t: "Основная карта",
+                              s: "Вторая карта",
+                              save: "Накопительный счёт",
+                              cash: "Наличные",
+                            } as Record<string, string>
+                          )[a.id],
+                          a.balance,
+                        ),
+                      )}
+                      {resultLines(preview)}
+                    </>
                   )}
-                  {resultLines(preview)}
+                  {primary(preview ? "Создать бюджет" : "Проверить расчёт")}
                 </>
               )}
-              {primary(preview ? "Создать бюджет" : "Проверить расчёт")}
             </>
           )}
           {fail}
@@ -893,7 +1032,7 @@ function App() {
     );
   const season = Math.floor((+today.slice(5, 7) % 12) / 3),
     time =
-      d.hour < 6 || d.hour >= 22 ? 3 : d.hour < 10 ? 0 : d.hour < 18 ? 2 : 1;
+      d.hour < 6 || d.hour >= 22 ? 3 : d.hour < 10 ? 0 : d.hour < 18 ? 1 : 2;
   const src = (k: number, s = season, t = time) =>
     "/" + (art ? "m" + k : "c" + k + s + t) + ".webp";
   const mood = hidden || d.stale ? 0 : (reaction ?? d.mood);
@@ -969,6 +1108,15 @@ function App() {
       account: card,
       ...b.profiles?.[card + ":Основной"],
     });
+  const importStatus = [
+    b.partial && "Только основная карта",
+    d.last_import
+      ? "Импорт " +
+        fmt(d.last_import.slice(0, 10), { day: "numeric", month: "short" })
+      : "Выписка не загружена",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const calc = () => open("Как посчитано");
   const category = (c: Category) =>
     row(
@@ -1158,13 +1306,6 @@ function App() {
     cover: "",
     date: day || defaultDate,
   });
-  const previewData = async (path: string, data: unknown) =>
-    show(
-      await api<Preview>(path + "?month=" + m, {
-        version: revision.current,
-        data,
-      }),
-    );
   const routeData = () => ({
     lines: (f.lines ?? []).map((l) => ({
       ...l,
@@ -1173,7 +1314,10 @@ function App() {
       amount: cents(l.amount),
     })),
   });
+  // Closed months have a frozen set of balances, while the account list is live.
+  const balances = new Map(d.balances.map((a) => [a.id, a.balance]));
   const controls = {
+    balance: (id: string) => balances.get(id),
     cash,
     fmt,
     monthName,
@@ -1202,117 +1346,111 @@ function App() {
     <>
       <div className="layout">
         <aside>
-          <div className="logo">Catyq</div>
-          <nav>
-            {titles.map((s, i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={i}
-                  aria-current={tab === i ? "page" : undefined}
-                  onClick={() => nav(i)}
-                >
-                  <Icon />
-                  {s}
-                </button>
-              );
-            })}
-          </nav>
-          <div className="appearance">{styleSwitch}</div>
-          <button onClick={() => logout()}>
-            <LogOut /> Выйти
-          </button>
-        </aside>
-        <main>
-          <header>
-            <h1>
-              {tab === 0 ? (
-                <>
-                  <span className="mobile logo">Catyq</span>
-                  <span className="desktop">Сегодня</span>
-                </>
-              ) : (
-                titles[tab]
-              )}
-            </h1>
-            <div className="desktop">{monthPicker}</div>
-            <button className="import desktop" onClick={openImport}>
-              <Upload size={19} />
-              Выписка
-            </button>
+          <div className="topbar">
+            <Logo />
             <button
-              className="square desktop"
-              title="Тема"
-              onClick={() => paint(dark ? "light" : "dark")}
+              className="month-toggle mobile"
+              popoverTarget="pick-month"
+              aria-label={"Выбрать месяц · " + monthName(m)}
             >
-              {dark ? <Sun /> : <Moon />}
+              {currentMonth ? fmt(m + "-01", { month: "long" }) : monthName(m)}{" "}
+              <ChevronDown size={15} />
             </button>
-            <button
-              className="square"
-              title="Приватность"
-              onClick={() => hide(hidden ? "off" : "on")}
-            >
-              {hidden ? <EyeOff /> : <Eye />}
-            </button>
-            <button
-              disabled={plan.closed}
-              className="square add"
-              title={
-                plan.closed
-                  ? "Сначала откройте месяц для пересмотра"
-                  : "Новая операция"
-              }
-              onClick={() => tx()}
-            >
-              <Plus />
-              <span className="desktop">Операция</span>
-            </button>
-          </header>
-          <div className="mobile">
-            <div className="pair">
+            <div popover="auto" id="pick-month">
               {monthPicker}
-              <button onClick={openImport}>
-                <Upload size={17} /> Выписка
+              <button
+                className="line"
+                onClick={(e) => {
+                  e.currentTarget.parentElement?.hidePopover();
+                  openImport();
+                }}
+              >
+                <Upload size={18} /> Выписка
+              </button>
+            </div>
+            <nav aria-label="Разделы">
+              {titles.map((s, i) => {
+                const Icon = icons[i];
+                return (
+                  <button
+                    key={i}
+                    aria-current={tab === i ? "page" : undefined}
+                    onClick={() => nav(i)}
+                  >
+                    <Icon />
+                    {s}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="appearance">{styleSwitch}</div>
+            <div className="quick-actions">
+              <button
+                className="square desktop"
+                title="Тема"
+                onClick={() => paint(dark ? "light" : "dark")}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </button>
+              <button
+                className="square"
+                title="Приватность"
+                onClick={() => hide(hidden ? "off" : "on")}
+              >
+                {hidden ? <EyeOff /> : <Eye />}
+              </button>
+              {tab === 0 && (
+                <div className="bankstrip">
+                  <button
+                    className="square bell"
+                    aria-label={
+                      hidden || !alertCount
+                        ? "Уведомления"
+                        : "Уведомления · " + alertCount
+                    }
+                    onClick={() => open("Уведомления")}
+                  >
+                    <Bell size={21} />
+                    {!hidden && !!alertCount && <i />}
+                  </button>
+                </div>
+              )}
+              <button
+                disabled={plan.closed}
+                className="square add"
+                title={
+                  plan.closed
+                    ? "Сначала откройте месяц для пересмотра"
+                    : "Новая операция"
+                }
+                onClick={() => tx()}
+              >
+                <Plus />
+                <span className="desktop">Операция</span>
               </button>
             </div>
           </div>
+        </aside>
+        <main>
+          <header className={tab === 0 ? "desktop" : ""}>
+            <h1>{titles[tab]}</h1>
+            <div className="desktop">{monthPicker}</div>
+            <button className="import desktop" onClick={openImport}>
+              <Upload size={18} /> Выписка
+              {tab === 0 && <span>{importStatus}</span>}
+            </button>
+          </header>
+          {!modal && refreshNotice}
           {plan.closed && (
             <button className="notice" onClick={() => open("Сверка месяца")}>
               Месяц закрыт · {d.as_of && fmt(d.as_of)} · Пересмотреть{" "}
               <ChevronRight />
             </button>
           )}
-          {tab === 0 && (
-            <div className="bankstrip">
-              <button className="freshness" onClick={openImport}>
-                {b.partial && "Только основная карта · "}
-                {d.last_import
-                  ? "Импорт " +
-                    fmt(d.last_import.slice(0, 10), {
-                      day: "numeric",
-                      month: "short",
-                    })
-                  : "Выписка не загружена"}
-                {d.stale && " · Данные устарели"}
-              </button>
-              {accounts
-                .filter((a) => a.kind === "card" && a.checked)
-                .map((a) => (
-                  <button
-                    className="desktop"
-                    key={a.id}
-                    onClick={() => accountEdit(a)}
-                  >
-                    {a.name} · сверено {fmt(a.checked)}
-                  </button>
-                ))}
-              <button
-                aria-label="Уведомления"
-                onClick={() => open("Уведомления")}
-              >
-                <Bell size={17} /> {hidden ? "" : d.alerts?.length}
-              </button>
-            </div>
+          {tab === 0 && d.stale && (
+            <button className="notice stale-notice" onClick={openImport}>
+              Данные устарели · Обновить выписку <ChevronRight size={16} />
+            </button>
           )}
           {(tab === 1 || tab === 4) && partialNotice}
           {tab === 0 && (
@@ -1328,8 +1466,6 @@ function App() {
                 headline,
                 hidden,
 
-                time,
-                season,
                 gallery,
                 moods,
                 mood,
@@ -1443,6 +1579,13 @@ function App() {
               }}
             />
           )}
+          <div className="mobile">
+            <div className="pair">
+              <button onClick={openImport}>
+                <Upload size={17} /> Выписка · {importStatus}
+              </button>
+            </div>
+          </div>
         </main>
       </div>
       <datalist id="categories">
@@ -1480,6 +1623,7 @@ function App() {
             <X />
           </button>
         </header>
+        {modal && refreshNotice}
         {hidden && !["Реакции маскота"].includes(modal) ? (
           primary("Показать суммы", () => hide("off"))
         ) : (
@@ -1566,6 +1710,8 @@ function App() {
                       ],
                     });
                   case "Маршрут":
+                    if (!preview)
+                      return previewData("routes/preview", routeData());
                     return write("routes", routeData());
                   case "Повторение":
                     return write("schedules", {
@@ -1625,7 +1771,9 @@ function App() {
                       nav(1);
                       return;
                     }
-                    setBatch(await upload(f, pdfImport));
+                    const version = draftVersion.current;
+                    const result = await upload(f, pdfImport);
+                    if (version === draftVersion.current) setBatch(result);
                     return;
                   }
                 }
@@ -1671,8 +1819,8 @@ function App() {
                 ) : (
                   <>
                     {line("Всего на счетах", d.total, () => open("Счета"))}
-                    {accounts.map((a, i) =>
-                      line(a.name, cash(d.balances[i]?.balance), () =>
+                    {accounts.map((a) =>
+                      line(a.name, cash(controls.balance(a.id)), () =>
                         accountEdit(a),
                       ),
                     )}
@@ -2264,7 +2412,7 @@ function App() {
                     reserve: amount(b.reserve),
                   }),
                 )}
-                {accounts.map((a, i) =>
+                {accounts.map((a) =>
                   row(
                     a.id,
                     Wallet,
@@ -2272,7 +2420,7 @@ function App() {
                     a.checked
                       ? "Сверка · " + fmt(a.checked)
                       : "Уточнить остаток",
-                    d.balances[i].balance,
+                    controls.balance(a.id),
                     () => accountEdit(a),
                   ),
                 )}
@@ -2284,15 +2432,20 @@ function App() {
             )}
             {modal === "Уведомления" && (
               <>
+                <PaymentAlerts
+                  due={due}
+                  controls={controls}
+                  visit={visit}
+                  enabled={reminderMode === "on"}
+                  toggle={toggleReminders}
+                />
                 {d.alerts.length ? (
                   <ul className="alert-list">
                     {d.alerts.map((v: string, i: number) => (
                       <li key={i}>{v}</li>
                     ))}
                   </ul>
-                ) : (
-                  <p>Новых уведомлений нет</p>
-                )}
+                ) : null}
                 {line("Категории и уведомления", "", () =>
                   open("Настройки бюджета", {
                     ...prefs,
@@ -2508,11 +2661,7 @@ function App() {
                     cash(x.before) + " → " + cash(x.after),
                   ),
                 )}
-                {preview
-                  ? submit("Сохранить маршрут")
-                  : primary("Рассчитать остаток", () =>
-                      action(() => previewData("routes/preview", routeData())),
-                    )}
+                {submit(preview ? "Сохранить маршрут" : "Рассчитать остаток")}
               </>
             )}
             {modal === "Правила" && (
@@ -2679,83 +2828,17 @@ function App() {
               </>
             )}
             {modal === "Отчёты" && (
-              <>
-                {partialNotice}
-                {m >= "2026-12" !== compare >= "2026-12" && (
-                  <p>
-                    С декабря 2026 года расходы на жильё и продукты относятся к
-                    самостоятельной жизни.
-                  </p>
-                )}
-
-                <label>
-                  Сравнить с периодом
-                  {cutoff ? " по " + Number(cutoff) + " число" : ""}
-                  <input
-                    type="month"
-                    value={compare}
-                    onChange={(e) => setCompare(e.target.value)}
-                  />
-                </label>
-                {other.isError && <p>Период недоступен</p>}
-                {other.isLoading && <p>Загрузка…</p>}
-                {other.data && (
-                  <div className="report">
-                    <div>
-                      <strong>Показатель</strong>
-                      <strong>{monthName(m)}</strong>
-                      <strong>{monthName(compare)}</strong>
-                      <strong>Разница</strong>
-                    </div>
-                    {Object.entries({
-                      received: "Получено",
-                      gross: "Расходы",
-                      average: "Средний чек",
-                      result: "Итог",
-                      saved: "Накопления",
-                    }).map(([name, v]) => {
-                      const k = name as
-                        "received" | "gross" | "average" | "result" | "saved";
-                      return (
-                        <div key={k}>
-                          <span>{v}</span>
-                          <b>{cash(d[k])}</b>
-                          <span>{cash(other.data[k])}</span>
-                          <span>{cash(d[k] - other.data[k])}</span>
-                        </div>
-                      );
-                    })}
-                    {[
-                      ...new Set([
-                        ...Object.keys(d.spent),
-                        ...Object.keys(other.data.spent),
-                      ]),
-                    ].map((k) => (
-                      <button
-                        type="button"
-                        key={k}
-                        onClick={() => {
-                          close();
-                          listing(k);
-                        }}
-                      >
-                        <span>{k}</span>
-                        <b>{cash(d.spent[k] || 0)}</b>
-                        <span>{cash(other.data.spent[k] || 0)}</span>
-                        <span>
-                          {cash((d.spent[k] || 0) - (other.data.spent[k] || 0))}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <h3>Крупные покупки</h3>
-                {rows
-                  .filter((t) => t.kind === "expense")
-                  .sort((a, b) => a.amount - b.amount)
-                  .slice(0, 5)
-                  .map((t) => line(t.name, t.amount, () => tx(t)))}
-              </>
+              <Analytics
+                key={m}
+                d={d}
+                previous={shift(m, -1)}
+                controls={controls}
+                selectCategory={(k) => {
+                  close();
+                  listing(k);
+                }}
+                edit={tx}
+              />
             )}
             {modal === "Реакции маскота" && (
               <>

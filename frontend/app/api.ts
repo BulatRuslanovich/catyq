@@ -22,6 +22,8 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export class InvalidResponseError extends Error {}
+export class NetworkError extends Error {}
 
 export async function api<T = unknown>(
   path: string,
@@ -34,6 +36,13 @@ export async function api<T = unknown>(
     cache: "no-store",
     headers: { "X-Catyq": "1", ...(key ? { "Idempotency-Key": key } : {}) },
     body: body instanceof File ? body : JSON.stringify(body),
+  }).catch((error) => {
+    if (error instanceof TypeError)
+      throw new NetworkError(
+        "Нет подключения к серверу. Проверьте связь и повторите попытку.",
+        { cause: error },
+      );
+    throw error;
   });
   if (!r.ok) {
     const error = errorBody.safeParse(await r.json().catch(() => null)).data;
@@ -52,7 +61,8 @@ export async function api<T = unknown>(
 
 function decode<T>(schema: z.ZodType<T>, value: unknown) {
   const result = schema.safeParse(value);
-  if (!result.success) throw Error("Некорректный ответ сервера");
+  if (!result.success)
+    throw new InvalidResponseError("Некорректный ответ сервера");
   return result.data;
 }
 

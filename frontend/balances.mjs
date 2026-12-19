@@ -19,6 +19,7 @@ try {
   await page.goto(url.origin);
   await field("Пароль владельца").fill(password);
   await press("Войти");
+  await press("Подробная настройка");
   await field("Основная карта ₽").fill("502");
   await field("Вторая карта ₽").fill("0");
   await field("Накопительный счёт ₽").fill("100500");

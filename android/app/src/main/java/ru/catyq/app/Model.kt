@@ -27,7 +27,13 @@ class Model(val app: Application) : AndroidViewModel(app) {
         app.settings.data.stateIn(viewModelScope, SharingStarted.Eagerly, emptyPreferences())
 
     fun setting(k: String, v: Boolean) {
-        viewModelScope.launch { app.settings.edit { it[booleanPreferencesKey(k)] = v } }
+        viewModelScope.launch {
+            val prefs = app.settings.edit { it[booleanPreferencesKey(k)] = v }
+            if (k == "bill" || k == "stale") {
+                if (!v) cancelReminder(app, k)
+                state.value?.raw?.takeIf { it.has("server_date") }?.let { reminders(app, it, prefs) }
+            }
+        }
     }
 
     private val session = SessionManager(vault, ::clear)
@@ -58,8 +64,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    suspend fun report(month: String, days: String) =
-        session.call("reports?month=$month&days=$days")
+    internal suspend fun comparison(month: String, other: String) =
+        ApiContract.comparison(session.call("reports/comparison?month=$month&compare=$other").toString())
 
     suspend fun importDiff(id: String, choices: JSONObject) =
         session.call("imports/$id/preview", obj("version" to editingVersion, "data" to choices))
@@ -139,8 +145,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
         val d = current.raw
         state.value = current
         offline.value = false
+        if (!d.optBoolean("setup")) reminders(app, d, app.settings.data.first())
         if (d.text("month") != d.text("server_date").take(7)) return
-        if (!d.optBoolean("setup")) reminders(app, d, settings.value)
         if (settings.value[booleanPreferencesKey("lock")] == true && !d.optBoolean("setup")) {
             val s = obj("timestamp" to java.time.LocalDateTime.now().withNano(0).toString())
             for (k in listOf("daily", "free", "today", "days", "available")) s.put(k, d.get(k))
@@ -180,7 +186,10 @@ class Model(val app: Application) : AndroidViewModel(app) {
             celebration.value = null
         }
 
-    fun export(uri: Uri, format: String) = task { session.export(app, uri, format) }
+    fun export(uri: Uri, format: String, month: String = "") = task {
+        session.export(app, uri, format, month)
+        android.widget.Toast.makeText(app, "Файл сохранён", android.widget.Toast.LENGTH_SHORT).show()
+    }
 
     fun upload(account: String, totals: JSONObject) = task {
         val uri = file.value ?: return@task

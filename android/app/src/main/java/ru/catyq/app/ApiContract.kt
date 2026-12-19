@@ -24,6 +24,39 @@ internal object ApiContract {
         }
     }
 
+    @Serializable
+    data class SpendingPeriod(
+        val month: String,
+        val daily: List<Long>,
+        val activity: Boolean,
+        val partial: Boolean,
+        val gross: Long,
+        val received: Long,
+        val average: Long,
+        val result: Long,
+        val saved: Long,
+        val spent: Map<String, Long>,
+        val merchants: List<Merchant> = emptyList(),
+    ) {
+        init {
+            require(daily.size in 1..31 && daily.sum() == gross)
+        }
+    }
+
+    @Serializable
+    data class Merchant(val name: String, val amount: Long, val count: Int)
+
+    @Serializable
+    data class CapitalPoint(val month: String, val date: String, val total: Long, val capital: Long, val partial: Boolean)
+
+    @Serializable
+    data class Comparison(val selected: SpendingPeriod, val comparison: SpendingPeriod, val history: List<CapitalPoint> = emptyList())
+
+    @Serializable
+    data class Upcoming(val name: String, val id: String, val date: String, val days: Int, val left: Long)
+
+    fun comparison(raw: String) = decode<Comparison>(raw)
+
     @Serializable data class ErrorBody(val code: Int, val field: String, val message: String)
 
     @Serializable
@@ -211,6 +244,7 @@ internal object ApiContract {
         val categories: List<Category>? = null,
         val balances: List<Balance>? = null,
         val alerts: List<String>? = null,
+        val upcoming: List<Upcoming> = emptyList(),
         val projection: List<Long>? = null,
     ) {
         init {

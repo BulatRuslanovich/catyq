@@ -93,13 +93,13 @@ export function More({
             reserve: amount(d.book.reserve),
           }),
         )}
-        {accounts.map((a, i) =>
+        {accounts.map((a) =>
           row(
             a.id,
             Wallet,
             a.name,
             a.checked ? "Сверка · " + fmt(a.checked) : "Нет сверки",
-            cash(d.balances[i].balance),
+            cash(controls.balance(a.id)),
             () =>
               open("Счёт", {
                 ...a,

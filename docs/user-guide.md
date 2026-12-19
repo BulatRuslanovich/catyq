@@ -4,6 +4,10 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 
 ## First month
 
+For a quick start, enter the balance on your main card. Enter 0 for an empty card. Optionally add an amount to keep in reserve. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. You can add income and payments later in **План**.
+
+Choose **Подробная настройка** to set a different start date or time zone, include more accounts or fill in the monthly plan before you start.
+
 1. Choose **Дата сверки** and enter each balance as it appears now, including cash and savings. Enter 0 for a known zero. Leave unknown balances blank. Only known balances contribute to the displayed totals. If the first day is after the first of the month, reports indicate partial coverage.
 2. Enter **Оставить в резерве** once for the whole budget. It carries forward until you change it. Allocations to goals describe how you intend to use the reserve. Review any difference under **Как посчитано**. Your monthly savings target tracks planned transfers separately.
 3. Enter each salary payment separately. The suggested dates are the 4th and 18th. Set the scholarship date and amount separately. Mark income received before you started as **Уже входит в остаток**. For bills such as internet, use **Уже оплачено до начала учёта**. These choices apply to this month only and create no transactions.
@@ -16,9 +20,27 @@ Open **Ещё → Счета → Сверить счета и резерв**. Ch
 
 Transfer between your own accounts by choosing **Перевод** and the destination. If both statements have already been imported, link the two sides. The combined balance, reserve and daily allowance stay the same.
 
+## Compare spending
+
+Open **Ещё → Отчёты** or expand **Расходы** on **Сегодня** and choose **Аналитика расходов**. The report compares the selected month with the previous month by default. Change the comparison month in the report. When either month is current, both periods run from day one through the same day, capped at the end of the shorter month. Two past months include all days. Check the coverage notice if you started recording partway through a month.
+
+Choose **Итого** for cumulative spending or **По дням** for daily amounts. Select a day to see both figures. **Календарь** highlights the selected month's busiest spending days. Refunds reduce spending on the day they arrive. Teal marks days when refunds exceeded purchases. Transfers between accounts do not count as spending. Below the chart you can compare categories and review the largest purchases.
+
+**Места покупок** ranks up to ten transaction descriptions by net spending in the selected comparison period. Catyq ignores differences in case and extra spaces. Refunds reduce the original merchant's total. The count includes purchases only. Different descriptions can represent the same business.
+
+**Динамика капитала** shows up to twelve months of actual balances. Choose a month to inspect the total across all known accounts and the portion in savings. The total includes the reserve and does not subtract loans. The chart skips months without known balances. It uses saved balances for closed months and today's balance for the current month.
+
+Choose **Скачать PDF** on the web or **Сохранить отчёт за месяц** on Android. The one-page report covers the selected calendar month through today, independent of the comparison dates. It includes daily spending, the five largest categories and merchants, and balance history. The saved file contains financial details.
+
+## Payment reminders
+
+Open the bell on **Сегодня** to review unpaid amounts due today and in the next three days. Select a payment to check the plan. Payment dates use the budget time zone. Items without a date, income, closed items and fully paid bills stay out of reminders.
+
+On the web, enable **Напоминания в браузере** in the bell menu and allow notifications. A supported browser can show a reminder once a day while the app is open. On Android enable **Ещё → Напоминания → Предстоящие платежи**. Catyq schedules reminders for around 10 a.m. on the day before payment and the due date. Android may delay delivery. The phone uses the next 30 days from the last sync. Open the app after editing the budget elsewhere to refresh the schedule. System notifications omit amounts and merchant names.
+
 ## Daily spending
 
-**Осталось на сегодня** shows how much you can still spend today. Tap **Как посчитано** to review each account, bill, expected deposit and purchase. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
+**Осталось на сегодня** shows how much you can still spend today. Tap the amount to review each account, bill, expected deposit and purchase. Expand **На счетах** to see how much is on cards, in savings and in reserve. Expand **До зарплаты** or **До конца месяца** for the forecast and **По дням**. On a phone, tap the month at the top of **Сегодня** to change months or import a statement. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
 
 1. Catyq totals known balances, including savings and cash. It sets aside the global reserve once and deducts unpaid bills through the day before the next salary or advance. Unpaid bills in earlier saved open months also count. **Доступно сейчас** excludes expected income.
 2. The forecast adds other dated receipts, including scholarships. The next salary itself stays out. If a salary is due today or late, confirm its receipt or move it. Overdue income stays out. Without a future payday Catyq temporarily uses the last day of the month.

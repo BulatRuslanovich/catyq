@@ -21,18 +21,15 @@ try {
   };
   const first = await dash();
   expect(first.setup).toBe(true);
-  const start = first.month + "-01";
-  await write("setup", {
-    version: first.version,
-    data: {
-      zone: "Europe/Moscow",
-      start,
-      accounts: [
-        { id: "t", name: "Test", kind: "card", opening: 100000, date: start },
-      ],
-      schedules: { items: [], limits: { Продукты: 20000 }, target: 0 },
-    },
-  });
+  await page.goto(new URL(endpoint).origin);
+  await page.getByLabel("Основная карта ₽").fill("1000");
+  await page.getByLabel("Оставить в резерве ₽").fill("100");
+  await page.getByText("Рассчитать лимит").click();
+  await expect(page.locator(".start-preview")).toContainText("900 ₽");
+  expect((await dash()).setup).toBe(true);
+  await page.getByText("Создать бюджет").click();
+  await expect(page.locator(".home")).toBeVisible();
+  expect((await dash()).book.accounts).toHaveLength(1);
   // First lose the receipt after Rust commits. Then interrupt a different
   // purchase before it reaches Rust, so the browser must replay it once.
   const opening = (await dash()).day_budget;
@@ -97,8 +94,36 @@ try {
   page.once("dialog", async (dialog)=>dialog.accept());
   await remove.getByText("Удалить операцию").click();
   await checkSpent(3542);
+  const split = await editFirst();
+  await split.getByText("Чек и накопления").click();
+  await split.getByLabel("Разделить чек").check();
+  await split.getByLabel("Первая часть ₽").fill("15");
+  await split.getByLabel("Категория остатка").fill("Быт");
+  await split.getByText("Сохранить", { exact: true }).click();
+  await checkSpent(3542);
+  expect((await dash()).spent).toMatchObject({ Продукты: 1500, Быт: 2042 });
+  const merge = await editFirst();
+  await merge.getByText("Чек и накопления").click();
+  await merge.getByLabel("Разделить чек").uncheck();
+  await merge.getByText("Сохранить", { exact: true }).click();
+  await checkSpent(3542);
+  expect((await dash()).spent).toEqual({ Продукты: 3542 });
+  await page.locator("nav button").nth(1).click();
+  await page.getByTitle("Повторить").click();
+  const copy = page.getByRole("dialog");
+  await expect(copy.getByLabel("Сумма ₽", { exact: true })).toHaveValue("35,42");
+  await copy.getByText("Добавить расход").click();
+  await checkSpent(7084);
+  const repeated = await dash();
+  expect(repeated.rows).toHaveLength(2);
+  expect(repeated.rows[0].id).not.toBe(repeated.rows[1].id);
+  await page.locator(".expenses summary").click();
+  await page.getByText("Аналитика расходов").click();
+  await expect(page.locator(".summary-stats em")).toHaveText("70,84 ₽");
+  await page.getByRole("button", { name: "Календарь", exact: true }).click();
+  await expect(page.locator(".heatmap button").last()).toHaveAccessibleName(/70,84/);
   console.log(
-    "PASS Chromium with real Rust API: loss after and before commit, two distinct expenses",
+    "PASS Chromium with real Rust API: quick start, lost responses, edit, delete, split, merge, repeat and analytics",
   );
 } finally {
   await browser.close();

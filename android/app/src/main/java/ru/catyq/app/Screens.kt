@@ -24,6 +24,7 @@ internal fun Screen(
     vm: Model,
     art: Boolean,
     open: Open,
+    navigate: (Int) -> Unit,
     pick: () -> Unit,
 ) {
     val settings by vm.settings.collectAsState()
@@ -40,21 +41,11 @@ internal fun Screen(
     fun missing(i: ApiContract.Item) =
         i.kind == "income" && i.overdue && i.status !in listOf("closed", "cancelled", "draft")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (page != 0 || period.toString() != current) {
+        if (page != 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton({ vm.selectMonth(period.minusMonths(1).toString()) }) { Text("‹ Назад") }
                 TextButton({ vm.selectMonth("") }) { Text(period.toString()) }
                 TextButton({ vm.selectMonth(period.plusMonths(1).toString()) }) { Text("Далее ›") }
-            }
-        }
-        if (page == 0) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Heading(dateLabel(d.today))
-                TextButton(pick) { Text("↑ Выписка") }
             }
         }
         if (page == 2) {
@@ -101,60 +92,38 @@ internal fun Screen(
             )
                 vm.claim()
         }
-        if (page < 4)
-            Hero(
-                d,
-                page,
-                !flag("hide"),
-                art,
-                reaction,
-                !flag("static") && !d.stale,
-                { open("Расчёт", obj()) },
-                { open("Маскот", obj()) },
-            )
+        if (page < 4) {
+            @Composable
+            fun scene() =
+                Hero(
+                    d,
+                    page,
+                    !flag("hide"),
+                    art,
+                    reaction,
+                    !flag("static") && !d.stale,
+                    { open("Расчёт", obj()) },
+                    { open("Маскот", obj()) },
+                )
+            if (page == 0) {
+                if (d.stale) Line("Данные устарели", "Обновить", click = pick)
+                DashboardCard(hero = true) {
+                    scene()
+                    d.dayBudget?.let { DayMeter(it, open) }
+                }
+            } else scene()
+        }
         when (page) {
             0 -> {
-                DaySummary(d, vm, open)
-                if (book.partial) Caption("Неполное покрытие счетов")
-                Action("Запланировать") { open("Событие", obj()) }
-                Section("За месяц")
-                Line("Сверх плана", amount(requireNotNull(d.free))) { open("Расчёт", obj()) }
-                Section("Расходы")
-                d.categories.orEmpty().forEach { r ->
-                    Line(
-                        r.name,
-                        amount(r.spent),
-                        if (r.over > 0 && !hidden) "! Превышение " + amount(r.over)
-                        else "из " + amount(r.limit),
-                    ) {
-                        open("Категория", state.category(r.name))
-                    }
-                    if (!hidden) {
-                        val c = LocalContentColor.current
-                        Canvas(Modifier.fillMaxWidth().height(6.dp).border(1.dp, c)) {
-                            val width =
-                                size.width *
-                                    (r.used.toFloat() / r.limit.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            drawRect(
-                                c,
-                                size = androidx.compose.ui.geometry.Size(width, size.height),
-                            )
-                            if (manga) {
-                                var x = 0f
-                                while (x < width) {
-                                    drawLine(
-                                        Color.Gray,
-                                        androidx.compose.ui.geometry.Offset(x, size.height),
-                                        androidx.compose.ui.geometry.Offset(x + 6, 0f),
-                                        2f,
-                                    )
-                                    x += 10
-                                }
-                            }
-                        }
-                    }
+                DaySummary(d, vm, open, navigate)
+                MonthlySummary(state, open)
+                TextButton(pick, Modifier.fillMaxWidth()) {
+                    Text(
+                        if (book.partial) "Выписка · неполное покрытие счетов"
+                        else "Загрузить выписку"
+                    )
                 }
-                Line("Накопления", amount(d.saved), "Цель " + amount(d.target))
+                Spacer(Modifier.height(16.dp))
             }
             1 -> {
                 var search by rememberSaveable { mutableStateOf("") }
@@ -307,23 +276,31 @@ internal fun Screen(
                         if (flag("lock")) vm.vault.remove("snapshot")
                     }
                 }
+                var requested by rememberSaveable { mutableStateOf("") }
+                var denied by rememberSaveable { mutableStateOf(false) }
                 val permission =
                     androidx.activity.compose.rememberLauncherForActivityResult(
-                        androidx.activity.result.contract.ActivityResultContracts
-                            .RequestPermission()
-                    ) {
-                        vm.resume()
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        denied = !granted
+                        if (requested.isNotEmpty()) vm.setting(requested, granted)
+                        requested = ""
                     }
                 Section("Напоминания")
+                val allowed = vm.app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
                 for ((key, label) in
-                    listOf("bill" to "Платёж завтра", "stale" to "Обновление выписки")) {
-                    Line(label, if (flag(key)) "Вкл" else "Выкл") {
-                        vm.setting(key, !flag(key))
-                        if (!flag(key))
+                    listOf("bill" to "Предстоящие платежи", "stale" to "Обновление выписки")) {
+                    Line(label, if (flag(key) && allowed) "Вкл" else "Выкл") {
+                        if (allowed) vm.setting(key, !flag(key))
+                        else {
+                            requested = key
                             permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        else cancelReminder(vm.app, key)
+                        }
                     }
                 }
+                Caption("О платежах напомним накануне и в день оплаты около 10 утра по времени бюджета. План обновляется при синхронизации.")
+                if (denied && !allowed) Caption("Разрешите уведомления в настройках Android.")
                 Section("Счета")
                 Line("Сверить счета и резерв", amount(d.reserve)) { open("Сверка счетов", obj()) }
                 accounts.forEachIndexed { i, r ->
@@ -428,6 +405,25 @@ fun Sheet(
         }
     }
     when (s) {
+        "Уведомления" -> {
+            val alerts = d.getJSONArray("alerts")
+            val bills = d.list("upcoming").filter { it.getInt("days") <= 3 }
+            Section("Ближайшие платежи")
+            if (bills.isEmpty()) Caption("На сегодня и ближайшие три дня платежей нет.")
+            for (bill in bills) {
+                val date = bill.text("date")
+                val whenDue = when (bill.getInt("days")) {
+                    0 -> "Сегодня"
+                    1 -> "Завтра"
+                    else -> dateLabel(date)
+                }
+                Line(bill.text("name"), amount(bill.getLong("left")), whenDue) {
+                    vm.visit(date.take(7), bill.text("id"), open)
+                }
+            }
+            if (alerts.length() > 0) Section("Другие уведомления")
+            for (i in 0 until alerts.length()) Line(alerts.getString(i))
+        }
         "Сверка счетов" -> {
             val date = v("checkDate", d.text("server_date"))
             field("checkDate", "Дата сверки", date)
@@ -582,7 +578,7 @@ fun Sheet(
         }
         "Расчёт",
         "Отчёты" -> {
-            if (d.optBoolean("partial_month"))
+            if (s == "Расчёт" && d.optBoolean("partial_month"))
                 Caption("Неполный месяц · учтены записанные операции")
             if (s == "Расчёт") {
                 Line("Всего на счетах", amount(d.optLong("total"))) { open("Сверка счетов", obj()) }
@@ -622,49 +618,7 @@ fun Sheet(
                 }
                 Line("Прогноз по дням") { open("По дням", obj()) }
             }
-            if (s == "Отчёты") {
-                mapOf(
-                        "received" to "Получено",
-                        "gross" to "Расходы",
-                        "average" to "Средний чек",
-                        "result" to "Итог месяца",
-                    )
-                    .forEach { (key, title) -> Line(title, amount(d.optLong(key))) }
-                val period = YearMonth.parse(d.text("month"))
-                var compare by remember { mutableStateOf(period.minusMonths(1)) }
-                var other by remember { mutableStateOf<JSONObject?>(null) }
-                var failure by remember { mutableStateOf(false) }
-                val days =
-                    if (d.text("server_date").startsWith(d.text("month")))
-                        d.text("server_date").takeLast(2)
-                    else ""
-                LaunchedEffect(compare) {
-                    other = null
-                    failure = false
-                    try {
-                        other = vm.report(compare.toString(), days)
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        failure = true
-                    }
-                }
-                Section("Сравнить с " + compare.toString())
-                Row {
-                    TextButton({ compare = compare.minusMonths(1) }) { Text("‹ Месяц") }
-                    TextButton({ compare = compare.plusMonths(1) }) { Text("Месяц ›") }
-                }
-                if (failure) Caption("Нет данных")
-                other?.let { v ->
-                    if (days.isNotEmpty()) Caption("По " + days + " число")
-                    Line("Расходы", amount(v.optLong("gross")))
-                    Line("Изменение", amount(d.optLong("gross") - v.optLong("gross")))
-                    val a = d.getJSONObject("spent")
-                    val b = v.getJSONObject("spent")
-                    (a.keys().asSequence() + b.keys().asSequence()).distinct().forEach { k ->
-                        Line(k, amount(a.optLong(k)) + " / " + amount(b.optLong(k)))
-                    }
-                }
-            }
+            if (s == "Отчёты") SpendingAnalytics(d, vm, open)
         }
         "Маскот" -> {
             var season by remember { mutableStateOf("Зима") }
@@ -877,10 +831,14 @@ fun Sheet(
                         title = { Text("Удалить операцию?") },
                         text = { Text(r.text("name") + " · " + amount(r.optLong("amount"))) },
                         confirmButton = {
-                            TextButton(onClick = {
-                                confirmDelete = false
-                                vm.removeTransaction(id, close)
-                            }) { Text("Удалить") }
+                            TextButton(
+                                onClick = {
+                                    confirmDelete = false
+                                    vm.removeTransaction(id, close)
+                                }
+                            ) {
+                                Text("Удалить")
+                            }
                         },
                         dismissButton = {
                             TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }

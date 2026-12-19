@@ -14,6 +14,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -40,6 +41,29 @@ class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
     private var asking = false
 
+    private var pdfMonth: String? = null
+    private val pdfDestination = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val month = pdfMonth
+        pdfMonth = null
+        if (uri != null && month != null) lifecycleScope.launch {
+            snapshotFlow { unlocked }.first { it }
+            vm.busy.first { !it }
+            if (vm.state.value?.dashboard != null) vm.export(uri, "pdf", month)
+        }
+    }
+
+    fun saveReport(month: String) {
+        pdfMonth = month
+        pdfDestination.launch("catyq-$month.pdf")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pdfMonth", pdfMonth)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun receive(i: Intent) {
         vm.autoFile = i.action == Intent.ACTION_SEND
         if (vm.autoFile)
@@ -56,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pdfMonth = savedInstanceState?.getString("pdfMonth")
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (savedInstanceState == null) receive(intent)
         setContent {
@@ -157,7 +182,8 @@ fun Heading(s: String, modifier: Modifier = Modifier, size: Int = 18) {
         modifier,
         fontSize = size.sp,
         lineHeight = (size + 5).sp,
-        fontWeight = FontWeight.Black,
+        fontWeight = if (LocalManga.current) FontWeight.ExtraBold else FontWeight.Bold,
+        letterSpacing = (-.035f * size).sp,
         fontStyle = if (LocalManga.current || s == "Catyq") FontStyle.Italic else FontStyle.Normal,
     )
 }
@@ -174,26 +200,7 @@ fun Caption(s: String) {
 
 @Composable
 fun Section(s: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Heading(s)
-        Spacer(Modifier.width(10.dp))
-        val c = LocalContentColor.current
-        if (LocalManga.current)
-            Canvas(Modifier.weight(1f).height(14.dp)) {
-                var x = 0f
-                while (x < size.width) {
-                    var y = 0f
-                    while (y < size.height) {
-                        drawCircle(c.copy(alpha = .3f), .8.dp.toPx(), Offset(x, y))
-                        y += 4.dp.toPx()
-                    }
-                    x += 4.dp.toPx()
-                }
-            }
-    }
+    Heading(s, Modifier.padding(top = 18.dp, bottom = 8.dp), 19)
 }
 
 @Composable
@@ -245,7 +252,7 @@ fun Action(label: String, fn: () -> Unit) {
     Button(
         fn,
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 3.dp),
-        shape = RoundedCornerShape(if (LocalManga.current) 0.dp else 22.dp),
+        shape = RoundedCornerShape(if (LocalManga.current) 8.dp else 15.dp),
     ) {
         Text(
             label,
@@ -315,21 +322,32 @@ internal fun Hero(
             4 -> R.drawable.m3
             else -> sceneDrawable(art, scene, date.monthValue % 12 / 3, time)
         }
-    val c = LocalContentColor.current
+    val c = MaterialTheme.colorScheme
+    val manga = LocalManga.current
     val visible =
-        show &&
-            (isHome || LocalManga.current) &&
-            LocalDensity.current.fontScale <= 1.05f &&
-            price.length <= 10
-    val shape = RoundedCornerShape(if (LocalManga.current) 0.dp else 16.dp)
+        show && (isHome || manga) && LocalDensity.current.fontScale <= 1.15f && price.length <= 11
+    val shape = if (isHome) RectangleShape else panelShape()
+    val sky = if (manga) c.surface else c.secondaryContainer
     Box(
         Modifier.fillMaxWidth()
-            .heightIn(min = if (isHome) 174.dp else 110.dp)
+            .heightIn(min = if (isHome) 160.dp else 110.dp)
             .clip(shape)
-            .then(
-                if (LocalManga.current) Modifier.border(2.dp, c)
-                else Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-            )
+            .background(Brush.horizontalGradient(listOf(lerp(sky, c.surface, .45f), sky, sky)))
+            .drawBehind {
+                if (manga) {
+                    val step = 4.dp.toPx()
+                    for (i in 0..28) for (j in 0..16) {
+                        val alpha = .22f * (1f - i / 28f - j / 16f).coerceAtLeast(0f)
+                        if (alpha == 0f) break
+                        drawCircle(
+                            c.onSurface.copy(alpha = alpha),
+                            .85.dp.toPx(),
+                            Offset(step * i, size.height - step * j),
+                        )
+                    }
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
     ) {
         if (visible)
             Box(Modifier.matchParentSize()) {
@@ -350,36 +368,52 @@ internal fun Hero(
                         LaunchedEffect(opacity) { opacity.animateTo(1f, tween(320)) }
                         opacity.asState()
                     } else rememberUpdatedState(1f)
+                val ink = art || !isHome
                 val edge = GenericShape { size, _ ->
-                    moveTo(size.width * .16f, 0f)
+                    moveTo(size.width * .23f, 0f)
                     lineTo(size.width, 0f)
                     lineTo(size.width, size.height)
                     lineTo(0f, size.height)
                     close()
                 }
-                Pic(
-                    image,
-                    if (isHome && !LocalPrivacy.current) moods[scene] else null,
+                val panel =
                     Modifier.align(Alignment.CenterEnd)
                         .fillMaxHeight()
-                        .fillMaxWidth(if (isHome) .48f else .38f)
-                        .clip(edge)
-                        .graphicsLayer {
-                            alpha = fade.value
-                            scaleX = scale.value
-                            scaleY = scale.value
-                        }
-                        .drawWithContent {
+                        .fillMaxWidth(if (isHome) .44f else .38f)
+                Box(
+                    if (ink)
+                        panel.clip(edge).drawWithContent {
                             drawContent()
                             drawLine(
-                                c,
-                                Offset(size.width * .16f, 0f),
+                                c.onSurface,
+                                Offset(size.width * .23f, 0f),
                                 Offset(0f, size.height),
                                 4.dp.toPx(),
                             )
                         }
-                        .clickable { gallery() },
-                )
+                    else
+                        panel.clipToBounds().drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.horizontalGradient(
+                                    listOf(sky, sky.copy(alpha = 0f)),
+                                    endX = size.width * .26f,
+                                )
+                            )
+                        }
+                ) {
+                    Pic(
+                        image,
+                        if (isHome && !LocalPrivacy.current) moods[scene] else "Маскот",
+                        Modifier.fillMaxSize()
+                            .clickable { gallery() }
+                            .graphicsLayer {
+                                alpha = fade.value
+                                scaleX = scale.value
+                                scaleY = scale.value
+                            },
+                    )
+                }
                 if (isHome && reaction != null && !LocalPrivacy.current) {
                     Text(
                         if (reaction == 2) "₽   ₽   ₽" else "✦    ✦    ✦",
@@ -392,10 +426,18 @@ internal fun Hero(
                 }
             }
         Column(
-            Modifier.fillMaxWidth(if (visible) .56f else 1f).clickable { calc() }.padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
+            Modifier.fillMaxWidth(if (visible) .56f else 1f)
+                .clickable(onClickLabel = "Как посчитано", onClick = calc)
+                .padding(
+                    start = if (visible) 18.dp else 8.dp,
+                    end = 8.dp,
+                    top = 14.dp,
+                    bottom = 14.dp,
+                ),
+            horizontalAlignment = if (visible) Alignment.Start else Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Caption(
+            val label =
                 when (index) {
                     1 -> "Расходы"
                     2 -> "Сверх плана"
@@ -404,25 +446,39 @@ internal fun Hero(
                         if (d.month != d.serverDate.orEmpty().take(7)) "План · " + d.month
                         else "Осталось на сегодня"
                 }
-            )
-            Heading(
-                if (isHome && d.dayBudget == null) "Нет данных" else price,
-                size =
-                    when {
-                        price.length <= 6 -> 40
-                        price.length <= 10 -> 30
-                        else -> 23
-                    },
-            )
-            if (isHome) {
-                Caption(d.dayBudget?.let { periodLabel(d.salary, it.days) } ?: "Сверьте счета")
-                Text(
-                    "Как посчитано ›",
-                    Modifier.rotate(-4f).border(1.dp, c, RoundedCornerShape(50)).padding(8.dp),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
+                if (isHome)
+                    Icon(
+                        painterResource(R.drawable.info),
+                        null,
+                        Modifier.padding(start = 5.dp).size(15.dp),
+                    )
             }
+            val value = if (isHome && d.dayBudget == null) "Нет данных" else price
+            val maxSize = if (isHome) 46 else 36
+            Text(
+                value,
+                Modifier.drawBehind {
+                    if (manga)
+                        drawLine(
+                            c.secondary,
+                            Offset(0f, size.height),
+                            Offset(size.width, size.height - 3.dp.toPx()),
+                            3.dp.toPx(),
+                        )
+                },
+                fontWeight = if (manga) FontWeight.Black else FontWeight.ExtraBold,
+                fontStyle = if (manga) FontStyle.Italic else FontStyle.Normal,
+                letterSpacing = (-.055).em,
+                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = maxSize.sp),
+                lineHeight = 1.15.em,
+                maxLines = 1,
+            )
+            if (isHome)
+                Caption(
+                    d.dayBudget?.let { periodLabel(d.salary, it.days, false) } ?: "Сверьте счета"
+                )
         }
     }
 }
@@ -435,21 +491,7 @@ fun Catyq(vm: Model) {
     val dark = flag("dark")
     val manga = !flag("classic")
     val private = flag("private")
-    val fg =
-        if (manga) {
-            if (dark) Color(0xfffafafa) else Color(0xff101010)
-        } else if (dark) Color(0xfff2f6ff) else Color(0xff152842)
-    val bg = if (!dark) Color.White else if (manga) Color(0xff181818) else Color(0xff162039)
-    val palette =
-        (if (dark) darkColorScheme() else lightColorScheme()).copy(
-            surface = bg,
-            onSurface = fg,
-            background = bg,
-            onBackground = fg,
-            primary = if (manga) fg else if (dark) Color(0xff93b5ff) else Color(0xff245bed),
-            onPrimary = bg,
-            surfaceVariant = if (dark) Color(0xff27344a) else Color(0xffedf3fc),
-        )
+    val palette = colors(manga, dark)
     val data by vm.state.collectAsState()
     val busy by vm.busy.collectAsState()
     val error by vm.error.collectAsState()
@@ -460,7 +502,7 @@ fun Catyq(vm: Model) {
     val current = data
     val d = current?.raw
     CompositionLocalProvider(LocalManga provides manga, LocalPrivacy provides private) {
-        MaterialTheme(colorScheme = palette) {
+        MaterialTheme(colorScheme = palette, typography = appType) {
             Surface(Modifier.fillMaxSize()) {
                 if (!ready) {
                     Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -480,92 +522,116 @@ fun Catyq(vm: Model) {
                             Action("Войти") { vm.login(url, pw) }
                             if (vm.url.isNotBlank()) Action("Повторить подключение") { vm.resume() }
                         } else {
-                            Heading("Первый месяц")
+                            var quick by remember { mutableStateOf(true) }
+                            Heading(if (quick) "Начнём с одной карты" else "Первый месяц")
                             var t by remember { mutableStateOf("") }
                             var s by remember { mutableStateOf("") }
                             var capital by remember { mutableStateOf("") }
                             var cash by remember { mutableStateOf("") }
                             var reserve by remember { mutableStateOf("") }
-                            Caption(
-                                "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
-                            )
                             var partial by remember { mutableStateOf(false) }
-                            Line("Только основная карта", if (partial) "Да" else "Нет") {
-                                partial = !partial
-                            }
-                            Field("Основная карта ₽", t, true) { t = it }
-                            if (!partial) Field("Вторая карта ₽", s, true) { s = it }
-                            Field("Накопительный счёт ₽", capital, true) { capital = it }
-                            Field("Наличные ₽", cash, true) { cash = it }
-                            Field("Оставить в резерве ₽", reserve, true) { reserve = it }
-                            Caption("Эту сумму Catyq исключит из бюджета на повседневные расходы.")
                             val plan = d.getJSONObject("plan")
                             val form = remember { mutableStateMapOf<String, String>() }
-                            val start = form["start"] ?: d.text("today")
-                            val zone = form["zone"] ?: "Europe/Moscow"
-                            Field("Дата сверки ГГГГ-ММ-ДД", start) { form["start"] = it }
-                            Field("Часовой пояс", zone) { form["zone"] = it }
-                            var edit by remember { mutableStateOf(true) }
-                            Line("Шаблон месяца", if (edit) "Свернуть" else "Изменить") {
-                                edit = !edit
-                            }
-                            @Composable
-                            fun input(k: String, title: String, cents: Long) {
-                                if (edit)
-                                    Field(
-                                        title + " ₽",
-                                        form[k]
-                                            ?: cents
-                                                .toBigDecimal()
-                                                .movePointLeft(2)
-                                                .toPlainString(),
-                                        true,
-                                    ) {
-                                        form[k] = it
-                                    }
-                                else
-                                    Line(
-                                        title,
-                                        amount(
-                                            form[k]?.let { runCatching { parse(it) }.getOrNull() }
-                                                ?: cents
-                                        ),
-                                    )
-                            }
-                            plan.list("items").forEach { i ->
-                                val k = i.text("id")
-                                input(k, i.text("name"), i.optLong("amount"))
-                                if (edit)
-                                    Field("Дата ГГГГ-ММ-ДД", form["date" + k] ?: i.text("date")) {
-                                        form["date" + k] = it
-                                    }
-                                if (edit)
-                                    Line(
-                                        if (i.text("kind") == "income") "Уже входит в остаток"
-                                        else "Уже оплачено до начала учёта",
-                                        if (form["done" + k] == "yes") "Да" else "Нет",
-                                    ) {
-                                        form["done" + k] =
-                                            if (form["done" + k] == "yes") "no" else "yes"
-                                    }
-                            }
-                            Caption("Остатки лимитов до конца месяца")
-                            val limits = plan.getJSONObject("limits")
-                            limits.keys().forEach { k -> input(k, k, limits.getLong(k)) }
-                            if (edit && !start.endsWith("-01")) {
+                            val start = if (quick) d.text("today") else form["start"] ?: d.text("today")
+                            val zone = if (quick) "Europe/Moscow" else form["zone"] ?: "Europe/Moscow"
+                            if (quick) {
+                                Caption("Введите остаток на сегодня, ${dateLabel(d.text("today"))} по Москве. Доходы и платежи можно добавить позже в «Плане».")
+                                Field("Основная карта ₽", t, true) { t = it }
+                                Field("Оставить в резерве ₽", reserve, true) { reserve = it }
+                                Caption("Резерв необязателен. Эту сумму не включаем в лимит трат.")
+                            } else {
                                 Caption(
-                                    "Лимиты на полный месяц. Пустое поле повторяет сумму первого месяца."
+                                    "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
                                 )
-                                limits.keys().forEach { k ->
-                                    Field(k + " на месяц ₽", form["full." + k].orEmpty(), true) {
-                                        form["full." + k] = it
+                                Line("Только основная карта", if (partial) "Да" else "Нет") {
+                                    partial = !partial
+                                }
+                                Field("Основная карта ₽", t, true) { t = it }
+                                if (!partial) Field("Вторая карта ₽", s, true) { s = it }
+                                Field("Накопительный счёт ₽", capital, true) { capital = it }
+                                Field("Наличные ₽", cash, true) { cash = it }
+                                Field("Оставить в резерве ₽", reserve, true) { reserve = it }
+                                Caption("Эту сумму Catyq исключит из бюджета на повседневные расходы.")
+                                Field("Дата сверки ГГГГ-ММ-ДД", start) { form["start"] = it }
+                                Field("Часовой пояс", zone) { form["zone"] = it }
+                                var edit by remember { mutableStateOf(true) }
+                                Line("Шаблон месяца", if (edit) "Свернуть" else "Изменить") {
+                                    edit = !edit
+                                }
+                                @Composable
+                                fun input(k: String, title: String, cents: Long) {
+                                    if (edit)
+                                        Field(
+                                            title + " ₽",
+                                            form[k]
+                                                ?: cents
+                                                    .toBigDecimal()
+                                                    .movePointLeft(2)
+                                                    .toPlainString(),
+                                            true,
+                                        ) {
+                                            form[k] = it
+                                        }
+                                    else
+                                        Line(
+                                            title,
+                                            amount(
+                                                form[k]?.let { runCatching { parse(it) }.getOrNull() }
+                                                    ?: cents
+                                            ),
+                                        )
+                                }
+                                plan.list("items").forEach { i ->
+                                    val k = i.text("id")
+                                    input(k, i.text("name"), i.optLong("amount"))
+                                    if (edit)
+                                        Field("Дата ГГГГ-ММ-ДД", form["date" + k] ?: i.text("date")) {
+                                            form["date" + k] = it
+                                        }
+                                    if (edit)
+                                        Line(
+                                            if (i.text("kind") == "income") "Уже входит в остаток"
+                                            else "Уже оплачено до начала учёта",
+                                            if (form["done" + k] == "yes") "Да" else "Нет",
+                                        ) {
+                                            form["done" + k] =
+                                                if (form["done" + k] == "yes") "no" else "yes"
+                                        }
+                                }
+                                Caption("Остатки лимитов до конца месяца")
+                                val limits = plan.getJSONObject("limits")
+                                limits.keys().forEach { k -> input(k, k, limits.getLong(k)) }
+                                if (edit && !start.endsWith("-01")) {
+                                    Caption(
+                                        "Лимиты на полный месяц. Пустое поле повторяет сумму первого месяца."
+                                    )
+                                    limits.keys().forEach { k ->
+                                        Field(k + " на месяц ₽", form["full." + k].orEmpty(), true) {
+                                            form["full." + k] = it
+                                        }
                                     }
                                 }
+                                input("target", "Накопления", plan.optLong("target"))
                             }
-                            input("target", "Накопления", plan.optLong("target"))
                             fun setup(): JSONObject {
                                 LocalDate.parse(start)
+                                val limits = plan.getJSONObject("limits")
                                 val schedule = JSONObject(plan.toString())
+                                if (quick) {
+                                    val balance = parse(t)
+                                    val card = obj(
+                                        "id" to "t", "name" to "Основная карта", "kind" to "card",
+                                        "date" to start, "opening" to balance, "checked" to start,
+                                        "bank_balance" to balance,
+                                    )
+                                    return obj(
+                                        "start" to start, "zone" to zone,
+                                        "accounts" to JSONArray().put(card),
+                                        "reserve" to parse(reserve.ifBlank { "0" }),
+                                        "partial" to false, "schedules" to schedule,
+                                        "first_plan" to JSONObject(schedule.toString()).put("limits_since", start),
+                                    )
+                                }
                                 schedule.list("items").forEach { i ->
                                     val k = i.text("id")
                                     form[k]?.let { i.put("amount", parse(it.ifBlank { "0" })) }
@@ -633,11 +699,12 @@ fun Catyq(vm: Model) {
                             BudgetReview(
                                 vm,
                                 "setup/preview",
-                                listOf(form.toMap(), partial, t, s, cash, capital, reserve),
+                                listOf(quick, start, form.toMap(), partial, t, s, cash, capital, reserve),
                                 ::setup,
+                                quick = quick,
                             ) { review ->
                                 val accounts = setup().list("accounts")
-                                review.list("balances").forEachIndexed { index, b ->
+                                if (!quick) review.list("balances").forEachIndexed { index, b ->
                                     Line(
                                         accounts[index].text("name"),
                                         if (b.isNull("balance")) "Неизвестно"
@@ -645,6 +712,11 @@ fun Catyq(vm: Model) {
                                     )
                                 }
                                 Action("Создать бюджет") { vm.save("setup", setup()) }
+                            }
+                            Line(if (quick) "Подробная настройка" else "Быстрый старт",
+                                sub = if (quick) "Другие счета, зарплата, платежи и часовой пояс" else "Начать с одной карты") {
+                                quick = !quick
+                                vm.error.value = ""
                             }
                         }
                         Text(error)
@@ -689,112 +761,36 @@ fun Catyq(vm: Model) {
                             vm.file.value = it
                         }
                     val art = manga.xor(flag("swap"))
-                    Scaffold(
-                        bottomBar = {
-                            BoxWithConstraints(Modifier.navigationBarsPadding().fillMaxWidth()) {
-                                // Longer tab names need more room, especially with larger system
-                                // fonts.
-                                val labelSize =
-                                    with(LocalDensity.current) {
-                                        (maxWidth / 25f).toSp().value.coerceAtMost(11f).sp
-                                    }
-                                Row(Modifier.fillMaxWidth().border(1.dp, fg)) {
-                                    titles.forEachIndexed { i, title ->
-                                        val active = page == i
-                                        Column(
-                                            Modifier.weight(
-                                                    when (i) {
-                                                        0 -> 1.18f
-                                                        1 -> 1.34f
-                                                        4 -> 0.76f
-                                                        else -> 0.86f
-                                                    }
-                                                )
-                                                .clip(
-                                                    GenericShape { sz, _ ->
-                                                        val w = if (manga) sz.width * .09f else 0f
-                                                        moveTo(w, 0f)
-                                                        lineTo(sz.width, 0f)
-                                                        lineTo(sz.width - w, sz.height)
-                                                        lineTo(0f, sz.height)
-                                                        close()
-                                                    }
-                                                )
-                                                .background(if (active) palette.primary else bg)
-                                                .clickable {
-                                                    nav.navigate(i.toString()) {
-                                                        popUpTo("0") { saveState = true }
-                                                        launchSingleTop = true
-                                                        restoreState = true
-                                                    }
-                                                }
-                                                .padding(vertical = 10.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            val tint = if (active) bg else fg
-                                            Icon(
-                                                painterResource(
-                                                    listOf(
-                                                        R.drawable.home,
-                                                        R.drawable.transfers,
-                                                        R.drawable.calendar,
-                                                        R.drawable.target,
-                                                        R.drawable.more,
-                                                    )[i]
-                                                ),
-                                                null,
-                                                tint = tint,
-                                            )
-                                            Text(
-                                                title,
-                                                color = tint,
-                                                fontSize = labelSize,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                    fun navigate(index: Int) {
+                        nav.navigate(index.toString()) {
+                            popUpTo("0") { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                    ) { padding ->
-                        Column(Modifier.padding(padding).padding(horizontal = 20.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Heading(
-                                    if (page == 0) "Catyq" else titles[page],
-                                    Modifier.weight(1f),
-                                    size = 24,
-                                )
-                                IconButton({ vm.setting("private", !private) }) {
-                                    Icon(
-                                        painterResource(
-                                            if (private) R.drawable.hidden else R.drawable.eye
-                                        ),
-                                        "Приватность",
-                                    )
-                                }
-                                IconButton(
-                                    { open("Операция") },
-                                    Modifier.background(palette.primary),
-                                ) {
-                                    Text("+", fontSize = 26.sp, color = bg)
-                                }
-                            }
+                    }
+                    val chooseFile = {
+                        pick.launch(
+                            arrayOf(
+                                "application/pdf",
+                                "text/csv",
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            )
+                        )
+                    }
+                    Scaffold(bottomBar = { TabBar(page, ::navigate) }) { padding ->
+                        Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+                            DashboardHeader(
+                                page,
+                                requireNotNull(current.dashboard),
+                                vm,
+                                ::open,
+                                chooseFile,
+                            )
                             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                             if (error.isNotBlank()) Text(error)
                             NavHost(nav, "0") {
                                 for (i in titles.indices) composable(i.toString()) {
-                                    Screen(i, current, vm, art, ::open) {
-                                        pick.launch(
-                                            arrayOf(
-                                                "application/pdf",
-                                                "text/csv",
-                                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                            )
-                                        )
-                                    }
+                                    Screen(i, current, vm, art, ::open, ::navigate, chooseFile)
                                 }
                             }
                         }
@@ -813,7 +809,7 @@ fun Catyq(vm: Model) {
                             onDismissRequest = close,
                             sheetState =
                                 rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                            containerColor = bg,
+                            containerColor = palette.surface,
                         ) {
                             Column(
                                 Modifier.imePadding()

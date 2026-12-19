@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap as Map, HashMap, HashSet};
 
 mod budget;
+mod comparison;
 mod daily;
 use daily::DayBudget;
 mod features;
@@ -594,59 +595,17 @@ impl Book {
             .iter()
             .filter(|t| t.date >= start && t.date <= end)
             .collect();
-        let mut paid = HashMap::new();
-        let mut spent = Map::new();
-        let mut counted = Map::new();
-        let (mut received, mut gross, mut funded, mut saved, mut expenses, mut count) =
-            (0, 0, 0, 0, 0, 0);
-        let saving = |id: &str| {
-            self.accounts
-                .iter()
-                .any(|a| a.id == id && a.kind == "saving")
-        };
-        let refunds = self.refunds_through(end);
-        let originals: HashSet<_> = rows
-            .iter()
-            .filter(|t| t.kind == "expense")
-            .map(|t| &t.id)
-            .collect();
-        for t in &rows {
-            match t.kind.as_str() {
-                "transfer" => {
-                    saved += t.amount * (saving(&t.account) as i64 - saving(&t.peer) as i64)
-                }
-                "income" => {
-                    if t.date <= day {
-                        received += t.amount;
-                    }
-                    *paid.entry(t.item.clone()).or_insert(0) += t.amount
-                }
-                "expense" => {
-                    gross -= t.amount;
-                    expenses -= t.amount;
-                    count += 1;
-                    for a in t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()) {
-                        funded += a.funded;
-                        *spent.entry(a.category.clone()).or_insert(0) += a.amount;
-                        if a.item.is_empty() {
-                            if t.before_limit(plan.limits_since) {
-                                continue;
-                            }
-                            *counted.entry(a.category).or_insert(0) += a.amount - a.funded
-                        } else {
-                            *paid.entry(a.item).or_insert(0) += a.amount
-                        }
-                    }
-                }
-                "refund" => {
-                    gross -= t.amount;
-                    if !originals.contains(&t.original) {
-                        *spent.entry(t.category.clone()).or_insert(0) -= t.amount;
-                    }
-                }
-                _ => {}
-            }
-        }
+        let comparison::Totals {
+            paid,
+            mut counted,
+            spent,
+            received,
+            gross,
+            funded,
+            saved,
+            expenses,
+            count,
+        } = self.totals(&rows, day, plan.limits_since);
         let mut expected = 0;
         let mut pending = 0;
         let mut items = vec![];
@@ -697,7 +656,9 @@ impl Book {
                     late.push(Entry::planned(i, date, i.amount - fact));
                 }
                 expected += left;
-                if left > 0 && i.salary() {
+                // In a future month a first-day salary is a forecast receipt.
+                // Only a later payday can end the period that starts on that day.
+                if left > 0 && i.salary() && i.date.is_some_and(|date| date > day) {
                     salary = salary.into_iter().chain(i.date).min();
                 }
             } else {

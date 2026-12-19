@@ -94,8 +94,16 @@ export function ExpenseForm({
           form({
             ...f,
             kind,
-            category: kind === "expense" ? "Продукты" : types[kind],
+            category:
+              kind === "expense"
+                ? names.includes("Продукты")
+                  ? "Продукты"
+                  : names[0] || ""
+                : types[kind],
             itemId: "",
+            final_payment: false,
+            original: "",
+            peer: "",
             split: false,
             parts: [],
             funded: "",
@@ -233,7 +241,7 @@ export function ExpenseForm({
                   "": "Текущий бюджет",
                   ...Object.fromEntries(d.goals.map((g) => [g.id, g.name])),
                 })}
-                {field("funded", "Из ранее накопленного ₽")}
+                {f.goal && field("funded", "Из ранее накопленного ₽")}
               </>
             )}
           </details>

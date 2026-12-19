@@ -1,6 +1,7 @@
 import { Search, SlidersHorizontal, BookOpen, Repeat2 } from "lucide-react";
 import type { Report, Row, Account } from "./schema";
 import type { Controls } from "./controls";
+const canCategorize = (t: Row) => t.kind === "expense" && !t.parts?.length;
 type Props = {
   d: Report;
   hidden: boolean;
@@ -96,7 +97,7 @@ export function Operations({
         >
           <SlidersHorizontal size={19} />
         </button>
-        {(selecting || filtered.some((t) => t.kind === "expense")) && (
+        {(selecting || filtered.some(canCategorize)) && (
           <button
             className="outline"
             aria-pressed={selecting}
@@ -193,7 +194,7 @@ export function Operations({
         .slice(0, limit)
         .map((t) => (
           <div key={t.id} className={selecting ? "entry selecting" : "entry"}>
-            {selecting && t.kind === "expense" && (
+            {selecting && canCategorize(t) && (
               <input
                 type="checkbox"
                 aria-label={"Выбрать " + t.name}
@@ -203,7 +204,7 @@ export function Operations({
             )}
             <button
               className="record"
-              disabled={selecting && t.kind !== "expense"}
+              disabled={selecting && !canCategorize(t)}
               onClick={() => (selecting ? togglePick(t.id) : tx(t))}
             >
               <span>{fmt(t.date, { day: "2-digit", month: "short" })}</span>

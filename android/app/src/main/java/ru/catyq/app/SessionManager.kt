@@ -82,16 +82,18 @@ internal class SessionManager(private val vault: Vault, private val onExpired: (
         tokens(call("auth/refresh", obj("refresh" to vault.load("refresh"))))
     }
 
-    suspend fun export(app: Application, uri: Uri, format: String) {
+    suspend fun export(app: Application, uri: Uri, format: String, month: String) {
+        val path = if (format == "pdf") "reports/monthly.pdf?month=$month" else "export?format=$format"
         call("dashboard")
         val r =
             api.service.read(
-                "$url/api/v1/export?format=$format",
+                "$url/api/v1/$path",
                 mapOf("X-Catyq" to "1", "Authorization" to "Bearer $token"),
             )
         require(r.isSuccessful) { "Не удалось выгрузить данные" }
         withContext(Dispatchers.IO) {
             r.body()!!.use { body ->
+                require(format != "pdf" || body.contentType()?.subtype == "pdf") { "Не удалось создать отчёт" }
                 requireNotNull(app.contentResolver.openOutputStream(uri, "wt")).use { out ->
                     body.byteStream().copyTo(out)
                 }

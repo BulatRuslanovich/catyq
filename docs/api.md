@@ -30,6 +30,18 @@ The budget variables I, F, P, S and V correspond to `income`, `actual`, `pending
 
 `GET /transactions` accepts `month`, `account`, `search` and `offset`. A page contains up to 500 records ordered by date and then insertion order, newest first. Search matches a literal substring of the description, ignoring case. Offset counts records from zero.
 
+### Compare spending
+
+`GET /reports/comparison?month=2026-12&compare=2026-11` returns the [two periods](../fixtures/api/comparison.json) in `selected` and `comparison`. When either month is current, both periods end on the same day number, capped at today in the owner's time zone and the last day of the shorter month. Otherwise each period covers the whole month. Closed months use their stored snapshots.
+
+Each `daily` entry represents purchases minus refunds in kopecks, starting at day one. The entries sum to `gross`. A negative day means refunds exceeded purchases. Transfers and income are excluded from this series. The `activity` flag distinguishes a net zero with activity from an empty period. The `partial` flag warns of incomplete history.
+
+The selected period includes up to ten positive net spending groups in `merchants`. Each group contains the description, purchase count and amount. The top-level `history` holds up to twelve actual month-end points through the selected month or today. Each point includes the observation date, total known balances, savings balance and partial coverage flag.
+
+`GET /reports/monthly.pdf?month=2026-12` returns an authenticated PDF attachment with a private no-store cache policy. The report covers the selected month through today and rejects future months. Omitting the month selects the current month.
+
+Dashboard `upcoming` entries cover outstanding payments due today through 30 days ahead in the owner's time zone, independent of the displayed month. Each entry contains the plan item ID, name, date, days until due and outstanding amount in kopecks.
+
 ### Save and retry
 
 Send the dashboard `version` that was current when the user opened the form. Use a fresh `Idempotency-Key` for each change. The server requires it on transaction creation and apply requests. Keep the same HTTP method, path, month, body bytes and key for every retry. A successful response contains the committed revision.

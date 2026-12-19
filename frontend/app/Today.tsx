@@ -1,4 +1,8 @@
 import {
+  ArrowRight,
+  CalendarDays,
+  CircleAlert,
+  Info,
   ChevronRight,
   Banknote,
   Plus,
@@ -7,6 +11,7 @@ import {
   Wallet,
   PiggyBank,
 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import type { Report, Plan, Item, Category, Account } from "./schema";
 import type { Controls } from "./controls";
 export function daysLabel(n: number) {
@@ -23,8 +28,6 @@ type Props = {
   currentMonth: boolean;
   headline: string;
   hidden: boolean;
-  time: 0 | 1 | 2 | 3;
-  season: number;
   gallery: () => void;
   moods: string[];
   mood: number;
@@ -54,8 +57,6 @@ export function Today({
   currentMonth,
   headline,
   hidden,
-  time,
-  season,
   gallery,
   moods,
   mood,
@@ -75,119 +76,152 @@ export function Today({
   listing,
   controls,
 }: Props) {
-  const { cash, fmt, open, line } = controls;
+  const { cash, fmt, open, line, row, monthName } = controls;
+  const showBalances = !pastMonth && !!d.day_budget;
+  const balances = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 860px)");
+    const sync = () => {
+      if (balances.current) balances.current.open = wide.matches;
+    };
+    sync();
+    wide.addEventListener("change", sync);
+    return () => wide.removeEventListener("change", sync);
+  }, [showBalances]);
   const q = d.day_budget;
   const forecast = () => open("Прогноз по дням");
   const period = d.salary ? "До зарплаты" : "До конца месяца";
   const events = q?.events ?? [];
+  const salary = items.find(
+    (i) =>
+      i.kind === "income" &&
+      i.date === d.salary &&
+      /^(salary|advance)(@|$)/.test(i.id) &&
+      i.left > 0,
+  );
+  const showMeter = q && (hidden || q.limit > 0 || q.spent !== 0 || !q.risk);
   return (
     <div className="grid home">
       <section className="overview">
-        <div
-          className={
-            "hero " +
-            (d.stale ? "stale " : "") +
-            (motion === "hide" ? "plain" : "") +
-            (art ? " ink" : " color")
-          }
-        >
-          <button className="figures" onClick={calc}>
-            <span className="daily-label">
-              {pastMonth
-                ? "Итог месяца"
-                : !currentMonth
-                  ? "В день по плану"
-                  : !q
-                    ? "Уточните остатки"
-                    : "Осталось на сегодня"}
-            </span>
-            <em
-              style={{
-                fontSize: `min(var(--headline-max), ${Math.min(21, 158 / headline.length)}cqi)`,
-              }}
+        <div className="day-card">
+          <div
+            className={
+              "hero " +
+              (d.stale ? "stale " : "") +
+              (motion === "hide" ? "plain" : "") +
+              (art ? " ink" : " color")
+            }
+          >
+            <button className="figures" onClick={calc}>
+              <span className="daily-label">
+                {pastMonth
+                  ? "Итог месяца"
+                  : !currentMonth
+                    ? "В день по плану"
+                    : !q
+                      ? "Уточните остатки"
+                      : "Осталось на сегодня"}{" "}
+                <Info size={15} />
+              </span>
+              <em
+                style={{
+                  fontSize: `min(var(--headline-max), ${Math.min(30, 165 / headline.length)}cqi)`,
+                }}
+              >
+                {headline.endsWith("₽") ? (
+                  <>
+                    {headline.slice(0, -1)}
+                    <small>₽</small>
+                  </>
+                ) : (
+                  headline
+                )}
+              </em>
+              <span className="daily-caption">
+                {pastMonth ? (
+                  "Доходы за вычетом расходов"
+                ) : q ? (
+                  <>
+                    {period} {q.days} {daysLabel(q.days)}
+                  </>
+                ) : (
+                  "Укажите остаток счёта"
+                )}
+              </span>
+              <strong>
+                Как посчитано <ArrowRight size={16} />
+              </strong>
+            </button>
+            <button
+              className="picture"
+              data-scene={art ? mood : undefined}
+              onClick={gallery}
+              aria-label={hidden ? "Маскот" : moods[mood]}
             >
-              {headline}
-            </em>
-            <span className="daily-caption">
-              {pastMonth ? (
-                "Доходы за вычетом расходов"
-              ) : q ? (
-                <>
-                  {period} · {q.days} {daysLabel(q.days)}
-                  {d.salary && (
+              <img key={art ? mood : "classic"} alt="" src={src(mood)} />
+              {!hidden && reaction != null && (
+                <span
+                  className={"celebration reaction" + reaction}
+                  aria-label={moods[reaction]}
+                >
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <i
+                      key={i}
+                      style={{
+                        left: i * 11 + 3 + "%",
+                        animationDelay: i * 0.14 + "s",
+                      }}
+                    >
+                      {reaction === 2 ? "₽" : reaction === 5 ? "✦" : "✧"}
+                    </i>
+                  ))}
+                </span>
+              )}
+            </button>
+          </div>
+          {!pastMonth && q && (
+            <>
+              {showMeter && (
+                <button className="day-meter" onClick={calc}>
+                  <span>
+                    Потрачено <b>{cash(q.spent)}</b> из <b>{cash(q.limit)}</b>
+                  </span>
+                  {!hidden && (
                     <>
-                      <br />
-                      {fmt(d.salary)}
+                      <b>{q.usage}%</b>
+                      <span className="day-track" aria-hidden>
+                        <i style={{ width: q.usage + "%" }} />
+                      </span>
+                      {q.over > 0 && (
+                        <strong>Лимит превышен на {cash(q.over)}</strong>
+                      )}
                     </>
                   )}
-                </>
-              ) : (
-                "Укажите остаток счёта"
+                </button>
               )}
-            </span>
-            <strong>
-              Как посчитано <ChevronRight size={16} />
-            </strong>
-          </button>
-          <button
-            className={"picture time" + time + " season" + season}
-            data-scene={art ? mood : undefined}
-            onClick={gallery}
-            aria-label={hidden ? "Маскот" : moods[mood]}
-          >
-            <img key={art ? mood : "classic"} alt="" src={src(mood)} />
-            {!hidden && reaction != null && (
-              <span
-                className={"celebration reaction" + reaction}
-                aria-label={moods[reaction]}
-              >
-                {Array.from({ length: 9 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{
-                      left: i * 11 + 3 + "%",
-                      animationDelay: i * 0.14 + "s",
-                    }}
-                  >
-                    {reaction === 2 ? "₽" : reaction === 5 ? "✦" : "✧"}
-                  </i>
-                ))}
-              </span>
-            )}
-            {art && (
-              <span aria-hidden="true" className="spark">
-                {["❄", "❀", "✦", "❧"][season]}
-              </span>
-            )}
-          </button>
+              {!hidden && q.risk && (
+                <button className="shortfall notice" onClick={forecast}>
+                  <CircleAlert size={20} />
+                  <span>
+                    <b>
+                      {fmt(q.risk.date)} не хватит {cash(q.risk.amount)}
+                    </b>
+                    {q.guide > 0 && (
+                      <>
+                        При расходах по {cash(q.guide)} в день.{" "}
+                        {q.limit < q.guide && "Лимит снижен. "}
+                      </>
+                    )}
+                    Проверить платежи
+                  </span>
+                  <ChevronRight size={17} />
+                </button>
+              )}
+            </>
+          )}
         </div>
         {!pastMonth && q && (
           <>
-            <button className="day-meter" onClick={calc}>
-              <span>
-                Потрачено <b>{cash(q.spent)}</b> из <b>{cash(q.limit)}</b>
-              </span>
-              {!hidden && (
-                <>
-                  <b>{q.usage}%</b>
-                  <span className="day-track" aria-hidden>
-                    <i style={{ width: q.usage + "%" }} />
-                  </span>
-                  {q.over > 0 && (
-                    <strong>Лимит превышен на {cash(q.over)}</strong>
-                  )}
-                </>
-              )}
-            </button>
-            {!hidden && q.risk && (
-              <button className="shortfall notice" onClick={forecast}>
-                {q.guide === 0
-                  ? "На обязательные платежи"
-                  : "При расходах по " + cash(q.guide) + " в день"}{" "}
-                {fmt(q.risk.date)} не хватит {cash(q.risk.amount)}.{" "}
-                {q.limit < q.guide ? "Лимит снижен." : "Проверьте платежи."}
-              </button>
-            )}
             {!hidden &&
               q.late.map((e) => (
                 <button
@@ -199,12 +233,18 @@ export function Today({
                   {e.name} · {fmt(e.date)} · Подтвердить доход или перенести
                 </button>
               ))}
-            <div className="budget-strip">
-              {line("На картах", d.card, () => open("Счета"))}
-              {line("На накопительных", d.capital, () => open("Счета"))}
-              {line("Всего на счетах", d.total, () => open("Счета"))}
-              {line("Резерв", d.reserve, calc)}
-            </div>
+            <details className="balance-panel" ref={balances}>
+              <summary>
+                <Wallet size={20} />
+                На счетах<b>{cash(d.total)}</b>
+                <ChevronDown size={17} />
+              </summary>
+              <div className="budget-strip">
+                {line("На картах", d.card, () => open("Счета"))}
+                {line("На накопительных", d.capital, () => open("Счета"))}
+                {line("Из них в резерве", d.reserve, calc)}
+              </div>
+            </details>
             {!hidden && q.transfer > 0 && (
               <button className="notice" onClick={() => open("Счета")}>
                 Для трат сегодня можно перевести {cash(q.transfer)} с
@@ -241,52 +281,84 @@ export function Today({
       </section>
       <section className="upcoming">
         <h2>
-          Ближайшие события<button onClick={() => nav(2)}>Весь план</button>
+          Ближайшие события
+          <button onClick={() => nav(2)}>
+            Весь план <ArrowRight size={15} />
+          </button>
         </h2>
-        {q && !pastMonth ? (
-          <>
-            {events.slice(0, 4).map((e) => {
-              const local = items.find(
-                (i) => i.id === e.id && e.date.startsWith(d.month),
-              );
-              return local
-                ? item(local)
-                : line(e.name + " · " + fmt(e.date), e.amount, () =>
-                    visit(e.id, e.date),
-                  );
-            })}
-            {d.salary &&
-              line("Зарплата", fmt(d.salary), () => visit("", d.salary!))}
-            {!events.length && !d.salary && <p>Нет предстоящих платежей</p>}
-          </>
-        ) : (
-          pending.slice(0, 3).map(item)
-        )}
-        <button className="outline" onClick={() => event()}>
-          <Plus size={19} /> Запланировать
-        </button>
+        <div className="payments">
+          {q && !pastMonth ? (
+            <>
+              {events.slice(0, 4).map((e) => {
+                const local = items.find(
+                  (i) => i.id === e.id && e.date.startsWith(d.month),
+                );
+                return local
+                  ? item(local)
+                  : row(
+                      e.id + e.date,
+                      e.amount > 0 ? Banknote : Wallet,
+                      e.name,
+                      fmt(e.date),
+                      e.amount > 0 && !hidden
+                        ? "+" + cash(e.amount)
+                        : cash(e.amount),
+                      () => visit(e.id, e.date),
+                    );
+              })}
+              {d.salary &&
+                row(
+                  "next-payday",
+                  Banknote,
+                  "Зарплата",
+                  fmt(d.salary),
+                  salary
+                    ? hidden
+                      ? cash(salary.left)
+                      : "+" + cash(salary.left)
+                    : "",
+                  () => visit(salary?.id ?? "", d.salary!),
+                )}
+              {!events.length && !d.salary && <p>Нет предстоящих платежей</p>}
+            </>
+          ) : (
+            pending.slice(0, 3).map(item)
+          )}
+          <button className="outline" onClick={() => event()}>
+            <Plus size={19} /> Запланировать
+          </button>
+        </div>
         {!pastMonth && q && (
-          <>
-            <h2>
+          <details className="forecast-panel">
+            <summary>
+              <CalendarDays size={20} />
               {period}
-              <button onClick={forecast}>По дням</button>
-            </h2>
-            {line("Обязательные платежи", q.pending, calc)}
-            {line("Доступно сейчас", q.available, calc)}
-            {line("Ожидается", q.expected, calc)}
-            {line(
-              "Бюджет на " + q.days + " " + daysLabel(q.days),
-              q.balance,
-              calc,
-            )}
-            {line("Прогноз остатка с резервом", q.projected, calc)}
-          </>
+              <b>{cash(q.balance)}</b>
+              <ChevronDown size={17} />
+            </summary>
+            <div>
+              {line("Обязательные платежи", q.pending, calc)}
+              {line("Доступно сейчас", q.available, calc)}
+              {line("Ожидается", q.expected, calc)}
+              {line(
+                "Бюджет на " + q.days + " " + daysLabel(q.days),
+                q.balance,
+                calc,
+              )}
+              {line("Прогноз остатка с резервом", q.projected, calc)}
+              <button className="outline" onClick={forecast}>
+                По дням <ArrowRight size={16} />
+              </button>
+            </div>
+          </details>
         )}
       </section>
       <div className="monthly">
         <h2>
-          За месяц
-          <button onClick={() => open("Сверка месяца")}>Сверить месяц</button>
+          За {monthName(d.month).split(" ")[0]}
+          <button onClick={() => open("Сверка месяца")}>
+            Сверить месяц <ArrowRight size={15} />
+          </button>
         </h2>
         <div className="summary-list">
           <section className="expenses">
@@ -308,6 +380,7 @@ export function Today({
                   </button>
                 </div>
                 {cats.map(category)}
+                {line("Аналитика расходов", "", () => open("Отчёты"))}
               </div>
             </details>
           </section>
@@ -326,10 +399,13 @@ export function Today({
                 <ChevronDown />
               </summary>
               <div className="summary-body">
-                {accounts.map((a, i) =>
+                {accounts.map((a) =>
                   line(
-                    a.name,
-                    d.balances[i]?.balance ?? "Указать остаток",
+                    a.checked
+                      ? a.name + " · сверено " + fmt(a.checked)
+                      : a.name,
+                    controls.balance(a.id) ??
+                      (plan.closed ? "Неизвестно" : "Указать остаток"),
                     () => accountEdit(a),
                   ),
                 )}

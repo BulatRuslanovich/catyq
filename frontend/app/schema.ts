@@ -212,6 +212,17 @@ export const report = common.extend({
     }),
   ),
   alerts: z.array(text),
+  upcoming: z
+    .array(
+      z.object({
+        id: text,
+        name: text,
+        date: z.iso.date(),
+        left: money.positive(),
+        days: money.min(0).max(30),
+      }),
+    )
+    .optional(),
   projection: z.array(money),
   flow: z.array(
     z.object({
@@ -274,3 +285,47 @@ export type Row = z.infer<typeof row>;
 export type Account = z.infer<typeof account>;
 export type Goal = z.infer<typeof goal>;
 export type Category = z.infer<typeof category>;
+
+const spendingPeriod = z
+  .object({
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    daily: z.array(money).min(1).max(31),
+    activity: flag,
+    partial: flag,
+    gross: money,
+    received: money,
+    average: money,
+    result: money,
+    saved: money,
+    spent: z.record(text, money),
+    merchants: z
+      .array(
+        z.object({
+          name: text,
+          amount: money.positive(),
+          count: money.positive(),
+        }),
+      )
+      .optional(),
+  })
+  .refine((p) => p.daily.reduce((sum, n) => sum + n, 0) === p.gross);
+export const comparison = z.object({
+  selected: spendingPeriod,
+  comparison: spendingPeriod,
+  history: z
+    .array(
+      z.object({
+        month: text,
+        date: z.iso.date(),
+        total: money,
+        capital: money,
+        partial: flag,
+      }),
+    )
+    .optional(),
+});
+export type SpendingPeriod = z.infer<typeof spendingPeriod>;
+
+export type CapitalPoint = NonNullable<
+  z.infer<typeof comparison>["history"]
+>[number];

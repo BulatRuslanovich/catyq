@@ -11,6 +11,7 @@ internal fun BudgetReview(
     path: String,
     inputs: Any,
     data: () -> JSONObject,
+    quick: Boolean = false,
     confirm: @Composable (JSONObject) -> Unit,
 ) {
     key(path, inputs) {
@@ -20,7 +21,7 @@ internal fun BudgetReview(
         val result = preview
         if (result == null) {
             if (error.isNotEmpty()) Caption(error)
-            Action("Проверить расчёт") {
+            Action(if (quick) "Рассчитать лимит" else "Проверить расчёт") {
                 scope.launch {
                     runCatching { vm.preview(data(), path) }
                         .onSuccess { preview = it }
@@ -28,11 +29,18 @@ internal fun BudgetReview(
                 }
             }
         } else {
-            DayPreview(result)
-            Line("До конца месяца", amount(result.getLong("forecast")))
-            Line("В день до конца месяца", amount(result.getLong("daily")))
-            Line("Лимиты", amount(result.getLong("variable")))
-            Line("Сверх плана", amount(result.getLong("free")))
+            if (quick) {
+                val q = result.getJSONObject("day_budget")
+                Line("Лимит на сегодня", amount(q.getLong("remaining")))
+                Line("Доступно на ${q.getInt("days")} дн.", amount(q.getLong("available")))
+                if (q.getLong("available") < 0L) Caption("Резерв больше остатка на карте")
+            } else {
+                DayPreview(result)
+                Line("До конца месяца", amount(result.getLong("forecast")))
+                Line("В день до конца месяца", amount(result.getLong("daily")))
+                Line("Лимиты", amount(result.getLong("variable")))
+                Line("Сверх плана", amount(result.getLong("free")))
+            }
             confirm(result)
         }
     }

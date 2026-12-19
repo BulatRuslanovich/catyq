@@ -1,7 +1,9 @@
 .classic,
 .manga {
-  --hover: color-mix(in srgb, var(--accent) 10%, var(--soft));
-  --pressed: color-mix(in srgb, var(--accent) 22%, var(--soft));
+  --highlight: color-mix(in srgb, var(--brand) 8%, transparent);
+  --highlight-down: color-mix(in srgb, var(--brand) 15%, transparent);
+  --hover: color-mix(in srgb, var(--brand) 9%, var(--soft));
+  --pressed: color-mix(in srgb, var(--brand) 18%, var(--soft));
   --action-hover: color-mix(in srgb, var(--accent) 80%, var(--fg));
   --action-pressed: color-mix(in srgb, var(--accent) 55%, var(--fg));
   --control-radius: calc(var(--radius) * 0.6);
@@ -25,6 +27,7 @@ form select {
 .file-picker span {
   color: var(--action-hover);
 }
+.month-toggle,
 .month button,
 .week button,
 .entry button[title],
@@ -54,8 +57,7 @@ form select {
 :is(.switch, .calendar, .week, .steps, .hero) button:focus-visible {
   outline-offset: -3px;
 }
-:is(.switch, .calendar, .week) button[aria-pressed="true"]:focus-visible,
-.manga nav button[aria-current]:focus-visible {
+:is(.switch, .calendar, .week) button[aria-pressed="true"]:focus-visible {
   outline-color: var(--bg);
   outline-offset: -4px;
 }
@@ -65,16 +67,96 @@ form select {
   border: 3px solid black;
 }
 
-/* Rows keep their dividers and transparent gutters in both styles. */
+/* Keep the highlight clear of row dividers and preserve the full hit area. */
+:is(
+  nav button,
+  .line,
+  .row,
+  .record,
+  .report button,
+  .income-note,
+  .spend button,
+  summary
+) {
+  position: relative;
+  isolation: isolate;
+}
+:where(
+  nav button,
+  .line,
+  .row,
+  .record,
+  .report button,
+  .income-note,
+  .spend button
+)::after,
+summary::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  /* A shadow adds space beside labels without adding scrollable width. */
+  --spread: 6px;
+  inset: calc(3px + var(--spread)) 0;
+  border-radius: max(1px, var(--control-radius) - var(--spread));
+  background-color: var(--highlight-fill, transparent);
+  box-shadow: 0 0 0 var(--spread) var(--highlight-fill, transparent);
+}
+nav button::after {
+  --spread: 0px;
+  inset: 19px 0;
+  border-radius: var(--radius);
+}
+@media (max-width: 1099px) {
+  nav button::after {
+    inset-inline: 1px;
+  }
+}
+@media (max-width: 900px) {
+  nav button::after {
+    inset-block: 6px;
+  }
+}
+.home summary::before {
+  --spread: 0px;
+  inset: 4px;
+  border-radius: calc(var(--panel) - 5px);
+}
+.spend button::after {
+  --spread: 0px;
+  inset: 0 3px;
+}
+@container column (min-width: 510px) {
+  .budget-strip .line::after {
+    --spread: 5px;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
-  :is(.row, .line):enabled:hover > :is(span, svg),
-  .record:hover strong,
-  .row:hover strong,
-  .report button:hover > :first-child,
-  .bankstrip button:hover,
-  .totals button:hover em,
-  .spend button:hover b,
-  .steps button:hover,
+  :is(
+      nav button:where(:not([aria-current])),
+      .line,
+      .row,
+      .record,
+      .report button,
+      .income-note,
+      .spend button,
+      summary
+    ):not(:disabled):hover {
+    --highlight-fill: var(--highlight);
+  }
+  nav button:not([aria-current]):hover,
+  :is(.row, .line):enabled:hover > svg,
+  .home summary:hover svg:last-child,
+  .steps button:enabled:hover,
+  .quick-actions .square:not(.add):hover {
+    color: var(--brand);
+  }
+  @container column (max-width: 479px) {
+    .figures:hover .daily-label {
+      color: var(--brand);
+    }
+  }
+  .figures:hover strong,
   .agenda button:not([class]):hover,
   form
     button:not(
@@ -82,56 +164,31 @@ form select {
       [aria-pressed],
       .report button,
       .installment button
-    ):hover,
-  .empty button:hover,
-  h2 button:hover,
-  summary:hover {
-    color: var(--accent);
-  }
-  :is(
-    .line:enabled:hover > span,
-    .record:hover strong,
-    .report button:hover > :first-child,
-    h2 button:hover,
-    .figures:hover strong,
-    .bankstrip button:not(:last-child):hover,
-    summary:hover,
-    .spend button:hover b,
-    .totals button:hover em,
-    .agenda button:not([class]):hover,
-    form
-      button:not(
-        [class],
-        [aria-pressed],
-        .report button,
-        .installment button
-      ):hover,
-    .empty button:not(.outline):hover
-  ) {
+    ):enabled:hover,
+  .empty button:not(.outline):hover,
+  h2 button:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-  .row:hover i {
-    color: var(--bg);
-    background: var(--accent);
-    border-color: var(--accent);
   }
   .hero .picture:hover {
     filter: brightness(0.94) contrast(1.06);
   }
-  .bankstrip button:last-child:hover {
-    background: var(--hover);
+  .shortfall:hover {
+    background-color: color-mix(in srgb, var(--alert) 9%, var(--warning));
   }
-  :is(nav, .tools, .switch, .chips, .calendar, .week)
+  .home .outline:hover,
+  .day-meter:hover {
+    background-color: var(--highlight);
+  }
+  .quick-actions .square:not(.add):hover,
+  :is(.switch, .chips, .calendar, .week)
     button:enabled:not([aria-current], [aria-pressed="true"]):hover,
   :is(
-    aside > button,
+    .month-toggle,
     .import,
-    .day-meter,
-    .income-note,
-    .notice,
+    .notice:not(.shortfall),
     .fund,
-    .outline,
+    .outline:not(.home .outline),
     .square:not(.add),
     .month button,
     .mobile .pair > button,
@@ -142,11 +199,8 @@ form select {
   .file-picker:hover span {
     background-color: var(--hover);
   }
-  :is(nav, .tools) button:not([aria-current]):hover {
-    box-shadow: inset 0 0 0 2px var(--bg);
-  }
   :is(
-    .outline,
+    .outline:not(.home .outline),
     .chips button:not([aria-pressed="true"]),
     .calendar button,
     .steps button
@@ -167,24 +221,39 @@ form select {
   .square.add:hover {
     background: var(--action-hover);
   }
+  .classic.dark .add:hover {
+    background: #214bcf;
+  }
 }
 
 /* Press feedback also applies when hover is unavailable. */
 :is(
-    .row,
+    nav button,
     .line,
+    .row,
     .record,
     .report button,
-    .figures,
-    .totals button,
+    .income-note,
     .spend button,
-    .bankstrip button,
+    summary
+  ):not(:disabled):is(:active, [data-touching]) {
+  --highlight-fill: var(--highlight-down);
+}
+.shortfall:is(:active, [data-touching]) {
+  background-color: color-mix(in srgb, var(--alert) 16%, var(--warning));
+}
+.home .outline:is(:active, [data-touching]),
+.day-meter:is(:active, [data-touching]) {
+  background-color: var(--highlight-down);
+}
+:is(
+    .figures,
     .steps button,
     .agenda button:not([class]),
     h2 button,
     .empty button:not(.outline),
-    form button:not([class], [aria-pressed], .installment button),
-    summary
+    form
+      button:not([class], [aria-pressed], .installment button, .report button)
   ):not(:disabled):is(:active, [data-touching]) {
   color: var(--action-pressed);
   opacity: 0.9;
@@ -192,26 +261,21 @@ form select {
 .hero .picture:is(:active, [data-touching]) {
   filter: brightness(0.82);
 }
-.row:is(:active, [data-touching]) i {
-  background: var(--action-pressed);
-  color: var(--bg);
-}
+.quick-actions .square:not(.add):is(:active, [data-touching]),
 :is(
-  aside > button,
+  .month-toggle,
   .square:not(.add),
   .import,
-  .day-meter,
-  .income-note,
-  .notice,
+  .notice:not(.shortfall),
   .fund,
-  .outline,
+  .outline:not(.home .outline),
   .month button,
   .installment button,
   .entry button[title],
   .mobile .pair > button,
   .pair a
 ):is(:active, [data-touching]),
-:is(nav, .tools, .switch, .chips, .calendar, .week)
+:is(.switch, .chips, .calendar, .week)
   button:enabled:not([aria-current], [aria-pressed="true"]):is(
     :active,
     [data-touching]
@@ -221,7 +285,6 @@ form select {
 }
 button.primary:enabled:is(:active, [data-touching]),
 .square.add:is(:active, [data-touching]),
-nav button[aria-current]:is(:active, [data-touching]),
 :is(.calendar, .week, .switch, .chips)
   button[aria-pressed="true"]:is(:active, [data-touching]) {
   background: var(--action-pressed);
@@ -235,4 +298,7 @@ nav button[aria-current]:is(:active, [data-touching]),
 input[type="checkbox"]:enabled:is(:active, [data-touching]),
 .toggle:is(:active, [data-touching]) input[type="checkbox"]:enabled {
   box-shadow: 0 0 0 4px var(--pressed);
+}
+.classic.dark .add:is(:active, [data-touching]) {
+  background: #203ea2;
 }

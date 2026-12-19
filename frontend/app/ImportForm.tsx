@@ -218,6 +218,7 @@ export function ImportForm({
                 checked={!f.after?.[r.id]}
                 onChange={(e) => {
                   show(undefined);
+                  put("reopen", false);
                   put("after", { ...f.after, [r.id]: !e.target.checked });
                 }}
               />

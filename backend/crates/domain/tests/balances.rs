@@ -393,6 +393,23 @@ fn same_day_plan_changes_and_credit_do_not_create_spending() {
     assert_eq!(today(&b)["remaining"], 112512);
 }
 #[test]
+fn future_month_starting_on_payday_has_a_nonempty_budget() {
+    let mut b = december();
+    b.schedules.items[0].date = Some(day("2026-12-01"));
+    // December still ends its spending period before the January salary.
+    assert_eq!(dash(&b)["salary"], "2027-01-01");
+    let january = b.dashboard("2027-01", b.start, 12).unwrap();
+    assert_eq!(january["salary"], "2027-01-18");
+    assert_eq!(january["day_budget"]["days"], 17);
+    assert_eq!(january["day_budget"]["expected"], 4500000);
+    assert_eq!(january["day_budget"]["late"], json!([]));
+    // On the actual payday the owner must still confirm the deposit.
+    let actual = b.dashboard("2027-01", day("2027-01-01"), 12).unwrap();
+    assert_eq!(actual["day_budget"]["expected"], 0);
+    assert_eq!(actual["day_budget"]["late"][0]["id"], "salary");
+}
+
+#[test]
 fn zero_and_one_day_budgets_are_defined() {
     let mut b = control();
     b.schedules.items.clear();
@@ -406,4 +423,96 @@ fn zero_and_one_day_budgets_are_defined() {
     assert_eq!(d["usage"], 100);
     assert_eq!(d["remaining"], 0);
     assert_eq!(d["over"], 500);
+}
+
+#[test]
+fn comparison_aligns_days_and_applies_refunds_once() {
+    let mut b = december();
+    b.tx = from_value(json!([
+        {"id":"a","kind":"expense","date":"2026-12-01","amount":-3000,"category":"Еда","parts":[{"amount":1000,"category":"Еда"},{"amount":2000,"category":"Быт"}]},
+        {"id":"b","kind":"refund","date":"2026-12-03","amount":1200,"original":"a","category":"Еда"},
+        {"kind":"transfer","date":"2026-12-04","amount":-8000,"peer":"save"},
+        {"kind":"income","date":"2026-12-05","amount":18000},
+        {"kind":"expense","date":"2026-12-20","amount":-2500},
+        {"kind":"expense","date":"2026-11-20","amount":-3000}
+    ])).unwrap();
+    let result = b
+        .comparison("2026-12", "2026-11", b.start, [None, None])
+        .unwrap();
+    let p = &result["selected"];
+    assert_eq!(p["daily"].as_array().unwrap().len(), 19);
+    assert_eq!(p["daily"][0], 3000);
+    assert_eq!(p["daily"][2], -1200);
+    assert_eq!(p["gross"], 1800);
+    assert_eq!(p["result"], 16200);
+    assert_eq!(p["saved"], 8000);
+    assert_eq!(p["spent"]["Быт"], 1800);
+    assert_eq!(result["comparison"]["activity"], false);
+    let leap = b
+        .comparison("2024-03", "2024-02", day("2024-03-31"), [None, None])
+        .unwrap();
+    assert_eq!(leap["selected"]["daily"].as_array().unwrap().len(), 29);
+    let full = b
+        .comparison("2024-03", "2024-02", b.start, [None, None])
+        .unwrap();
+    assert_eq!(full["selected"]["daily"].as_array().unwrap().len(), 31);
+    assert_eq!(full["comparison"]["daily"].as_array().unwrap().len(), 29);
+}
+
+#[test]
+fn comparison_uses_frozen_rows_even_when_old_totals_are_missing() {
+    let b = december();
+    let snapshot = json!({
+        "rows": [{"kind":"expense","date":"2024-01-03","amount":-600,"category":"Быт"}],
+        "saved": 2500
+    });
+    let result = b
+        .comparison("2024-01", "2024-02", b.start, [Some(&snapshot), None])
+        .unwrap();
+    let p = &result["selected"];
+    assert_eq!(p["daily"][2], 600);
+    assert_eq!(p["spent"]["Быт"], 600);
+    assert_eq!(p["average"], 600);
+    assert_eq!(p["saved"], 2500);
+    assert_eq!(p["partial"], true);
+}
+
+#[test]
+fn reminders_include_partial_bills_across_months_and_skip_paid_items() {
+    let mut b = december();
+    b.tx=from_value(json!([{"id":"a","kind":"expense","date":"2026-12-29","amount":-400000,"item":"home","account":"t"}])).unwrap();
+    let due = b.upcoming(day("2026-12-30")).unwrap();
+    assert_eq!(due[0]["days"], 0);
+    assert_eq!(due[0]["left"], 200000);
+    assert_eq!(due[1]["date"], "2027-01-13");
+    assert_eq!(due.len(), 2);
+    b.tx[0].final_payment = true;
+    assert_eq!(b.upcoming(day("2026-12-30")).unwrap().len(), 1);
+    b.tx[0].final_payment = false;
+    b.tx[0].amount = -600000;
+    assert_eq!(b.upcoming(day("2026-12-30")).unwrap().len(), 1);
+}
+
+#[test]
+fn capital_and_merchants_use_actual_balances_and_net_purchases() {
+    let mut b = december();
+    b.tx=from_value(json!([
+        {"id":"a","kind":"expense","date":"2026-12-20","amount":-3500,"name":"Shop   One","account":"t"},
+        {"id":"b","kind":"expense","date":"2026-12-21","amount":-2200,"name":" shop one ","account":"t"},
+        {"id":"c","kind":"refund","date":"2026-12-22","amount":500,"name":"Return","original":"a","account":"t"},
+        {"id":"d","kind":"transfer","date":"2026-12-23","amount":-10000,"account":"t","peer":"save"}
+    ])).unwrap();
+    let report = b
+        .comparison("2026-12", "2026-11", day("2026-12-23"), [None, None])
+        .unwrap();
+    assert_eq!(
+        report["selected"]["merchants"],
+        json!([{"name":"Shop One","count":2,"amount":5200}])
+    );
+    let history = b
+        .capital_history("2026-12", day("2026-12-23"), &Default::default())
+        .unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0]["total"], 10095000);
+    assert_eq!(history[0]["capital"], 10060000);
 }
