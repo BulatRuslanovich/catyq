@@ -1,3 +1,4 @@
+import { CapitalChart, MerchantList, DownloadReport } from "./Monthly";
 import { useState } from "react";
 import {
   ArrowDownRight,
@@ -392,6 +393,9 @@ export function Analytics({
         <div>
           <small>Выбранный месяц</small>
           <strong>{monthName(d.month)}</strong>
+          {d.month <= d.server_date.slice(0, 7) && (
+            <DownloadReport month={d.month} />
+          )}
         </div>
         <label>
           Сравнить с периодом
@@ -491,6 +495,11 @@ export function Analytics({
             </div>
           )}
           <Breakdown a={a} b={b} selectCategory={selectCategory} />
+          <MerchantList period={a} />
+          <CapitalChart
+            history={query.data?.history ?? []}
+            controls={controls}
+          />
           <h3>Сравнение месяцев</h3>
           <div className="report">
             <div>

@@ -276,23 +276,31 @@ internal fun Screen(
                         if (flag("lock")) vm.vault.remove("snapshot")
                     }
                 }
+                var requested by rememberSaveable { mutableStateOf("") }
+                var denied by rememberSaveable { mutableStateOf(false) }
                 val permission =
                     androidx.activity.compose.rememberLauncherForActivityResult(
-                        androidx.activity.result.contract.ActivityResultContracts
-                            .RequestPermission()
-                    ) {
-                        vm.resume()
+                        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+                    ) { granted ->
+                        denied = !granted
+                        if (requested.isNotEmpty()) vm.setting(requested, granted)
+                        requested = ""
                     }
                 Section("Напоминания")
+                val allowed = vm.app.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
                 for ((key, label) in
-                    listOf("bill" to "Платёж завтра", "stale" to "Обновление выписки")) {
-                    Line(label, if (flag(key)) "Вкл" else "Выкл") {
-                        vm.setting(key, !flag(key))
-                        if (!flag(key))
+                    listOf("bill" to "Предстоящие платежи", "stale" to "Обновление выписки")) {
+                    Line(label, if (flag(key) && allowed) "Вкл" else "Выкл") {
+                        if (allowed) vm.setting(key, !flag(key))
+                        else {
+                            requested = key
                             permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        else cancelReminder(vm.app, key)
+                        }
                     }
                 }
+                Caption("О платежах напомним накануне и в день оплаты около 10 утра по времени бюджета. План обновляется при синхронизации.")
+                if (denied && !allowed) Caption("Разрешите уведомления в настройках Android.")
                 Section("Счета")
                 Line("Сверить счета и резерв", amount(d.reserve)) { open("Сверка счетов", obj()) }
                 accounts.forEachIndexed { i, r ->
@@ -399,7 +407,21 @@ fun Sheet(
     when (s) {
         "Уведомления" -> {
             val alerts = d.getJSONArray("alerts")
-            if (alerts.length() == 0) Caption("Нет уведомлений")
+            val bills = d.list("upcoming").filter { it.getInt("days") <= 3 }
+            Section("Ближайшие платежи")
+            if (bills.isEmpty()) Caption("На сегодня и ближайшие три дня платежей нет.")
+            for (bill in bills) {
+                val date = bill.text("date")
+                val whenDue = when (bill.getInt("days")) {
+                    0 -> "Сегодня"
+                    1 -> "Завтра"
+                    else -> dateLabel(date)
+                }
+                Line(bill.text("name"), amount(bill.getLong("left")), whenDue) {
+                    vm.visit(date.take(7), bill.text("id"), open)
+                }
+            }
+            if (alerts.length() > 0) Section("Другие уведомления")
             for (i in 0 until alerts.length()) Line(alerts.getString(i))
         }
         "Сверка счетов" -> {

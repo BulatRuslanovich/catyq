@@ -26,6 +26,18 @@ Open **Ещё → Отчёты** or expand **Расходы** on **Сегодн�
 
 Choose **Итого** for cumulative spending or **По дням** for daily amounts. Select a day to see both figures. **Календарь** highlights the selected month's busiest spending days. Refunds reduce spending on the day they arrive. Teal marks days when refunds exceeded purchases. Transfers between accounts do not count as spending. Below the chart you can compare categories and review the largest purchases.
 
+**Места покупок** ranks up to ten transaction descriptions by net spending in the selected comparison period. Catyq ignores differences in case and extra spaces. Refunds reduce the original merchant's total. The count includes purchases only. Different descriptions can represent the same business.
+
+**Динамика капитала** shows up to twelve months of actual balances. Choose a month to inspect the total across all known accounts and the portion in savings. The total includes the reserve and does not subtract loans. The chart skips months without known balances. It uses saved balances for closed months and today's balance for the current month.
+
+Choose **Скачать PDF** on the web or **Сохранить отчёт за месяц** on Android. The one-page report covers the selected calendar month through today, independent of the comparison dates. It includes daily spending, the five largest categories and merchants, and balance history. The saved file contains financial details.
+
+## Payment reminders
+
+Open the bell on **Сегодня** to review unpaid amounts due today and in the next three days. Select a payment to check the plan. Payment dates use the budget time zone. Items without a date, income, closed items and fully paid bills stay out of reminders.
+
+On the web, enable **Напоминания в браузере** in the bell menu and allow notifications. A supported browser can show a reminder once a day while the app is open. On Android enable **Ещё → Напоминания → Предстоящие платежи**. Catyq schedules reminders for around 10 a.m. on the day before payment and the due date. Android may delay delivery. The phone uses the next 30 days from the last sync. Open the app after editing the budget elsewhere to refresh the schedule. System notifications omit amounts and merchant names.
+
 ## Daily spending
 
 **Осталось на сегодня** shows how much you can still spend today. Tap the amount to review each account, bill, expected deposit and purchase. Expand **На счетах** to see how much is on cards, in savings and in reserve. Expand **До зарплаты** or **До конца месяца** for the forecast and **По дням**. On a phone, tap the month at the top of **Сегодня** to change months or import a statement. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.

@@ -476,3 +476,43 @@ fn comparison_uses_frozen_rows_even_when_old_totals_are_missing() {
     assert_eq!(p["saved"], 2500);
     assert_eq!(p["partial"], true);
 }
+
+#[test]
+fn reminders_include_partial_bills_across_months_and_skip_paid_items() {
+    let mut b = december();
+    b.tx=from_value(json!([{"id":"a","kind":"expense","date":"2026-12-29","amount":-400000,"item":"home","account":"t"}])).unwrap();
+    let due = b.upcoming(day("2026-12-30")).unwrap();
+    assert_eq!(due[0]["days"], 0);
+    assert_eq!(due[0]["left"], 200000);
+    assert_eq!(due[1]["date"], "2027-01-13");
+    assert_eq!(due.len(), 2);
+    b.tx[0].final_payment = true;
+    assert_eq!(b.upcoming(day("2026-12-30")).unwrap().len(), 1);
+    b.tx[0].final_payment = false;
+    b.tx[0].amount = -600000;
+    assert_eq!(b.upcoming(day("2026-12-30")).unwrap().len(), 1);
+}
+
+#[test]
+fn capital_and_merchants_use_actual_balances_and_net_purchases() {
+    let mut b = december();
+    b.tx=from_value(json!([
+        {"id":"a","kind":"expense","date":"2026-12-20","amount":-3500,"name":"Shop   One","account":"t"},
+        {"id":"b","kind":"expense","date":"2026-12-21","amount":-2200,"name":" shop one ","account":"t"},
+        {"id":"c","kind":"refund","date":"2026-12-22","amount":500,"name":"Return","original":"a","account":"t"},
+        {"id":"d","kind":"transfer","date":"2026-12-23","amount":-10000,"account":"t","peer":"save"}
+    ])).unwrap();
+    let report = b
+        .comparison("2026-12", "2026-11", day("2026-12-23"), [None, None])
+        .unwrap();
+    assert_eq!(
+        report["selected"]["merchants"],
+        json!([{"name":"Shop One","count":2,"amount":5200}])
+    );
+    let history = b
+        .capital_history("2026-12", day("2026-12-23"), &Default::default())
+        .unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0]["total"], 10095000);
+    assert_eq!(history[0]["capital"], 10060000);
+}

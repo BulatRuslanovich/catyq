@@ -334,18 +334,105 @@ test("expense chart compares days and shows refunds, empty months and privacy", 
   await page.getByText("Отчёты", { exact: true }).click();
   await expect(page.locator(".analytics")).toHaveCount(0);
   await page.getByText("Показать суммы").click();
-  await expect(page.locator(".legend")).toContainText("4 935 ₽");
+  await expect(page.locator(".trend .legend")).toContainText("4 935 ₽");
   await expect(page.locator(".ring")).toBeVisible();
   await page.getByRole("button", { name: "По дням", exact: true }).click();
   await page.getByRole("slider").press("ArrowLeft");
-  await expect(page.locator(".legend")).toContainText("−50 ₽");
+  await expect(page.locator(".trend .legend")).toContainText("−50 ₽");
   await page.getByRole("button", { name: "Календарь", exact: true }).click();
   await page.locator(".heatmap button").nth(4).click();
-  await expect(page.locator(".legend")).toContainText("1 200 ₽");
+  await expect(page.locator(".trend .legend")).toContainText("1 200 ₽");
   await page.getByLabel("Сравнить с периодом").fill("");
   await expect(page.locator(".trend")).toHaveCount(0);
   await expect(page.getByText(/Выберите месяц с января/)).toBeVisible();
   await page.getByLabel("Сравнить с периодом").fill("2026-10");
   await expect(page.getByText("Пока нет расходов")).toBeVisible();
   await expect(page.locator(".plot")).toHaveCount(0);
+});
+
+test("monthly report, capital points and a payment across the month boundary", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  d.upcoming = [
+    { id: "loan", days: 1, date: "2027-01-01", name: "Кредит", left: 240055 },
+    {
+      id: "late",
+      days: 6,
+      date: "2027-01-06",
+      name: "Платёж позже",
+      left: 25000,
+    },
+  ];
+  const sample = JSON.parse(
+    readFileSync(new URL("../fixtures/api/comparison.json", import.meta.url)),
+  );
+  await page.route("**/api/v1/**", (r) => {
+    const url = r.request().url();
+    if (url.includes("monthly.pdf"))
+      return r.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" });
+    return r.fulfill({ json: url.includes("/comparison?") ? sample : d });
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.locator(".bell").click();
+  await expect(page.getByText("Завтра · Кредит")).toBeVisible();
+  await expect(page.getByText("Платёж позже")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator("nav button").last().click();
+  await page.getByText("Отчёты", { exact: true }).click();
+  await expect(page.locator(".shops")).toContainText("Городской рынок");
+  await expect(page.locator(".wealth-chart button")).toHaveCount(12);
+  await expect(page.locator(".wealth-chart button i").first()).toBeVisible();
+  await expect(page.locator(".wealth-chart button i").last()).toBeVisible();
+  await page.locator(".wealth-chart button").first().click();
+  await expect(page.locator(".wealth-summary")).toContainText("97 000 ₽");
+  const download = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Скачать отчёт за месяц в PDF" })
+    .click();
+  expect((await download).suggestedFilename()).toBe("catyq-2026-12.pdf");
+});
+
+test("browser reminders are opt-in, private and deduplicated", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  d.upcoming = [
+    {
+      id: "sensitive",
+      days: 1,
+      date: "2026-12-20",
+      name: "Кредит",
+      left: 240055,
+    },
+  ];
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: d }));
+  await page.addInitScript(() => {
+    window.Notification = class {
+      static permission = "granted";
+      static requestPermission() {
+        return Promise.resolve("granted");
+      }
+      constructor(name, options) {
+        localStorage.setItem(
+          "mock-events",
+          (localStorage.getItem("mock-events") || "") + options.body,
+        );
+      }
+      close() {}
+    };
+  });
+  const notifications = () =>
+    page.evaluate(() => localStorage.getItem("mock-events"));
+  await page.goto("/");
+  await page.locator(".bell").click();
+  expect(await notifications()).toBe(null);
+  await page.getByText("Напоминания в браузере").click();
+  const body = "Проверьте платежи на сегодня и завтра";
+  await expect.poll(notifications).toBe(body);
+  await page.reload();
+  await page.locator(".bell").click();
+  await expect(page.getByText("Завтра · Кредит")).toBeVisible();
+  expect(await notifications()).toBe(body);
 });

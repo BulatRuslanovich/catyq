@@ -33,7 +33,29 @@
       "Продукты": 228500,
       "Топливо": 182000,
       "Быт": 83000
-    }
+    },
+    "merchants": [
+      {
+        "name": "Городской рынок",
+        "amount": 196000,
+        "count": 4
+      },
+      {
+        "name": "АЗС",
+        "amount": 182000,
+        "count": 2
+      },
+      {
+        "name": "Дом и сад",
+        "amount": 83000,
+        "count": 2
+      },
+      {
+        "name": "Пекарня",
+        "amount": 32500,
+        "count": 3
+      }
+    ]
   },
   "comparison": {
     "month": "2026-11",
@@ -70,5 +92,91 @@
       "Топливо": 150000,
       "Быт": 46000
     }
-  }
+  },
+  "history": [
+    {
+      "month": "2026-01",
+      "date": "2026-01-31",
+      "total": 9700000,
+      "capital": 6200000,
+      "partial": false
+    },
+    {
+      "month": "2026-02",
+      "date": "2026-02-28",
+      "total": 12500000,
+      "capital": 6700000,
+      "partial": false
+    },
+    {
+      "month": "2026-03",
+      "date": "2026-03-31",
+      "total": 10300000,
+      "capital": 7700000,
+      "partial": false
+    },
+    {
+      "month": "2026-04",
+      "date": "2026-04-30",
+      "total": 11000000,
+      "capital": 7400000,
+      "partial": false
+    },
+    {
+      "month": "2026-05",
+      "date": "2026-05-31",
+      "total": 12300000,
+      "capital": 8500000,
+      "partial": false
+    },
+    {
+      "month": "2026-06",
+      "date": "2026-06-30",
+      "total": 15400000,
+      "capital": 9000000,
+      "partial": false
+    },
+    {
+      "month": "2026-07",
+      "date": "2026-07-31",
+      "total": 13700000,
+      "capital": 10300000,
+      "partial": false
+    },
+    {
+      "month": "2026-08",
+      "date": "2026-08-31",
+      "total": 16200000,
+      "capital": 11000000,
+      "partial": false
+    },
+    {
+      "month": "2026-09",
+      "date": "2026-09-30",
+      "total": 17600000,
+      "capital": 11900000,
+      "partial": false
+    },
+    {
+      "month": "2026-10",
+      "date": "2026-10-31",
+      "total": 16000000,
+      "capital": 12900000,
+      "partial": false
+    },
+    {
+      "month": "2026-11",
+      "date": "2026-11-30",
+      "total": 19800000,
+      "capital": 14900000,
+      "partial": false
+    },
+    {
+      "month": "2026-12",
+      "date": "2026-12-19",
+      "total": 21600000,
+      "capital": 16500000,
+      "partial": false
+    }
+  ]
 }

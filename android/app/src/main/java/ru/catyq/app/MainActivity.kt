@@ -41,6 +41,29 @@ class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
     private var asking = false
 
+    private var pdfMonth: String? = null
+    private val pdfDestination = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val month = pdfMonth
+        pdfMonth = null
+        if (uri != null && month != null) lifecycleScope.launch {
+            snapshotFlow { unlocked }.first { it }
+            vm.busy.first { !it }
+            if (vm.state.value?.dashboard != null) vm.export(uri, "pdf", month)
+        }
+    }
+
+    fun saveReport(month: String) {
+        pdfMonth = month
+        pdfDestination.launch("catyq-$month.pdf")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pdfMonth", pdfMonth)
+        super.onSaveInstanceState(outState)
+    }
+
     private fun receive(i: Intent) {
         vm.autoFile = i.action == Intent.ACTION_SEND
         if (vm.autoFile)
@@ -57,6 +80,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pdfMonth = savedInstanceState?.getString("pdfMonth")
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (savedInstanceState == null) receive(intent)
         setContent {

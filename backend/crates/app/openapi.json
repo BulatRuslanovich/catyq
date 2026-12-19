@@ -2734,6 +2734,44 @@
           }
         }
       }
+    },
+    "/reports/monthly.pdf": {
+      "get": {
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|21[0-9]{2}|2200)-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Monthly report for the selected month through today",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "description": "Net spending by day. If either month is current, both series stop at the same elapsed day."
+      }
     }
   },
   "components": {
@@ -2757,6 +2795,36 @@
           },
           "comparison": {
             "$ref": "#/components/schemas/SpendingPeriod"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "date",
+                "total",
+                "capital",
+                "partial"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer"
+                },
+                "capital": {
+                  "type": "integer"
+                },
+                "partial": {
+                  "type": "boolean"
+                }
+              }
+            }
           }
         },
         "required": [
@@ -2804,6 +2872,28 @@
             "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/Kopecks"
+            }
+          },
+          "merchants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "count",
+                "amount"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "integer"
+                }
+              }
             }
           }
         },
@@ -3560,6 +3650,36 @@
                 "type": "array",
                 "items": {
                   "type": "string"
+                }
+              },
+              "upcoming": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "date",
+                    "name",
+                    "left",
+                    "days"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "left": {
+                      "type": "integer"
+                    },
+                    "days": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }

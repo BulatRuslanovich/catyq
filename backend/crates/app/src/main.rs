@@ -47,6 +47,7 @@ mod dashboard;
 mod health;
 mod history;
 mod imports;
+mod pdf;
 mod persistence;
 mod reactions;
 mod startup;

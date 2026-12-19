@@ -235,7 +235,7 @@ impl Book {
             .filter(|i| i["left"].as_i64().unwrap_or(0) > 0)
         {
             let name = i["name"].as_str().unwrap_or("");
-            if i["date"] == json!(today + Days::new(1)) {
+            if i["kind"] == "income" && i["date"] == json!(today + Days::new(1)) {
                 a.push(format!("Завтра · {name}"))
             }
             if i["overdue"] == true {

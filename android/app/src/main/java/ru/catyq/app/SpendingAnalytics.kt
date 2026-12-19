@@ -38,6 +38,10 @@ internal fun SpendingAnalytics(d: JSONObject, vm: Model, open: Open) {
     var compare by remember(month) { mutableStateOf(YearMonth.parse(month).minusMonths(1)) }
     var attempt by remember { mutableIntStateOf(0) }
     Caption("Выбранный месяц · " + monthLabel(month))
+    val activity = androidx.activity.compose.LocalActivity.current as? MainActivity
+    if (activity != null && month <= d.text("server_date").take(7)) {
+        Line("Сохранить отчёт за месяц", "PDF") { activity.saveReport(month) }
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(
             { compare = compare.minusMonths(1) },
@@ -131,6 +135,8 @@ internal fun SpendingAnalytics(d: JSONObject, vm: Model, open: Open) {
                 Section("Пока нет расходов")
                 Caption("Добавьте покупку или загрузите выписку, чтобы увидеть график.")
             }
+            Merchants(a, second)
+            CapitalChart(result.history, first, second)
             Section("Сравнение месяцев")
             Caption(
                 "1–${a.daily.size} · ${monthLabel(month)} / 1–${b.daily.size} · ${monthLabel(b.month)}"
@@ -395,4 +401,96 @@ private fun SpendingCalendar(
         }
     }
     Caption("Чем ярче цвет, тем больше расходы. Бирюзовый — возвраты превысили траты.")
+}
+
+@Composable
+private fun Merchants(a: ApiContract.SpendingPeriod, color: Color) {
+    if (a.merchants.isEmpty()) return
+    var all by remember { mutableStateOf(false) }
+    Section("Места покупок")
+    Caption("По названию операции, с учётом возвратов · 1–${a.daily.size} число")
+    a.merchants.take(if (all) 10 else 5).forEachIndexed { index, item ->
+        Line("${index+1}  ${item.name}", amount(item.amount), "Покупок · ${item.count}")
+        LinearProgressIndicator(
+            progress = { item.amount.toFloat() / a.merchants.first().amount },
+            modifier = Modifier.fillMaxWidth(),
+            color = color,
+        )
+    }
+    if (a.merchants.size > 5)
+        TextButton({ all = !all }) {
+            Text(if (all) "Свернуть" else "Показать все ${a.merchants.size}")
+        }
+}
+
+@Composable
+private fun CapitalChart(history: List<ApiContract.CapitalPoint>, first: Color, second: Color) {
+    Section("Динамика капитала")
+    if (history.isEmpty()) {
+        Caption("Здесь появятся остатки после первой сверки счетов.")
+        return
+    }
+    var index by remember(history) { mutableIntStateOf(history.lastIndex) }
+    val point = history[index]
+    Caption(monthLabel(point.month) + " · " + dateLabel(point.date))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Caption("Все счета")
+            Text(amount(point.total), color = first)
+        }
+        Column(Modifier.weight(1f)) {
+            Caption("Из них накопления")
+            Text(amount(point.capital), color = second)
+        }
+    }
+    val numbers = history.flatMap { listOf(it.total, it.capital) }
+    val high = max(0L, numbers.max())
+    val low = min(0L, numbers.min())
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        history.forEachIndexed { i, v ->
+            Column(
+                Modifier.weight(1f)
+                    .widthIn(max = 80.dp)
+                    .background(
+                        if (i == index) MaterialTheme.colorScheme.surfaceVariant
+                        else Color.Transparent,
+                        panelShape(),
+                    )
+                    .clickable { index = i }
+                    .semantics {
+                        contentDescription =
+                            monthLabel(v.month) +
+                                " · " +
+                                money(v.total) +
+                                " · накопления " +
+                                money(v.capital)
+                        selected = i == index
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Canvas(Modifier.fillMaxWidth().height(118.dp).padding(vertical = 6.dp)) {
+                    fun y(n: Long) = size.height * (high - n).toFloat() / max(1L, high - low)
+                    fun bar(n: Long, x: Float, c: Color) {
+                        drawRect(
+                            c.copy(alpha = if (i == index) 1f else .62f),
+                            Offset(x * size.width, min(y(0), y(n))),
+                            Size(size.width * .34f, abs(y(n) - y(0))),
+                        )
+                    }
+                    bar(v.total, .14f, first)
+                    bar(v.capital, .52f, second)
+                }
+                Caption(v.month.takeLast(2))
+            }
+        }
+    }
+    if (index > 0)
+        Caption(
+            "Изменение с " +
+                monthLabel(history.first().month) +
+                " · " +
+                signed(point.total - history.first().total)
+        )
+    Caption("Остатки за последние 12 месяцев. Долги не вычитаются.")
+    if (history.any { it.partial }) Caption("Для части периода известны не все остатки.")
 }

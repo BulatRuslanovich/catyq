@@ -236,7 +236,7 @@ internal fun DashboardHeader(
                         "Уведомления",
                         Modifier.size(21.dp).drawWithContent {
                             drawContent()
-                            if (!hidden && !d.alerts.isNullOrEmpty()) {
+                            if (!hidden && (!d.alerts.isNullOrEmpty() || d.upcoming.any { it.days <= 3 })) {
                                 val dot = Offset(size.width - 3.dp.toPx(), 2.dp.toPx())
                                 drawCircle(c.background, 5.dp.toPx(), dot)
                                 drawCircle(c.secondary, 3.dp.toPx(), dot)

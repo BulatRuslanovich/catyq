@@ -83,22 +83,65 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     } else {
         None
     };
-    if path == "reports/comparison" {
-        let compare = q
-            .get("compare")
-            .ok_or(Error::new(422, "Выберите месяц").at("compare"))?;
+    if matches!(path, "reports/comparison" | "reports/monthly.pdf") {
+        let pdf = path.ends_with(".pdf");
+        let compare = if pdf {
+            &m
+        } else {
+            q.get("compare")
+                .ok_or(Error::new(422, "Выберите месяц").at("compare"))?
+        };
         first(compare).map_err(|msg| Error::from(msg).at("compare"))?;
-        let other = if b.plans.get(compare).is_some_and(|p| p.closed) {
+        if pdf && m > ym(today) {
+            return Err(Error::new(422, "Выберите прошедший или текущий месяц").at("month"));
+        }
+        let other = if compare != &m && b.plans.get(compare).is_some_and(|p| p.closed) {
             history::frozen(&mut db, compare).await?
         } else {
             None
         };
+        let end = first(&m)?.min(first(&ym(today))?);
+        let mut saved = HashMap::new();
+        for k in 0..12 {
+            let period = ym(end - chrono::Months::new(k));
+            if b.plans.get(&period).is_some_and(|p| p.closed) {
+                let point: Option<Value>=sqlx::query_scalar("select json_object(
+                    'total',snapshot->'total','capital',snapshot->'capital','date',snapshot->'today',
+                    'partial',json(case when snapshot->>'unknown_accounts'>0 or snapshot->>'partial_month' then 'true' else 'false' end),
+                    'known',json(case when json_array_length(snapshot,'$.balances')=snapshot->>'unknown_accounts' then 'false' else 'true' end))
+                    from closed_months where month=$1 order by version desc limit 1")
+                    .bind(&period).fetch_optional(&mut *db).await?;
+                if let Some(point) = point {
+                    saved.insert(period, point);
+                }
+            }
+        }
         db.commit().await?;
         timer.committed("comparison");
-        return Ok(
-            Json(b.comparison(&m, compare, today, [frozen.as_ref(), other.as_ref()])?)
-                .into_response(),
-        );
+        let reference = if compare == &m {
+            frozen.as_ref()
+        } else {
+            other.as_ref()
+        };
+        let mut report = b.comparison(&m, compare, today, [frozen.as_ref(), reference])?;
+        report["history"] = json!(b.capital_history(&m, today, &saved)?);
+        if pdf {
+            let bytes =
+                pdf::render(&report).map_err(|_| Error::new(500, "Не удалось создать отчёт"))?;
+            return Ok((
+                [
+                    (header::CONTENT_TYPE, "application/pdf".to_string()),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        format!("attachment; filename=catyq-{m}.pdf"),
+                    ),
+                    (header::CACHE_CONTROL, "private, no-store".to_string()),
+                ],
+                bytes,
+            )
+                .into_response());
+        }
+        return Ok(Json(report).into_response());
     }
     db.commit().await?;
     timer.committed("dashboard");
@@ -124,6 +167,7 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     let data = match parts.as_slice() {
         ["dashboard"] | ["reports"] => {
             if !b.accounts.is_empty() {
+                d["upcoming"] = json!(b.upcoming(today)?);
                 d["alerts"] = json!(b.alerts(&m, today, &d));
                 d["category_names"] = json!(b.rule_categories());
                 d["freshness"] = json!(b.freshness());

@@ -31,6 +31,7 @@ import {
 import { api, ApiError, InvalidResponseError, saveChange } from "./api";
 import { rub, cents } from "./money";
 import type { Item, Row, Plan, Goal, Account, Category } from "./schema";
+import { PaymentAlerts, usePayments } from "./Reminders";
 import { Analytics } from "./Analytics";
 import { Today } from "./Today";
 import { Operations } from "./Operations";
@@ -143,6 +144,7 @@ function App() {
   };
   const [style, change] = useSetting("style", "manga"),
     [theme, paint] = useSetting("theme", "light"),
+    [reminderMode, toggleReminders] = useSetting("payments", "off"),
     [privacy, hide] = useSetting("private", "off"),
     [motion, move] = useSetting("motion", "animate"),
     [drawing, draw] = useSetting("drawing", "auto");
@@ -164,6 +166,11 @@ function App() {
     accounts = data?.book.accounts ?? [],
     items = report?.items ?? [],
     cats = report?.categories ?? [];
+  const due = usePayments(
+    dash.error ? undefined : report,
+    reminderMode === "on",
+  );
+  const alertCount = due.length + (report?.alerts.length ?? 0);
   const [scope, setScope] = useState("all");
   const [selecting, setSelecting] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -1390,14 +1397,14 @@ function App() {
                   <button
                     className="square bell"
                     aria-label={
-                      hidden || !d.alerts?.length
+                      hidden || !alertCount
                         ? "Уведомления"
-                        : "Уведомления · " + d.alerts.length
+                        : "Уведомления · " + alertCount
                     }
                     onClick={() => open("Уведомления")}
                   >
                     <Bell size={21} />
-                    {!hidden && !!d.alerts?.length && <i />}
+                    {!hidden && !!alertCount && <i />}
                   </button>
                 </div>
               )}
@@ -2418,15 +2425,20 @@ function App() {
             )}
             {modal === "Уведомления" && (
               <>
+                <PaymentAlerts
+                  due={due}
+                  controls={controls}
+                  visit={visit}
+                  enabled={reminderMode === "on"}
+                  toggle={toggleReminders}
+                />
                 {d.alerts.length ? (
                   <ul className="alert-list">
                     {d.alerts.map((v: string, i: number) => (
                       <li key={i}>{v}</li>
                     ))}
                   </ul>
-                ) : (
-                  <p>Новых уведомлений нет</p>
-                )}
+                ) : null}
                 {line("Категории и уведомления", "", () =>
                   open("Настройки бюджета", {
                     ...prefs,

@@ -422,3 +422,133 @@
     gap: 3px;
   }
 }
+.pdf-action {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--brand);
+  font-weight: 650;
+  font-size: 14px;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+}
+.shops,
+.wealth {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.shops > div {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) minmax(0, 30%);
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+}
+.shops > div > span {
+  color: var(--teal);
+  font-weight: 700;
+  text-align: center;
+}
+.shops b {
+  text-align: right;
+}
+.shops small {
+  display: block;
+}
+.shops i {
+  display: block;
+  background: var(--soft);
+  height: 5px;
+  border-radius: 6px;
+  margin-top: 6px;
+}
+.shops i i {
+  background: var(--teal);
+}
+.wealth-summary {
+  border-radius: var(--panel);
+  background: var(--soft);
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.wealth-chart {
+  display: flex;
+  gap: 1px;
+  margin-block: 14px;
+  justify-content: center;
+}
+.wealth-chart button {
+  display: block;
+  flex: 1;
+  max-width: 90px;
+  min-width: 0;
+  padding: 5px 0;
+  border-radius: var(--radius);
+}
+.wealth-chart button > span {
+  display: block;
+  position: relative;
+  height: 140px;
+}
+.wealth-chart i {
+  position: absolute;
+  background: var(--brand);
+  left: 14%;
+  width: 34%;
+  border-radius: 4px;
+  opacity: 0.63;
+}
+.wealth-chart i + i {
+  left: 52%;
+  background: var(--teal);
+}
+.wealth-chart button[aria-pressed="true"] {
+  background: var(--soft);
+}
+.wealth-chart button[aria-pressed="true"] i {
+  opacity: 1;
+}
+.wealth-chart small {
+  font-size: 11px;
+  display: block;
+  height: 16px;
+  margin-top: 7px;
+  white-space: nowrap;
+}
+.wealth .legend div + div span::before {
+  border-top-style: solid;
+}
+@media (hover: hover) {
+  .pdf-action:enabled:hover,
+  .wealth-chart button:hover {
+    background-color: var(--highlight);
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
+}
+:is(.pdf-action, .wealth-chart button):enabled:is(:active, [data-touching]) {
+  background-color: var(--highlight-down);
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+@container (max-width:470px) {
+  .wealth-chart small {
+    font-size: 10px;
+  }
+  .wealth-summary .legend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .wealth-summary .legend b {
+    font-size: 15px;
+  }
+  .shops > div {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, 35%);
+    font-size: 14px;
+  }
+  .pdf-action {
+    font-size: 13px;
+    padding: 4px 0;
+  }
+}

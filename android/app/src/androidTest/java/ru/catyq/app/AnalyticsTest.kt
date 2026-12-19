@@ -52,6 +52,9 @@ class AnalyticsTest {
                 .performClick()
             shown("5 число · с учётом возвратов")
             ui.onNodeWithText("Куда ушли деньги").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Места покупок").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Динамика капитала").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Сохранить отчёт за месяц").performScrollTo().assertIsDisplayed()
             repeat(2) { server.takeRequest() }
             val preview = JSONObject(server.takeRequest().body!!.utf8()).getJSONObject("data")
             val created = JSONObject(server.takeRequest().body!!.utf8()).getJSONObject("data")

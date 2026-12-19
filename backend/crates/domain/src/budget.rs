@@ -105,6 +105,14 @@ impl Book {
     }
 
     pub fn balance(&self, a: &Account, day: Date) -> Option<i64> {
+        Self::balance_from(a, day, self.tx.iter())
+    }
+
+    pub(super) fn balance_from<'a>(
+        a: &Account,
+        day: Date,
+        rows: impl Iterator<Item = &'a Tx>,
+    ) -> Option<i64> {
         let check = a.checks.range(..=day).next_back();
         let (start, base) = match check {
             Some((d, c)) => (*d, c.amount),
@@ -112,9 +120,7 @@ impl Book {
             _ => return None,
         };
         Some(
-            base + self
-                .tx
-                .iter()
+            base + rows
                 .filter(|t| {
                     t.date >= start
                         && t.date <= day

@@ -256,6 +256,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "libc",
+ "lopdf",
  "serde",
  "serde_json",
  "sha2",
@@ -263,6 +264,7 @@ dependencies = [
  "tokio",
  "tower-http",
  "tracing-subscriber",
+ "ttf-parser",
  "uuid",
 ]
 

@@ -70,7 +70,10 @@ pub const CONFLICT: Error = Error::new(
 
 pub fn method_error(parts: &[&str], method: &Method) -> Option<Response> {
     let allow = match parts {
-        ["dashboard"] | ["reports", "comparison"] | ["requests", _] | ["imports", _]
+        ["dashboard"]
+        | ["reports", "comparison" | "monthly.pdf"]
+        | ["requests", _]
+        | ["imports", _]
             if *method != Method::GET =>
         {
             "GET"
