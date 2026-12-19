@@ -68,6 +68,8 @@ pub fn apply(b: &mut Book, method: Method, parts: &[&str], mut data: Value) -> R
                 return Err("Сначала отмените списание из резерва".into());
             }
             record.from_reserve = true;
+            record.goal.clone_from(&t.goal);
+            record.funded = t.funded;
         }
         if method == Method::PATCH && parts.get(1).copied() != Some(record.id.as_str()) {
             return Err(CONFLICT);
@@ -82,10 +84,30 @@ pub fn apply(b: &mut Book, method: Method, parts: &[&str], mut data: Value) -> R
     Ok(())
 }
 
-// A reserve withdrawal is an actual expense, independent of the scheduled loan instalment.
-// Never estimate a new principal or change the bank's repayment schedule.
-pub fn prepay(b: &mut Book, data: &Value, today: chrono::NaiveDate) -> R<()> {
+// A goal is a portion of the reserve. Release the same amount from the
+// total and the selected portion, keeping other goals intact.
+pub fn spend_reserve(b: &mut Book, data: &Value, today: chrono::NaiveDate, loan: bool) -> R<()> {
     let existing = value(data, "existing");
+    let goal = value(data, "goal");
+    let available = if goal.is_empty() {
+        b.reserve
+            - b.goals
+                .iter()
+                .map(|g| g.allocated - b.spent_goal(&g.id))
+                .sum::<i64>()
+    } else {
+        let g = b
+            .goals
+            .iter()
+            .find(|g| g.id == goal)
+            .ok_or("Выберите цель из резерва")?;
+        (g.allocated - b.spent_goal(goal)).min(b.reserve)
+    };
+    let insufficient = if goal.is_empty() && available < b.reserve {
+        "Не хватает нераспределённых денег. Выберите цель или измените распределение резерва."
+    } else {
+        "Сумма превышает остаток выбранной части резерва"
+    };
     if !existing.is_empty() {
         let t =
             b.tx.iter_mut()
@@ -96,6 +118,8 @@ pub fn prepay(b: &mut Book, data: &Value, today: chrono::NaiveDate) -> R<()> {
                 return Err("Списание уже отменено".into());
             }
             t.from_reserve = false;
+            t.goal.clear();
+            t.funded = 0;
             b.reserve -= t.amount;
             return Ok(());
         }
@@ -108,17 +132,32 @@ pub fn prepay(b: &mut Book, data: &Value, today: chrono::NaiveDate) -> R<()> {
         {
             return Err("Выберите отдельный расход без привязки к плану или цели".into());
         }
-        if -t.amount > b.reserve {
-            return Err("Платёж больше резерва".into());
+        if -t.amount > available {
+            return Err(insufficient.into());
         }
         t.from_reserve = true;
+        t.goal = goal.into();
+        if !goal.is_empty() {
+            t.funded = -t.amount;
+        }
         b.reserve += t.amount;
     } else {
         let account = value(data, "account");
         let sum = data["amount"]
             .as_i64()
-            .filter(|n| *n > 0 && *n <= b.reserve)
-            .ok_or("Укажите сумму в пределах резерва")?;
+            .filter(|n| *n > 0)
+            .ok_or("Укажите сумму больше нуля")?;
+        if sum > available {
+            return Err(insufficient.into());
+        }
+        let name = if loan {
+            "Досрочное погашение кредита"
+        } else {
+            value(data, "name").trim()
+        };
+        if name.is_empty() || name.chars().count() > 150 {
+            return Err("Укажите название расхода до 150 символов".into());
+        }
         let date: chrono::NaiveDate = from_value(data["date"].clone())?;
         let a = b
             .accounts
@@ -151,8 +190,14 @@ pub fn prepay(b: &mut Book, data: &Value, today: chrono::NaiveDate) -> R<()> {
             account: account.to_string(),
             amount: -sum,
             kind: "expense".into(),
-            name: "Досрочное погашение кредита".into(),
-            category: "Кредит".into(),
+            name: catyq_import::clean(name),
+            category: if loan {
+                "Кредит".into()
+            } else {
+                "Из резерва".into()
+            },
+            goal: goal.into(),
+            funded: if goal.is_empty() { 0 } else { sum },
             from_reserve: true,
             manual: true,
             after_check: Some(data["included"] != true),

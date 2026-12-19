@@ -9,6 +9,16 @@ const fixture = (name) =>
   );
 const dashboard = (data) => checkResponse("GET", "dashboard", 200, data);
 
+test("A reserve expense can draw from a goal or the unassigned portion", () => {
+  for (const path of ["reserve-expense", "reserve-expense/preview"]) {
+    const validate = (data) => checkRequest("POST", path, {version: 1, data});
+    const debit = {account: "card", date: "2026-12-19", amount: 50000};
+    validate({...debit, name: "Tickets", goal: "holiday"});
+    validate({existing: "purchase"});
+    assert.throws(() => validate(debit));
+  }
+});
+
 test("Early loan payments accept either a new withdrawal or an existing expense", () => {
   for (const path of ["loan-payment", "loan-payment/preview"]) {
     const validate = (data) => checkRequest("POST", path, {version: 1, data});

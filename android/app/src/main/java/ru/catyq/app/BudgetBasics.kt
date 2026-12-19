@@ -1,6 +1,7 @@
 package ru.catyq.app
 
 import androidx.compose.runtime.*
+import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
@@ -49,9 +50,11 @@ internal fun BudgetBasics(
             "Сверьте с банком полные остатки карты и накопительного. Если зарплата уже в них, ещё раз её добавлять не нужно."
         )
         Line("Сверить счета", amount(d.optLong("total")), click = ::sync)
-        Section("2. Сколько отложено на кредит?")
-        Caption("Резерв — часть этих денег для досрочного взноса. Обычный платёж укажите отдельно.")
-        Line("Резерв на кредит", amount(reserve)) { open("Резерв на кредит", obj()) }
+        Section("2. Сколько денег отложено?")
+        Caption(
+            "В резерве можно держать подушку, копить на покупку или досрочное погашение. Эту сумму исключим из дневного бюджета один раз."
+        )
+        Line("Мой резерв", amount(reserve)) { open("Мой резерв", obj()) }
         Section("3. Когда ждать зарплату?")
         Caption("Считаем на дни до выплаты. Саму зарплату пока не прибавляем.")
         Line("Ближайшая зарплата", if (salary.isEmpty()) "Указать" else dateLabel(salary)) {
@@ -126,14 +129,32 @@ internal fun BudgetBasics(
         Line("Настроить ежемесячные выплаты") { open("Шаблон", book.getJSONObject("schedules")) }
         return
     }
-    val saving = s == "Резерв на кредит"
+    val saving = s == "Мой резерв"
     val credit = s == "Досрочное погашение"
+    val withdrawal = credit || s == "Расход из резерва"
+    val goals = d.list("goals")
+    val newGoals = remember { mutableStateListOf<String>() }
+    val reserveText = reserve.toBigDecimal().movePointLeft(2).toPlainString()
+    fun goalText(g: JSONObject) =
+        g.getLong("balance").toBigDecimal().movePointLeft(2).toPlainString()
+    fun allocations(): JSONArray {
+        val parts = JSONArray()
+        for (g in goals) {
+            val id = g.text("id")
+            values["sum.$id"]?.let { parts.put(obj("id" to id, "balance" to parse(it))) }
+        }
+        for (key in newGoals) parts.put(
+            obj("name" to value("name.$key"), "balance" to parse(value("new.$key")))
+        )
+        return parts
+    }
     val undo = r.text("undo")
     val defaultAccount =
         if (saving) source
+        else if (!credit && card != null) card.text("id")
         else source.ifBlank { (savings.firstOrNull() ?: accounts.first()).text("id") }
     val account = value("account", defaultAccount)
-    val existing = value("existing", undo)
+    val existing = value("existing", undo.ifEmpty { r.text("existing") })
     val included = value("included").toBoolean()
     val balance =
         d.list("balances")
@@ -145,7 +166,7 @@ internal fun BudgetBasics(
     when {
         saving -> {
             Caption(
-                "Введите всю сумму, уже отложенную на досрочное погашение. Например, из 80 000 ₽ отложили 50 000 ₽. Добавили 5 000 ₽ — теперь укажите 55 000 ₽."
+                "Укажите, сколько всего отложено. Это часть денег на счёте, которую мы исключим из повседневных трат."
             )
             if (savings.isEmpty())
                 Line("Добавить накопительный счёт") {
@@ -169,27 +190,83 @@ internal fun BudgetBasics(
             }
             if (balance != null) {
                 Line("Полный остаток счёта", amount(balance))
-                if (account == source) Line("Сейчас вне резерва", amount(balance-reserve))
+                if (account == source) Line("Сейчас вне резерва", amount(balance - reserve))
             }
-            field(
-                "amount",
-                "Весь резерв на кредит ₽",
-                reserve.toBigDecimal().movePointLeft(2).toPlainString(),
-                true,
+            field("amount", "Весь резерв ₽", reserveText, true)
+            Section("На что отложены деньги?")
+            Caption(
+                "Можно оставить всю сумму без назначения или разделить её между целями. Они уже входят в резерв."
             )
-            if (d.optLong("allocated") > 0)
-                Line("Из резерва по целям", amount(d.optLong("allocated")))
-            if (reserve > 0) Line("Досрочное погашение", "Из резерва", click = ::prepay)
+            goals.forEach { g ->
+                field("sum." + g.text("id"), g.text("name") + " ₽", goalText(g), true)
+            }
+            newGoals.toList().forEach { key ->
+                key(key) {
+                    field("name.$key", "Название цели")
+                    field("new.$key", "На цель ₽", decimal = true)
+                    Line("Убрать цель") {
+                        newGoals.remove(key)
+                        values.remove("name.$key")
+                        values.remove("new.$key")
+                    }
+                }
+            }
+            val suggestions =
+                listOf("Финансовая подушка", "На кредит").filter { name ->
+                    goals.none { it.text("name") == name } &&
+                        newGoals.none { value("name.$it") == name }
+                }
+            Choices(suggestions + "+ Своя цель", "") { name ->
+                val key = java.util.UUID.randomUUID().toString()
+                newGoals.add(key)
+                values["name.$key"] = if (name in suggestions) name else ""
+            }
+            val left =
+                runCatching {
+                        parse(value("amount", reserveText)) -
+                            goals.sumOf { parse(value("sum." + it.text("id"), goalText(it))) } -
+                            newGoals.sumOf { parse(value("new.$it").ifBlank { "0" }) }
+                    }
+                    .getOrNull()
+            if (left != null)
+                Line(
+                    if (left < 0) "Сверх резерва" else "Без назначения",
+                    amount(kotlin.math.abs(left)),
+                )
+            if (reserve > 0 && values.isEmpty()) {
+                Line("Расход из резерва") { open("Расход из резерва", obj()) }
+                Line("Досрочное погашение", "Из резерва", click = ::prepay)
+            }
             Line("Сверить остатки", click = ::sync)
         }
-        credit -> {
+        withdrawal -> {
             Line("В резерве", amount(reserve))
             if (undo.isNotEmpty())
                 Caption("Сумма вернётся в резерв, а списание останется обычным расходом.")
             else {
                 Caption(
-                    "Только уже списанный досрочный взнос. Обычный платёж останется в плане. После перерасчёта обновите долг и график в «Автокредите»."
+                    if (credit)
+                        "Только уже списанный досрочный взнос. Обычный платёж останется в плане. После перерасчёта обновите долг и график в «Автокредите»."
+                    else
+                        "Для покупки или непредвиденных расходов. Сумма уменьшит резерв и не войдёт в повседневные траты."
                 )
+                if (d.optLong("allocated") > 0) {
+                    Caption("Из какой части резерва")
+                    choose(
+                        "goal",
+                        mapOf(
+                            "" to
+                                "Без назначения · " +
+                                    amount(d.optLong("unassigned").coerceAtLeast(0))
+                        ) +
+                            goals
+                                .filter { it.optLong("balance") > 0 }
+                                .associate {
+                                    it.text("id") to
+                                        it.text("name") + " · " + amount(it.optLong("balance"))
+                                },
+                    )
+                }
                 val rows =
                     d.list("rows").filter {
                         it.text("kind") == "expense" &&
@@ -216,6 +293,7 @@ internal fun BudgetBasics(
                                             dateLabel(t.text("date")))
                                 }
                                 .toMap(),
+                        r.text("existing"),
                     )
                 }
                 if (existing.isEmpty()) {
@@ -225,7 +303,12 @@ internal fun BudgetBasics(
                         accounts.associate { it.text("id") to it.text("name") },
                         defaultAccount,
                     )
-                    field("amount", "Досрочный взнос ₽", decimal = true)
+                    if (!credit) field("name", "На что потратили")
+                    field(
+                        "amount",
+                        if (credit) "Досрочный взнос ₽" else "Сумма расхода ₽",
+                        decimal = true,
+                    )
                     field("date", "Дата списания ГГГГ-ММ-ДД", today)
                     if (canInclude)
                         Line("Уже входит в остаток", if (included) "Да" else "Нет") {
@@ -249,21 +332,27 @@ internal fun BudgetBasics(
             }
         }
     }
-    val path = if (saving) "reconcile" else if (credit) "loan-payment" else "events"
+    val path =
+        when {
+            saving -> "reconcile"
+            credit -> "loan-payment"
+            withdrawal -> "reserve-expense"
+            else -> "events"
+        }
     fun payload() =
         when {
             saving ->
                 obj(
-                    "reserve" to
-                        parse(
-                            value("amount", reserve.toBigDecimal().movePointLeft(2).toPlainString())
-                        ),
+                    "reserve" to parse(value("amount", reserveText)),
+                    "reserve_goals" to allocations(),
                     "reserve_account" to account,
                 )
-            credit && existing.isNotEmpty() ->
-                obj("existing" to existing, "undo" to undo.isNotEmpty())
-            credit ->
+            withdrawal && existing.isNotEmpty() ->
+                obj("existing" to existing, "undo" to undo.isNotEmpty(), "goal" to value("goal"))
+            withdrawal ->
                 obj(
+                    "goal" to value("goal"),
+                    "name" to value("name"),
                     "amount" to parse(value("amount")),
                     "account" to account,
                     "date" to date,
@@ -294,6 +383,7 @@ internal fun BudgetBasics(
                 saving -> "Сохранить резерв"
                 undo.isNotEmpty() -> "Вернуть в резерв"
                 credit -> "Подтвердить погашение"
+                withdrawal -> "Подтвердить расход"
                 else -> "Добавить в план"
             }
         Action(confirm) { vm.save(path, payload(), close) }

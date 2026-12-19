@@ -118,7 +118,7 @@ internal fun Screen(
                 if (d.month == current && !state.plan.optBoolean("closed")) {
                     Line("Как вести бюджет", "Шаги и расчёт") { open("Как вести бюджет", obj()) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        TextButton({ open("Резерв на кредит", obj()) }) { Text("Резерв") }
+                        TextButton({ open("Мой резерв", obj()) }) { Text("Резерв") }
                         TextButton({ open("Ближайшая зарплата", obj()) }) { Text("Зарплата") }
                         TextButton({ open("Мои платежи", obj()) }) { Text("Платежи") }
                     }
@@ -244,7 +244,7 @@ internal fun Screen(
                 }
                 Section("Мои цели")
                 d.goals.forEach { r ->
-                    Line(r.name, amount(r.balance), "из " + amount(r.amount)) {
+                    Line(r.name, amount(r.balance), if (r.amount > 0) "из " + amount(r.amount) else "Часть резерва") {
                         open("Цель", state.edit("goals", r.id.orEmpty()))
                     }
                 }
@@ -253,7 +253,10 @@ internal fun Screen(
                     Line("Сверить разницу", amount(d.unassigned)) { open("Сверка счетов", obj()) }
                 Action("Добавить цель") { open("Цель", obj()) }
                 Line("Цель месяца", amount(d.target))
-                Line("В резерве", amount(d.reserve)) { open("Сверка счетов", obj()) }
+                Line("В резерве", amount(d.reserve)) {
+                    if (d.month == current && !state.plan.optBoolean("closed")) open("Мой резерв", obj())
+                    else open("Сверка счетов", obj())
+                }
             }
             4 -> {
                 if (manga && !flag("hide"))
@@ -413,8 +416,8 @@ fun Sheet(
         }
     }
     when (s) {
-        "Как вести бюджет", "Резерв на кредит", "Ближайшая зарплата", "Мои платежи",
-        "Новый платёж", "Досрочное погашение" -> BudgetBasics(s, r, d, vm, open, close)
+        "Как вести бюджет", "Мой резерв", "Ближайшая зарплата", "Мои платежи",
+        "Новый платёж", "Досрочное погашение", "Расход из резерва" -> BudgetBasics(s, r, d, vm, open, close)
         "Уведомления" -> {
             val alerts = d.getJSONArray("alerts")
             val bills = d.list("upcoming").filter { it.getInt("days") <= 3 }
@@ -697,8 +700,12 @@ fun Sheet(
             }
             val type = v("kind", kind)
             val incoming = r.optBoolean("incoming") || r.optLong("amount") > 0
-            if (r.optBoolean("from_reserve") && d.text("month") == d.text("server_date").take(7) && !d.getJSONObject("plan").optBoolean("closed"))
-                Line("Отменить списание из резерва") { open("Досрочное погашение", obj("undo" to id)) }
+            if (id.isNotEmpty() && kind == "expense" && d.text("month") == d.text("server_date").take(7) && !d.getJSONObject("plan").optBoolean("closed")) {
+                if (r.optBoolean("from_reserve"))
+                    Line("Отменить списание из резерва") { open("Расход из резерва", obj("undo" to id)) }
+                else if (d.optLong("reserve") > 0 && r.text("item").isBlank() && r.text("goal").isBlank() && r.list("parts").isEmpty())
+                    Line("Оплатить из резерва") { open("Расход из резерва", obj("existing" to id)) }
+            }
             val linked =
                 v("item", r.text("item")).isNotEmpty() &&
                     type in listOf("expense", "income") &&

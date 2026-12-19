@@ -66,6 +66,7 @@ pub async fn execute(
             "setup/preview"
                 | "reconcile/preview"
                 | "loan-payment/preview"
+                | "reserve-expense/preview"
                 | "budget/preview"
                 | "scenarios/preview"
                 | "routes/preview"
@@ -117,7 +118,10 @@ pub async fn execute(
         return imports::start(pool, b, q, body, version).await;
     }
     if key.is_empty()
-        && (matches!(path.as_str(), "transactions" | "loan-payment") || path.ends_with("/apply"))
+        && (matches!(
+            path.as_str(),
+            "transactions" | "loan-payment" | "reserve-expense"
+        ) || path.ends_with("/apply"))
     {
         return Err(Error::new(422, "Нужен ключ операции").at("Idempotency-Key"));
     }
@@ -143,6 +147,8 @@ pub async fn execute(
             | ["budget", "preview"]
             | ["reconcile"]
             | ["reconcile", "preview"]
+            | ["loan-payment" | "reserve-expense"]
+            | ["loan-payment" | "reserve-expense", "preview"]
             | ["transactions"]
             | ["transactions", _]
             | ["imports", _, "apply" | "undo" | "preview"]
@@ -278,6 +284,10 @@ pub async fn execute(
             if let Some(account) = data.get("reserve_account") {
                 b.reserve_account = from_value(account.clone())?;
             }
+            if let Some(goals) = data.get("reserve_goals") {
+                check(&p)?;
+                allocate_reserve(&mut b, goals)?;
+            }
             if let Some(accounts) = data.get("accounts") {
                 let date = from_value(data["date"].clone())?;
                 if date > today || b.plans.get(&ym(date)).is_some_and(|p| p.closed) {
@@ -305,12 +315,12 @@ pub async fn execute(
                 return Ok(Json(report).into_response());
             }
         }
-        ["loan-payment"] | ["loan-payment", "preview"] => {
+        ["loan-payment" | "reserve-expense"] | ["loan-payment" | "reserve-expense", "preview"] => {
             check(&p)?;
             if m != ym(today) {
-                return Err("Погашение доступно в текущем месяце".into());
+                return Err("Списание из резерва доступно в текущем месяце".into());
             }
-            transactions::prepay(&mut b, &data, today)?;
+            transactions::spend_reserve(&mut b, &data, today, parts[0] == "loan-payment")?;
         }
         ["transactions"] | ["transactions", _] => {
             transactions::apply(&mut b, method, &parts, data)?
@@ -577,4 +587,61 @@ pub async fn execute(
         version: version + 1,
     })
     .into_response())
+}
+
+// The form edits what is left in each goal, while the ledger stores the
+// lifetime allocation. Preserve past spending and any target or deadline.
+fn allocate_reserve(b: &mut Book, changes: &Value) -> R<()> {
+    let rows = changes
+        .as_array()
+        .filter(|v| v.len() <= 1000)
+        .ok_or("Проверьте распределение резерва")?;
+    let mut seen = HashSet::new();
+    for row in rows {
+        let balance = row["balance"]
+            .as_i64()
+            .filter(|n| (0..=MAX).contains(n))
+            .ok_or("Укажите сумму цели от нуля")?;
+        let key = value(row, "id");
+        if key.is_empty() {
+            let name = value(row, "name").trim();
+            if name.is_empty() || name.chars().count() > 80 || balance == 0 {
+                return Err("Для новой цели нужны название и сумма больше нуля".into());
+            }
+            if b.goals
+                .iter()
+                .any(|g| g.name.trim().to_lowercase() == name.to_lowercase())
+            {
+                return Err("Такая цель уже есть. Измените её сумму.".into());
+            }
+            b.goals.push(Goal {
+                id: id(),
+                name: name.into(),
+                allocated: balance,
+                ..Goal::default()
+            });
+        } else {
+            if !seen.insert(key) {
+                return Err("Цель указана дважды".into());
+            }
+            let spent = b.spent_goal(key);
+            let goal = b
+                .goals
+                .iter_mut()
+                .find(|g| g.id == key)
+                .ok_or("Цель не найдена")?;
+            goal.allocated = balance + spent;
+        }
+    }
+    let assigned: i64 = b
+        .goals
+        .iter()
+        .map(|g| g.allocated - b.spent_goal(&g.id))
+        .sum();
+    if assigned > b.reserve {
+        return Err(
+            "Сумма по целям больше резерва. Уменьшите суммы целей или увеличьте резерв.".into(),
+        );
+    }
+    Ok(())
 }

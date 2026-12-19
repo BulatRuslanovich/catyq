@@ -82,8 +82,8 @@ pub fn method_error(parts: &[&str], method: &Method) -> Option<Response> {
         ["transactions", _] if !matches!(*method, Method::PATCH | Method::DELETE) => {
             "PATCH, DELETE"
         }
-        ["loan-payment"]
-        | ["loan-payment", "preview"]
+        ["loan-payment" | "reserve-expense"]
+        | ["loan-payment" | "reserve-expense", "preview"]
         | ["setup"]
         | ["setup", "preview"]
         | ["reconcile"]

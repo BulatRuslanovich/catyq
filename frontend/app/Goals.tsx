@@ -133,16 +133,16 @@ export function Goals({
             g.id,
             ShieldCheck,
             g.name,
-            "Из " + cash(g.amount),
+            g.amount ? "Из " + cash(g.amount) : "Часть резерва",
             g.balance,
             () => goal(g),
-            g.balance / (g.amount || 1),
+            g.amount ? g.balance / g.amount : undefined,
           ),
         )}
         {d.server_date.startsWith(d.month) &&
           !d.plan.closed &&
-          line("Резерв на кредит", d.reserve, () =>
-            open("Резерв на кредит", {
+          line("Мой резерв", d.reserve, () =>
+            open("Мой резерв", {
               account: b.reserve_account || "",
               reserve: amount(b.reserve),
             }),

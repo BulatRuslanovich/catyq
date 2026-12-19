@@ -2878,6 +2878,110 @@
           }
         }
       }
+    },
+    "/reserve-expense": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveExpense"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reserve-expense/preview": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReserveExpense"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3464,7 +3568,7 @@
           },
           "from_reserve": {
             "type": "boolean",
-            "description": "Confirmed early loan payment funded from the reserve."
+            "description": "Confirmed expense funded from the reserve, including early loan payments."
           }
         },
         "allOf": [
@@ -4119,6 +4223,30 @@
               "reserve_account": {
                 "type": "string",
                 "description": "Savings account holding the reserve. An empty string leaves it unassigned."
+              },
+              "reserve_goals": {
+                "type": "array",
+                "maxItems": 1000,
+                "description": "Edit remaining balances by goal ID. Supply a name and a positive balance to create a goal. Unlisted goals are preserved.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "balance"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "balance": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000000000
+                    }
+                  }
+                }
               }
             },
             "required": [],
@@ -4547,6 +4675,10 @@
                   },
                   "undo": {
                     "type": "boolean"
+                  },
+                  "goal": {
+                    "type": "string",
+                    "description": "Goal ID or empty for the unassigned reserve."
                   }
                 }
               },
@@ -4573,6 +4705,81 @@
                   },
                   "included": {
                     "type": "boolean"
+                  },
+                  "goal": {
+                    "type": "string",
+                    "description": "Goal ID or empty for the unassigned reserve."
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "ReserveExpense": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "existing"
+                ],
+                "properties": {
+                  "existing": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "undo": {
+                    "type": "boolean"
+                  },
+                  "goal": {
+                    "type": "string",
+                    "description": "Goal ID or empty for the unassigned reserve."
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "amount",
+                  "account",
+                  "date",
+                  "name"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000000000
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "included": {
+                    "type": "boolean"
+                  },
+                  "goal": {
+                    "type": "string",
+                    "description": "Goal ID or empty for the unassigned reserve."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150
                   }
                 }
               }

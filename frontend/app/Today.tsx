@@ -95,7 +95,7 @@ export function Today({
   const reserveDetails =
     currentMonth && !plan.closed
       ? () =>
-          open("Резерв на кредит", {
+          open("Мой резерв", {
             account: source || "",
             reserve: controls.amount(d.reserve),
           })

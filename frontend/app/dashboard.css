@@ -793,6 +793,41 @@ header .month {
 .basics h3:first-child {
   margin-top: 4px;
 }
+.reserve-goals {
+  margin-block: 14px;
+  padding: 14px;
+  background: var(--soft);
+  border-radius: var(--panel);
+}
+.reserve-goals .chips {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.reserve-part {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(76px, 30%) auto;
+  gap: 6px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.reserve-part button {
+  min-width: 32px;
+  min-height: 42px;
+}
+.reserve-part input {
+  min-width: 0;
+  padding-inline: 8px;
+  background: var(--bg);
+}
+.reserve-goals p:last-child {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0 0;
+}
+.reserve-goals b {
+  color: var(--fg);
+}
 .money-math {
   margin: 14px 0;
   background: var(--soft);

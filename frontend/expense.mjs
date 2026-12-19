@@ -145,7 +145,7 @@ try {
   await shortcut("Резерв");
   const saving = (await dash()).book.accounts.find(a => a.kind === "saving").id;
   await dialog.getByLabel("Где лежит резерв").selectOption(saving);
-  await dialog.getByLabel("Весь резерв на кредит ₽").fill("50000");
+  await dialog.getByLabel("Весь резерв ₽").fill("50000");
   const reserved = await confirm("Сохранить резерв");
   expect(reserved.book.reserve_account).toBe(saving);
   expect(reserved.total).toBe(repeated.total + 8000000);
@@ -240,6 +240,62 @@ try {
   const restored=await payment(undone,false);
   expect(restored.reserve).toBe(merged.reserve);
   expect(restored.day_budget).toEqual(merged.day_budget);
+  await page.reload();
+  await shortcut("Резерв");
+  await press("Финансовая подушка");
+  await dialog.getByLabel("Финансовая подушка ₽").fill("25000");
+  await press("+ Своя цель");
+  await dialog.getByLabel("Название цели").last().fill("Отпуск");
+  await dialog.getByLabel("Отпуск ₽").fill("16000");
+  await expect(dialog.locator(".reserve-goals")).toContainText("Сверх резерва");
+  await press("Посмотреть расчёт");
+  await expect(page.getByText(/Сумма по целям больше резерва/)).toBeVisible();
+  await dialog.getByLabel("Отпуск ₽").fill("15000");
+  const divided = await confirm("Сохранить резерв");
+  expect(divided.unassigned).toBe(0);
+  expect(divided.reserve).toBe(restored.reserve);
+  expect(divided.day_budget).toEqual(restored.day_budget);
+  const vacation = divided.goals.find(g=>g.name==="Отпуск").id;
+  await shortcut("Резерв");
+  await press("Расход из резерва");
+  await dialog.getByLabel("Из какой части резерва").selectOption(vacation);
+  await dialog.getByLabel("Есть ли списание в операциях?").selectOption(divided.rows.find(t=>t.amount===-80000).id);
+  const used = await confirm("Подтвердить расход");
+  expect(used.rows).toHaveLength(divided.rows.length);
+  expect(used.total).toBe(divided.total);
+  expect(used.reserve).toBe(3920000);
+  expect(used.goals.find(g=>g.id===vacation).balance).toBe(1420000);
+  expect(used.day_budget.spent).toBe(divided.day_budget.spent-80000);
+  await shortcut("Резерв");
+  await dialog.getByLabel("Отпуск ₽").fill("14000");
+  const changed=await confirm("Сохранить резерв");
+  expect(changed.unassigned).toBe(20000);
+  expect(changed.goals.find(g=>g.id===vacation).allocated).toBe(1480000);
+  await shortcut("Резерв");
+  await press("Расход из резерва");
+  await dialog.getByLabel("На что потратили").fill("Билеты");
+  await dialog.getByLabel("Сумма расхода ₽").fill("400");
+  await press("Посмотреть расчёт");
+  await expect(page.getByText(/Не хватает нераспределённых денег/)).toBeVisible();
+  await dialog.getByLabel("Из какой части резерва").selectOption(vacation);
+  const tickets=await confirm("Подтвердить расход");
+  expect(tickets.total).toBe(changed.total-40000);
+  expect(tickets.reserve).toBe(changed.reserve-40000);
+  expect(tickets.day_budget.remaining).toBe(changed.day_budget.remaining);
+  expect(tickets.goals.find(g=>g.name==="Финансовая подушка").balance).toBe(2500000);
+  const ticketId = tickets.rows.find(t=>t.name==="Билеты").id;
+  const undoReserve = await page.request.post(endpoint+"reserve-expense", {
+    data: { version: tickets.version, data: { existing: ticketId, undo: true } },
+    headers: { "X-Catyq":"1", "Idempotency-Key":crypto.randomUUID() },
+  });
+  expect(undoReserve.status()).toBe(200);
+  const reverted=await dash();
+  expect(reverted.total).toBe(tickets.total);
+  expect(reverted.reserve).toBe(changed.reserve);
+  expect(reverted.goals.find(g=>g.id===vacation).balance).toBe(1400000);
+  expect(reverted.day_budget.spent).toBe(changed.day_budget.spent+40000);
+  expect(reverted.rows.find(t=>t.id===ticketId)).toMatchObject({goal:"",funded:0});
+  console.log("PASS mixed reserve, existing and new purchases, overspending protection");
   console.log("PASS salary, bill, reserve payment and card-only statement");
   console.log(
     "PASS Chromium with real Rust API: quick start, lost responses, edit, delete, split, merge, repeat and analytics",

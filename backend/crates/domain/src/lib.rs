@@ -369,12 +369,9 @@ impl Book {
                 && (t.kind != "expense"
                     || !t.item.is_empty()
                     || !t.parts.is_empty()
-                    || t.funded != 0
-                    || !t.goal.is_empty())
+                    || t.funded != if t.goal.is_empty() { 0 } else { -t.amount })
             {
-                return Err(
-                    "Досрочное погашение учитывается отдельно от платежей по графику и целей",
-                );
+                return Err("Расход из резерва нельзя делить или связывать с платежом по плану");
             }
             if t.kind != "expense" && (!t.parts.is_empty() || t.funded != 0) {
                 return Err("Разбивка доступна только для расходов");

@@ -140,15 +140,31 @@ export function ExpenseForm({
               )}
             </div>
           ))}
+      {f.id &&
+        f.kind === "expense" &&
+        !f.from_reserve &&
+        !f.goal &&
+        !f.itemId &&
+        !f.parts?.length &&
+        (d.reserve ?? 0) > 0 &&
+        d.month === today.slice(0, 7) &&
+        !d.plan.closed &&
+        line("Оплатить из резерва", "", () =>
+          controls.open("Расход из резерва", {
+            original: f.id,
+            date: today,
+            account: f.account,
+          }),
+        )}
       {f.from_reserve === true && (
         <div className="basics">
           <p>
-            Этот взнос уже уменьшил резерв и не входит в повседневные траты.
+            Этот расход уже уменьшил резерв и не входит в повседневные траты.
           </p>
           {d.month === d.server_date.slice(0, 7) &&
             !d.plan.closed &&
             line("Отменить списание из резерва", "", () =>
-              controls.open("Досрочное погашение", {
+              controls.open("Расход из резерва", {
                 original: f.id,
                 undo: true,
               }),
@@ -282,7 +298,7 @@ export function ExpenseForm({
           {notes}
         </details>
       )}
-      {f.kind === "expense" && (
+      {f.kind === "expense" && !f.from_reserve && (
         <>
           <details>
             <summary>Чек и накопления</summary>

@@ -60,6 +60,7 @@ export type Draft = Partial<{
   newDate: string;
   partial: boolean;
   reserve: string;
+  reserveGoals: { id: string; name: string; balance: string }[];
   included: Record<string, Record<string, boolean>>;
   after: Record<string, boolean>;
   zone: string;

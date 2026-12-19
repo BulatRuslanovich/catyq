@@ -4,7 +4,13 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 
 ## First month
 
-For a quick start, enter the full balance on your main card and, optionally, the full balance of your savings account. Enter 0 for an empty card. In **Оставить в резерве** enter the part already set aside for early repayment. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. Open **Сегодня → Как вести бюджет** for a walkthrough using your own numbers.
+For a quick start, enter the full balance on your main card and, optionally, the full balance of your savings account. Enter 0 for an empty card. In **Оставить в резерве** enter the total set aside for emergencies, purchases, early loan payments or other goals. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. Open **Сегодня → Как вести бюджет** for a walkthrough using your own numbers.
+
+## Setting aside money
+
+In **Сегодня → Резерв**, enter the full reserve. You can leave it unassigned or split it into **Финансовая подушка**, **На кредит** and your own goals. For example, ₽30,000 for emergencies, ₽15,000 for a holiday and ₽5,000 unassigned make a ₽50,000 reserve. Only the ₽50,000 total is excluded from daily spending. **Цели** shows the same goals. The reserve editor shows how much is left in each goal after spending.
+
+Use **Расход из резерва** to record a purchase or select its existing statement entry. Choose the portion to use. The amount comes out of both that portion and the overall reserve. To correct a mistake, open the transaction and choose **Отменить списание из резерва**. This keeps the original expense and restores the reserve.
 
 ## Paying by card from savings
 
@@ -14,6 +20,8 @@ If you already use Catyq, start with **Сверить счета**. Enter the fu
 2. Upload the card statement via **Выписка**. For deposits from your own savings choose **С накопительного** and the source account. If the opposite entry is already recorded, link it instead. Check the same-day balance selections. A ₽3,000 transfer changes the two balances to ₽5,000 and ₽77,000. The ₽28,000 remains available.
 3. Card purchases appear automatically. An ₽800 purchase reduces the available amount to ₽27,200. If you recorded a transfer or purchase manually and it matches the statement, choose **Оставить существующую** on the web or **Повтор** on Android. Link an imported bill to the planned payment so it counts once.
 4. After the bank debits an extra instalment, open **Резерв → Досрочное погашение** in the current month. Select an existing expense or enter the new debit once. This lowers both the account total and the reserve, leaving the everyday allowance unchanged for a new debit. The expense is included in reports. Update the remaining debt and payment schedule in **Цели → Автокредит** using the bank's figures.
+
+## Detailed setup
 
 Choose **Подробная настройка** to set a different start date or time zone, include more accounts or fill in the monthly plan before you start.
 
