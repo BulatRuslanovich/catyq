@@ -59,7 +59,6 @@ h2 {
   padding: 10px 0;
   min-height: 44px;
 }
-.tools,
 .appearance,
 .calendar,
 .columns {
@@ -297,7 +296,19 @@ dialog .history {
   cursor: pointer;
   min-height: 46px;
 }
+.filters .outline {
+  margin: 0;
+  width: auto;
+  padding-inline: 12px;
+}
+.filters .square[aria-expanded="true"] {
+  outline: 2px solid var(--accent);
+}
+.filters.advanced-filters {
+  margin-top: 0;
+}
 .filters label {
+  min-width: 0;
   position: relative;
   flex: 1;
 }
@@ -331,6 +342,21 @@ dialog .history {
   border-bottom: 1px solid var(--line);
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) 32px;
+}
+.entry:not(.selecting) {
+  grid-template-columns: minmax(0, 1fr) 32px;
+}
+.entry:not(.selecting) .record {
+  grid-column: 1;
+}
+.columns:not(.selecting) {
+  padding-left: 0;
+}
+.entry.selecting {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.columns.selecting {
+  padding-right: 0;
 }
 .entry input {
   margin: 0;
@@ -440,7 +466,6 @@ dialog .history {
     height: 20px;
     stroke-width: 1.9;
   }
-  .tools,
   .appearance {
     display: block;
   }
@@ -452,16 +477,6 @@ dialog .history {
     font-size: 13px;
     min-height: 34px;
   }
-  .tools small {
-    margin: 0 10px 6px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.11em;
-    font-weight: 750;
-    border-top: 1px solid var(--line);
-    padding-top: 16px;
-  }
-  .tools button,
   nav button,
   aside > button {
     padding: 9px 14px;
@@ -473,11 +488,6 @@ dialog .history {
     font-weight: 650;
     min-height: 43px;
     border-radius: var(--radius);
-  }
-  .tools button {
-    font-weight: 550;
-    font-size: 14px;
-    min-height: 39px;
   }
   .layout main {
     padding: 24px var(--gutter) 36px;
@@ -524,7 +534,6 @@ dialog .history {
     margin-bottom: 0;
   }
   aside button,
-  .tools button,
   nav {
     flex-shrink: 0;
   }
@@ -648,7 +657,8 @@ dialog .history {
     margin: 15px 0;
   }
   .filters select {
-    max-width: 38%;
+    width: 100%;
+    max-width: 100%;
   }
   .filters .switch {
     width: 100%;
@@ -702,12 +712,6 @@ dialog .history {
   color: var(--dim);
   margin: 0 0 18px;
 }
-.bankstrip .partial {
-  flex: 1 1 380px;
-  margin: 0;
-  border-left: 1px solid var(--line);
-  padding-left: 18px;
-}
 .bankstrip button:last-child {
   min-width: 44px;
   border-radius: var(--radius);
@@ -731,13 +735,9 @@ dialog .history {
     margin-bottom: 4px;
   }
   aside button,
-  nav button,
-  .tools button {
+  nav button {
     min-height: 36px;
     padding-block: 7px;
-  }
-  .tools small {
-    padding-top: 7px;
   }
 }
 
@@ -863,24 +863,14 @@ dialog .history {
 }
 @media (max-width: 740px) {
   .bankstrip {
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 3px;
+    flex-wrap: nowrap;
+    align-items: center;
+    font-size: 12px;
+    gap: 4px;
+    margin-top: -12px;
   }
-  .bankstrip button {
-    font-size: 11px;
-    gap: 0;
-    justify-content: start;
-  }
-  .bankstrip button:not(:last-child) svg {
-    display: none;
-  }
-  .bankstrip button:last-child {
-    grid-row: 1;
-    grid-column: 3;
-  }
-  .bankstrip span {
-    grid-column: 1/-1;
+  .bankstrip .freshness {
+    text-align: left;
   }
   nav button {
     min-width: 0;
@@ -895,13 +885,7 @@ dialog .history {
   .hero .figures {
     --headline-max: 38px;
   }
-  .bankstrip .partial {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    font-size: 12px;
-    padding: 3px 0 6px;
-    border: 0;
-  }
+
   .filters .switch button {
     font-size: 13px;
   }
@@ -930,7 +914,7 @@ dialog .history {
   container: column / inline-size;
 }
 .plan {
-  grid-template-areas: "dates" "actions" "agenda";
+  grid-template-areas: "dates" "new" "agenda" "actions";
   row-gap: 16px;
 }
 .dates {
@@ -942,6 +926,17 @@ dialog .history {
 .plan-actions {
   grid-area: actions;
 }
+@container workspace (width < 720px) {
+  .plan-actions {
+    display: contents;
+  }
+  .plan-actions > .primary {
+    grid-area: new;
+  }
+  .plan-actions > div {
+    grid-area: actions;
+  }
+}
 .plan-actions .primary {
   margin-top: 0;
 }
@@ -949,7 +944,8 @@ dialog .history {
   margin-bottom: 0;
 }
 .home {
-  grid-template-areas: "overview" "upcoming" "expenses" "accounts" "savings" "reconcile";
+  grid-template-areas: "overview" "upcoming" "monthly";
+  row-gap: 24px;
 }
 .overview {
   grid-area: overview;
@@ -957,17 +953,8 @@ dialog .history {
 .upcoming {
   grid-area: upcoming;
 }
-.expenses {
-  grid-area: expenses;
-}
-.accounts {
-  grid-area: accounts;
-}
-.savings {
-  grid-area: savings;
-}
-.reconcile {
-  grid-area: reconcile;
+.monthly {
+  grid-area: monthly;
 }
 @container workspace (min-width: 720px) {
   .grid {
@@ -978,7 +965,9 @@ dialog .history {
     grid-template-rows: auto 1fr;
   }
   .home {
-    grid-template-areas: "overview expenses" "upcoming savings" "accounts reconcile";
+    grid-template-areas: "overview upcoming" "monthly monthly";
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: clamp(32px, 5vh, 60px) clamp(26px, 4cqi, 72px);
   }
   .home .overview {
     align-self: stretch;
@@ -987,21 +976,11 @@ dialog .history {
   }
   .overview .hero {
     flex: 1;
-    max-height: 310px;
-  }
-  .home .totals {
-    margin-bottom: 0;
-  }
-  .expenses .row:last-child {
-    border-bottom: 0;
+    min-height: 270px;
+    max-height: 390px;
   }
 }
 @container workspace (min-width: 1070px) {
-  .home {
-    grid-template-columns: 1.1fr 1fr 1fr;
-    grid-template-areas: "overview expenses upcoming" "accounts savings reconcile";
-    row-gap: clamp(24px, 3.4vh, 44px);
-  }
   .home h2 {
     margin-bottom: 12px;
   }
@@ -1206,7 +1185,6 @@ dialog .history {
   .layout {
     font-size: 15px;
   }
-  .tools button,
   .appearance .switch button {
     font-size: 15px;
   }
@@ -1236,13 +1214,13 @@ dialog .history {
     padding-top: 4px;
   }
   .home {
-    row-gap: 18px;
+    row-gap: 26px;
   }
   .home .row {
     padding-block: 10px;
   }
   .home .hero {
-    min-height: 200px;
+    min-height: 236px;
   }
   .home .upcoming .row {
     padding-block: 10px;
@@ -1256,20 +1234,6 @@ dialog .history {
   }
 }
 
-@container workspace (max-width: 719px) {
-  .bankstrip .partial {
-    order: 1;
-    border: 0;
-    padding-left: 0;
-    flex-basis: 100%;
-  }
-  .home .totals {
-    margin-bottom: 0;
-  }
-  .home {
-    row-gap: 18px;
-  }
-}
 @container column (max-width: 440px) {
   .row:has(.bar) > div:first-of-type {
     display: contents;
@@ -1723,5 +1687,310 @@ dialog form > .line + footer {
   }
   .installment label:first-child {
     grid-column: 1/-1;
+  }
+}
+
+.home .daily-label {
+  font-size: clamp(14px, 6.6cqi, 21px);
+  line-height: 1.24;
+  font-weight: 720;
+}
+.home .daily-caption {
+  font-weight: 500;
+  font-size: clamp(14px, 5cqi, 18px);
+  color: var(--dim);
+}
+.home .shortfall {
+  font-weight: 550;
+  max-width: 30ch;
+}
+.home .shortfall b {
+  white-space: nowrap;
+}
+.home .figures {
+  --headline-max: 56px;
+  gap: 12px;
+}
+.home .figures em {
+  letter-spacing: -0.05em;
+  margin: 0;
+}
+.home .figures strong {
+  margin-top: 5px;
+}
+.home .upcoming h2 {
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.home .upcoming .outline {
+  margin-bottom: 0;
+}
+.home .monthly h2 {
+  margin-top: 0;
+}
+.home .summary-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2.1cqi, 40px);
+  align-items: start;
+}
+.summary-list section {
+  container: column / inline-size;
+}
+.summary-list details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.manga .summary-list details {
+  border: 2px solid var(--fg);
+  box-shadow: var(--shadow);
+}
+.summary-list summary,
+.appearance-panel summary {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 20px;
+  gap: 14px;
+  list-style: none;
+  font-size: 15px;
+}
+.summary-list summary {
+  min-height: 108px;
+}
+.summary-list summary span {
+  flex: 1;
+  min-width: 0;
+  color: var(--dim);
+  font-weight: 500;
+}
+.summary-list summary b {
+  display: block;
+  margin-top: 3px;
+  color: var(--fg);
+  font-size: clamp(17px, 5.6cqi, 25px);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+}
+.summary-list summary svg:first-child {
+  color: var(--accent);
+  width: 24px;
+}
+.summary-list summary svg:last-child {
+  width: 18px;
+  height: 18px;
+  color: var(--dim);
+}
+.summary-list details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.summary-body {
+  padding: 0 18px 16px;
+}
+.summary-body > button:last-child:not(.outline) {
+  border-bottom: none;
+}
+.summary-body .spend {
+  align-items: stretch;
+}
+.summary-body .spend button {
+  justify-content: center;
+  font-weight: 600;
+}
+.summary-body .spend button:first-child {
+  align-items: center;
+  justify-content: start;
+  flex-direction: row;
+  gap: 4px;
+  color: var(--accent);
+}
+.summary-body .spend button b {
+  font-size: 17px;
+}
+.summary-body .fund b {
+  display: block;
+}
+.summary-list summary:hover,
+.appearance-panel summary:hover {
+  text-decoration: none;
+}
+.summary-list summary:focus-visible {
+  border-radius: var(--radius);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .summary-list summary:hover span,
+  .summary-list summary:hover svg:last-child {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .summary-list summary:hover svg:last-child {
+    background-color: var(--hover);
+    border-radius: var(--radius);
+  }
+}
+.summary-list summary:is(:active, [data-touching]) {
+  background: var(--soft);
+  border-radius: var(--radius);
+}
+.appearance-panel {
+  border-bottom: 1px solid var(--line);
+}
+.appearance-panel summary {
+  padding: 10px 0;
+  min-height: 56px;
+  justify-content: space-between;
+}
+.appearance-panel summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  margin-right: 6px;
+  transform: rotate(45deg);
+}
+.appearance-panel[open] summary::after {
+  transform: rotate(225deg);
+}
+.calculation {
+  padding: 18px;
+  background: var(--soft);
+  border-radius: var(--radius);
+}
+.calculation em {
+  font-size: clamp(25px, 6vw, 36px);
+  line-height: 1.2;
+}
+.calculation p {
+  margin: 8px 0 0;
+}
+.purchase-options small {
+  font-weight: 450;
+}
+@container workspace (max-width: 1040px) {
+  .home .summary-list {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .home .summary-list details {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .summary-list summary {
+    padding: 14px 0;
+    min-height: 66px;
+    gap: 10px;
+    font-size: 14px;
+  }
+  .summary-list summary span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .summary-list summary b {
+    margin: 0;
+    font-size: 17px;
+  }
+  .summary-body {
+    padding: 0 0 14px;
+  }
+}
+@container column (max-width: 440px) {
+  .home .figures {
+    gap: 7px;
+  }
+  .home .figures strong {
+    margin-top: 2px;
+  }
+  .home .figures .shortfall {
+    font-size: 13px;
+  }
+  .summary-list summary {
+    padding: 14px;
+    gap: 10px;
+  }
+  .summary-body {
+    padding-inline: 12px;
+  }
+  .summary-body .row {
+    column-gap: 7px;
+  }
+}
+@media (max-width: 740px) {
+  .home .figures {
+    min-height: 204px;
+    padding: 14px;
+  }
+  .home .upcoming h2 {
+    font-size: 20px;
+  }
+  .home .upcoming .row {
+    padding-block: 10px;
+  }
+  .home .summary-list summary {
+    padding-inline: 0;
+  }
+  .home .summary-body {
+    padding-inline: 0;
+  }
+}
+
+.category-title {
+  font-weight: 700;
+  margin: 14px 0 12px;
+}
+dialog form .chips[role="group"] {
+  gap: 7px;
+  margin-bottom: 16px;
+}
+dialog .file-picker + small {
+  margin-bottom: 16px;
+}
+.home .summary-list summary:hover span {
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home .summary-list summary:hover b,
+  .appearance-panel summary:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (max-width: 740px) {
+  .home .upcoming h2 {
+    margin-bottom: 2px;
+  }
+  .home .upcoming .outline {
+    margin-top: 12px;
+  }
+  .home .figures {
+    min-height: 188px;
+  }
+  .home {
+    row-gap: 16px;
+  }
+  .bankstrip {
+    margin-top: -17px;
+    margin-bottom: 10px;
+  }
+  .home .figures .daily-caption {
+    font-size: 13px;
+  }
+}
+
+dialog .partial {
+  margin: 14px 0 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .summary-body .spend button:first-child:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 }

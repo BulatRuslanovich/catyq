@@ -60,6 +60,25 @@ await save(path+"apply",{reopen:true});
 assert.equal(d.plan.closed,false);
 assert.equal(d.gross,41235);
 assert.equal((await upload(process.argv[2])).applied,true);
+if (process.argv[4]) {
+ await upload(process.argv[5],422);
+ const monthly=await upload(process.argv[4]);
+ assert.ok(monthly.verified);
+ assert.equal(monthly.income,13300);
+ assert.equal(monthly.out,82470);
+ assert.deepEqual(monthly.rows.map(r=>!!r.candidate),[true,false,true,false]);
+ assert.equal(monthly.rows[0].time,"");
+ assert.equal(monthly.rows[0].same_import,true);
+ const prefix="imports/"+monthly.id+"/";
+ await req(prefix+"apply",{version:d.version,data:{}},422);
+ const decisions=Object.fromEntries(monthly.rows.filter(r=>r.candidate).map(r=>[r.id,"skip"]));
+ await save(prefix+"apply",{decisions});
+ assert.equal(d.rows.length,4);
+ assert.equal(d.gross,82470);
+ await save(prefix+"undo");
+ assert.equal(d.rows.length,2);
+ console.log("PASS monthly PDF, cashback, missing time, overlap, multiplicity, undo");
+}
 await save("rules",{category:"Тест",name:"Супермаркет",priority:1});
 const {changes}=await preview("rules/preview",{});
 assert.equal(changes.length,1);

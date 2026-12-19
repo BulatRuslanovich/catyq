@@ -1,8 +1,8 @@
 "use client";
 import {
   Bell,
-  History,
-  ListChecks,
+  ChevronDown,
+  PiggyBank,
   BookOpen,
   Route,
   Search,
@@ -179,7 +179,23 @@ function App() {
     items: Obj[] = d.items || [],
     cats: Obj[] = d.categories || [];
   const [scope, setScope] = useState("all");
+  const [selecting, setSelecting] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const togglePick = (id: string) =>
+    pick((old) =>
+      old.includes(id) ? old.filter((x) => x !== id) : [...old, id],
+    );
   const [limit, setLimit] = useState(100);
+  const [manualCategory, setManualCategory] = useState(false);
+  const pdfImport = modal === "Выписка" && /\.pdf$/i.test(f.file?.name || "");
+  const recent = React.useMemo(
+    () =>
+      rows
+        .filter((t) => t.kind === "expense")
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((t) => t.category),
+    [rows],
+  );
   const cutoff = today?.startsWith(m) ? today.slice(8) : "";
   const other = useQuery({
     queryKey: ["compare", compare, cutoff],
@@ -209,6 +225,7 @@ function App() {
     form(data);
     show(undefined);
     set(s);
+    setManualCategory(false);
     if (s === "Отчёты") setCompare(shift(m, -1));
     dialog.current?.scrollTo(0, 0);
   };
@@ -268,6 +285,7 @@ function App() {
     );
     close();
     key.current = "";
+    setSelecting(false);
     pick([]);
     await query.invalidateQueries();
     if (path === "setup") window.scrollTo(0, 0);
@@ -284,7 +302,9 @@ function App() {
       <input
         type={type}
         autoFocus={
-          (k === "amount" && modal === "Операция") || type === "password"
+          (k === "amount" && modal === "Операция") ||
+          type === "password" ||
+          (k === "category" && manualCategory)
         }
         list={k === "category" ? "categories" : undefined}
         placeholder={placeholder}
@@ -771,6 +791,8 @@ function App() {
   const gallery = () => open("Реакции маскота", { season, time });
   const nav = (i: number) => {
     go(i);
+    setSelecting(false);
+    setShowFilters(false);
     setBank("");
     setScope("all");
     setLimit(100);
@@ -875,7 +897,7 @@ function App() {
       {line("Цель месяца", d.target, () => editPlan(plan, "Бюджет"))}
       {line("Чистые переводы", d.saved, () => listing("Перевод"))}
       {line("По текущему плану", d.forecast, calc)}
-      {line("Капитал", d.capital, () => nav(3))}
+      {line("Накоплено ранее", d.previous_capital)}
     </>
   );
   const styleSwitch = buttons(
@@ -905,8 +927,79 @@ function App() {
       onChange={(e) => selectDay(e.target.value)}
     />
   );
-  const headline = cash(
-    d.free < 0 ? -d.free : m < today.slice(0, 7) ? d.result : d.daily,
+  const conflicts: Obj[] =
+    batch?.rows?.filter((r: Obj) => r.candidate && !r.duplicate) ?? [];
+  const sameImports = conflicts.filter((r) => r.same_import);
+  const remainingMatches = sameImports.filter((r) => !f.decisions?.[r.id]);
+  const matchChoice = (r: Obj) => (
+    <label key={r.id}>
+      {r.name} · {cash(r.amount)} · {fmt(r.date)} {r.time}
+      {r.existing_name && r.existing_name !== r.name && (
+        <small>В бюджете — {r.existing_name}</small>
+      )}
+      <select
+        value={f.decisions?.[r.id] || ""}
+        required
+        onChange={(e) => (
+          show(undefined),
+          put("reopen", false),
+          put("decisions", {
+            ...f.decisions,
+            [r.id]: e.target.value,
+          })
+        )}
+      >
+        <option value="">Возможный повтор</option>
+        <option value="skip">Оставить существующую</option>
+        <option value="new">Добавить отдельно</option>
+      </select>
+    </label>
+  );
+  const currentMonth = today.startsWith(m);
+  const pastMonth = m < today.slice(0, 7);
+  const headline = cash(pastMonth ? d.result : d.daily);
+  const shortfall = !hidden && !pastMonth && d.free < 0;
+  const lowCash = currentMonth && !hidden && d.cash != null && d.cash < d.daily;
+  const compactExpense = modal === "Операция" && f.kind === "expense" && !f.id;
+  const recentCategories =
+    modal !== "Операция" || f.kind !== "expense"
+      ? []
+      : [
+          ...new Set<string>([
+            ...recent,
+            ...cats.map((c) => c.name),
+            "Быт",
+            "Развлечения",
+            ...names,
+          ]),
+        ]
+          .filter((k) => names.includes(k))
+          .slice(0, 4);
+  const quickCategories = compactExpense && recentCategories.length > 0;
+  const customCategory =
+    manualCategory || !recentCategories.includes(f.category);
+  const dateAndAccount = modal === "Операция" && (
+    <div className="pair">
+      {field("date", "Дата", "date", true)}
+      {select("account", "Счёт", accountOptions)}
+    </div>
+  );
+  const planLink =
+    modal === "Операция" &&
+    ["expense", "income"].includes(f.kind) &&
+    select("itemId", "Связать с планом", {
+      "": "Без привязки",
+      ...Object.fromEntries(
+        items
+          .filter((i) => (i.kind === "income") === (f.kind === "income"))
+          .map((i) => [i.id, i.name]),
+      ),
+    });
+  const notes = modal === "Операция" && (
+    <div className="fields">
+      {field("name", "Описание")}
+      {field("note", "Комментарий")}
+    </div>
   );
   const partialNotice = b.partial && (
     <p className="partial">
@@ -977,6 +1070,7 @@ function App() {
         onClick={() => {
           setMonth("");
           selectDay("");
+          pick([]);
         }}
       >
         {monthName(m)}
@@ -1042,29 +1136,6 @@ function App() {
               );
             })}
           </nav>
-          <div className="tools">
-            <small>Бюджет</small>
-            <button onClick={() => open("Счета")}>
-              <Wallet />
-              Счета
-            </button>
-            <button onClick={() => open("Сверка месяца")}>
-              <ListChecks />
-              Сверка
-            </button>
-            <button onClick={() => open("Отчёты")}>
-              <ChartColumn />
-              Отчёты
-            </button>
-            <button onClick={() => open("Правила")}>
-              <SlidersHorizontal />
-              Правила
-            </button>
-            <button onClick={() => open("Журнал изменений")}>
-              <History />
-              Журнал
-            </button>
-          </div>
           <div className="appearance">{styleSwitch}</div>
           <button onClick={() => logout()}>
             <LogOut /> Выйти
@@ -1131,22 +1202,28 @@ function App() {
           )}
           {tab === 0 && (
             <div className="bankstrip">
-              <b>Сверка</b>
+              <button className="freshness" onClick={openImport}>
+                {b.partial && "Только Т-Банк · "}
+                {d.last_import
+                  ? "Импорт " +
+                    fmt(d.last_import.slice(0, 10), {
+                      day: "numeric",
+                      month: "short",
+                    })
+                  : "Выписка не загружена"}
+                {d.stale && " · Данные устарели"}
+              </button>
               {accounts
-                .filter((a) => a.kind === "card")
+                .filter((a) => a.kind === "card" && a.checked)
                 .map((a) => (
-                  <button key={a.id} onClick={() => accountEdit(a)}>
-                    {a.name} · {a.checked ? fmt(a.checked) : "указать остаток"}{" "}
-                    <ChevronRight size={14} />
+                  <button
+                    className="desktop"
+                    key={a.id}
+                    onClick={() => accountEdit(a)}
+                  >
+                    {a.name} · сверено {fmt(a.checked)}
                   </button>
                 ))}
-              {d.stale && !hidden && (
-                <span>
-                  Данные устарели ·{" "}
-                  {d.last_import ? fmt(d.last_import.slice(0, 10)) : fmt(today)}
-                </span>
-              )}
-              {partialNotice}
               <button
                 aria-label="Уведомления"
                 onClick={() => open("Уведомления")}
@@ -1158,7 +1235,7 @@ function App() {
           {tab === 4 && d.backup_stale && (
             <p className="warning">За последние сутки нет резервной копии</p>
           )}
-          {tab !== 0 && partialNotice}
+          {(tab === 1 || tab === 4) && partialNotice}
           {tab === 0 && (
             <div className="grid home">
               <section className="overview">
@@ -1171,38 +1248,41 @@ function App() {
                   }
                 >
                   <button className="figures" onClick={calc}>
-                    <span>
-                      {!hidden && d.free < 0
-                        ? "Дефицит"
-                        : today.startsWith(m)
-                          ? "На сегодня · " + fmt(today)
-                          : m < today
-                            ? "Итог месяца"
-                            : "В день по плану"}
+                    <span className="daily-label">
+                      {pastMonth
+                        ? "Итог месяца"
+                        : !currentMonth
+                          ? "В день по плану"
+                          : d.stale || lowCash || d.cash == null
+                            ? "На сегодня по плану"
+                            : "Можно потратить сегодня"}
                     </span>
                     <em
                       style={{
-                        fontSize: `min(var(--headline-max), ${Math.min(16.5, 162 / headline.length)}cqi)`,
+                        fontSize: `min(var(--headline-max), ${Math.min(21, 158 / headline.length)}cqi)`,
                       }}
                     >
                       {headline}
                     </em>
-                    <span>
-                      {!hidden && d.free < 0
-                        ? "Расходы и резервы выше бюджета"
-                        : m < today.slice(0, 7)
-                          ? "Доходы за вычетом расходов"
-                          : d.days + " дн. до конца месяца"}
+                    <span className="daily-caption">
+                      {pastMonth
+                        ? "Доходы за вычетом расходов"
+                        : d.available > 0 && !hidden
+                          ? cash(d.available) + " на " + d.days + " дн."
+                          : hidden
+                            ? "Бюджет на день"
+                            : "Бюджет на день исчерпан"}
                     </span>
+                    {shortfall && (
+                      <span className="shortfall">
+                        По плану не хватает <b>{cash(-d.free)}</b>
+                      </span>
+                    )}
+                    {!hidden && !pastMonth && !shortfall && d.mood === 3 && (
+                      <span>Близко к лимиту</span>
+                    )}
                     <strong>
-                      {hidden
-                        ? "Расчёт"
-                        : d.free < 0
-                          ? "Проверить бюджет"
-                          : d.mood === 3
-                            ? "Близко к лимиту"
-                            : "Как посчитано"}{" "}
-                      <ChevronRight size={16} />
+                      Как посчитано <ChevronRight size={16} />
                     </strong>
                   </button>
                   <button
@@ -1248,38 +1328,20 @@ function App() {
                       <ChevronRight size={16} />
                     </button>
                   ))}
-                <div className="totals">
-                  {[
-                    ["До конца месяца", d.available],
-                    ["Сверх плана", d.free],
-                  ].map(([s, n]) => (
-                    <button key={s} onClick={calc}>
-                      {s}
-                      <em>{cash(n)}</em>
-                    </button>
-                  ))}
-                </div>
-                {!hidden && d.cash != null && d.cash < d.daily && (
-                  <p className="warning">На счетах меньше дневного ориентира</p>
+                {lowCash && (
+                  <p className="warning">На счетах меньше дневного бюджета</p>
                 )}
-              </section>
-              <section className="expenses">
-                <h2>
-                  Расходы<button onClick={() => nav(1)}>Все операции</button>
-                </h2>
-                <div className="spend">
-                  <button onClick={() => nav(1)}>
-                    За месяц <b>{cash(d.gross)}</b>
-                  </button>
-                  <button onClick={() => editPlan(plan, "Бюджет")}>
-                    Лимиты <b>{cash(cats.reduce((s, c) => s + c.limit, 0))}</b>
-                  </button>
-                </div>
-                {cats.map(category)}
+                {!hidden && d.shortage && (
+                  <p className="warning">
+                    {fmt(d.shortage.date)} может не хватить{" "}
+                    {cash(d.shortage.amount)}
+                  </p>
+                )}
               </section>
               <section className="upcoming">
                 <h2>
-                  Ближайшее<button onClick={() => nav(2)}>Весь план</button>
+                  Ближайшие платежи
+                  <button onClick={() => nav(2)}>Весь план</button>
                 </h2>
                 {pending
                   .slice()
@@ -1288,77 +1350,102 @@ function App() {
                   .map(item)}
                 {!pending.length && <p>Все платежи выполнены</p>}
                 <button className="outline" onClick={() => event()}>
-                  <Plus size={19} /> Запланировать событие
+                  <Plus size={19} /> Запланировать
                 </button>
               </section>
-              <section className="savings">
+              <div className="monthly">
                 <h2>
-                  Накопления<button onClick={() => nav(3)}>Мои цели</button>
-                </h2>
-                <button className="fund" onClick={() => nav(3)}>
-                  <span>
-                    Капитал<em>{cash(d.capital)}</em>
-                  </span>
-                  <span>
-                    Прогноз за месяц<b>{cash(d.forecast)}</b>
-                  </span>
-                  <ChevronRight size={18} />
-                </button>
-                {line("Цель месяца", d.target, () => editPlan(plan, "Бюджет"))}
-                {line("Переведено", d.saved, () => listing("Перевод"))}
-              </section>
-              <section className="accounts">
-                <h2>
-                  Счета<button onClick={() => open("Счета")}>Сверить</button>
-                </h2>
-                {accounts.map((a, i) =>
-                  line(
-                    a.name,
-                    d.balances[i]?.balance ?? "Указать остаток",
-                    () => accountEdit(a),
-                  ),
-                )}
-                {d.cash == null && <small>Остаток не подтверждён</small>}
-                {d.cash != null &&
-                  line("Доступно на расходы", d.cash, () =>
-                    open("Прогноз по дням"),
-                  )}
-                {d.low != null &&
-                  line("Минимум до поступления", d.low, () =>
-                    open("Прогноз по дням"),
-                  )}
-                {d.next && line("Следующее поступление", fmt(d.next))}
-                {!hidden && d.shortage && (
-                  <p className="warning">
-                    {fmt(d.shortage.date)} может не хватить{" "}
-                    {cash(d.shortage.amount)}
-                  </p>
-                )}
-              </section>
-              <section className="reconcile">
-                <h2>
-                  Сверка
+                  За месяц
                   <button onClick={() => open("Сверка месяца")}>
-                    Подробнее
+                    Сверить месяц
                   </button>
                 </h2>
-                {!hidden && d.alerts?.length > 0 && (
-                  <button
-                    className="notice"
-                    onClick={() => open("Уведомления")}
-                  >
-                    <Bell size={18} />
-                    <span>{d.alerts[0]}</span>
-                    {d.alerts.length > 1 && <b>+{d.alerts.length - 1}</b>}
-                    <ChevronRight size={16} />
-                  </button>
-                )}
-                {line(
-                  "Последняя выписка",
-                  d.last_import ? fmt(d.last_import.slice(0, 10)) : "Загрузить",
-                  openImport,
-                )}
-              </section>
+                <div className="summary-list">
+                  <section className="expenses">
+                    <details>
+                      <summary>
+                        <ShoppingBasket />
+                        <span>
+                          Расходы<b>{cash(d.gross)}</b>
+                        </span>
+                        <ChevronDown />
+                      </summary>
+                      <div className="summary-body">
+                        <div className="spend">
+                          <button onClick={() => nav(1)}>
+                            Все операции <ChevronRight size={16} />
+                          </button>
+                          <button onClick={() => editPlan(plan, "Бюджет")}>
+                            Лимиты{" "}
+                            <b>{cash(cats.reduce((s, c) => s + c.limit, 0))}</b>
+                          </button>
+                        </div>
+                        {cats.map(category)}
+                      </div>
+                    </details>
+                  </section>
+                  <section className="accounts">
+                    <details>
+                      <summary>
+                        <Wallet />
+                        <span>
+                          На текущих счетах
+                          <b>
+                            {d.cash == null && !hidden
+                              ? "Остаток не подтверждён"
+                              : cash(d.cash)}
+                          </b>
+                        </span>
+                        <ChevronDown />
+                      </summary>
+                      <div className="summary-body">
+                        {accounts.map((a, i) =>
+                          line(
+                            a.name,
+                            d.balances[i]?.balance ?? "Указать остаток",
+                            () => accountEdit(a),
+                          ),
+                        )}
+                        {d.low != null &&
+                          line("Минимум до поступления", d.low, () =>
+                            open("Прогноз по дням"),
+                          )}
+                        {d.next && line("Следующее поступление", fmt(d.next))}
+                        <button
+                          className="outline"
+                          onClick={() => open("Счета")}
+                        >
+                          Сверить счета
+                        </button>
+                      </div>
+                    </details>
+                  </section>
+                  <section className="savings">
+                    <details>
+                      <summary>
+                        <PiggyBank />
+                        <span>
+                          Накопления<b>{cash(d.capital)}</b>
+                        </span>
+                        <ChevronDown />
+                      </summary>
+                      <div className="summary-body">
+                        <button className="fund" onClick={() => nav(3)}>
+                          <span>
+                            Прогноз за месяц<b>{cash(d.forecast)}</b>
+                          </span>
+                          <ChevronRight size={18} />
+                        </button>
+                        {line("Цель месяца", d.target, () =>
+                          editPlan(plan, "Бюджет"),
+                        )}
+                        {line("Переведено", d.saved, () => listing("Перевод"))}
+                        {line("Накоплено ранее", d.previous_capital)}
+                      </div>
+                    </details>
+                  </section>
+                </div>
+              </div>
             </div>
           )}
           {tab === 1 && (
@@ -1381,7 +1468,7 @@ function App() {
                   <Search size={18} />
                   <input
                     aria-label="Поиск"
-                    placeholder="Поиск по операциям"
+                    placeholder="Поиск"
                     value={hidden ? "" : search}
                     onChange={(e) => {
                       filter(e.target.value);
@@ -1389,46 +1476,84 @@ function App() {
                     }}
                   />
                 </label>
-                <select
-                  aria-label="Фильтр по счёту"
-                  value={bank}
-                  onChange={(e) => {
-                    setBank(e.target.value);
-                    pick([]);
-                  }}
+                <button
+                  className="square"
+                  title="Фильтры"
+                  aria-expanded={showFilters}
+                  onClick={() => setShowFilters(!showFilters)}
                 >
-                  <option value="">Все счета</option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-                {buttons(
-                  {
-                    all: "Все",
-                    budget: "Бюджет",
-                    review: "Проверить · " + rows.filter(review).length,
-                  },
-                  scope,
-                  (s) => {
-                    setScope(s);
-                    pick([]);
-                  },
+                  <SlidersHorizontal size={19} />
+                </button>
+                {(selecting || filtered.some((t) => t.kind === "expense")) && (
+                  <button
+                    className="outline"
+                    aria-pressed={selecting}
+                    onClick={() => {
+                      setSelecting(!selecting);
+                      pick([]);
+                    }}
+                  >
+                    {selecting ? "Отмена" : "Выбрать"}
+                  </button>
                 )}
               </div>
-              {filtered.length > limit &&
+              {showFilters && (
+                <div className="filters advanced-filters">
+                  <select
+                    aria-label="Фильтр по счёту"
+                    value={bank}
+                    onChange={(e) => {
+                      setBank(e.target.value);
+                      pick([]);
+                    }}
+                  >
+                    <option value="">Все счета</option>
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                  {buttons(
+                    {
+                      all: "Все",
+                      budget: "Бюджет",
+                      review: "Проверить · " + rows.filter(review).length,
+                    },
+                    scope,
+                    (s) => {
+                      setScope(s);
+                      pick([]);
+                    },
+                  )}
+                </div>
+              )}
+              {!showFilters &&
+                (scope !== "all" || bank) &&
                 line(
-                  "Показано " + limit + " из " + filtered.length,
-                  "Ещё 100",
-                  () => setLimit(limit + 100),
+                  [
+                    bank && acc(bank),
+                    scope === "review"
+                      ? "Проверить"
+                      : scope === "budget"
+                        ? "Бюджет"
+                        : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  "Сбросить",
+                  () => {
+                    setScope("all");
+                    setBank("");
+                    pick([]);
+                  },
                 )}
               {picked.length > 0 &&
                 primary("Изменить категорию · " + picked.length, () =>
                   open("Категоризация"),
                 )}
               {!!filtered.length && (
-                <div className="columns">
+                <div className={selecting ? "columns selecting" : "columns"}>
                   <span>Дата</span>
                   <span>Операция</span>
                   <span>Категория</span>
@@ -1459,22 +1584,23 @@ function App() {
                 .sort((a, b) => b.date.localeCompare(a.date))
                 .slice(0, limit)
                 .map((t) => (
-                  <div key={t.id} className="entry">
-                    {t.kind === "expense" && (
+                  <div
+                    key={t.id}
+                    className={selecting ? "entry selecting" : "entry"}
+                  >
+                    {selecting && t.kind === "expense" && (
                       <input
                         type="checkbox"
-                        aria-label="Выбрать"
+                        aria-label={"Выбрать " + t.name}
                         checked={picked.includes(t.id)}
-                        onChange={() =>
-                          pick(
-                            picked.includes(t.id)
-                              ? picked.filter((x) => x !== t.id)
-                              : [...picked, t.id],
-                          )
-                        }
+                        onChange={() => togglePick(t.id)}
                       />
                     )}
-                    <button className="record" onClick={() => tx(t)}>
+                    <button
+                      className="record"
+                      disabled={selecting && t.kind !== "expense"}
+                      onClick={() => (selecting ? togglePick(t.id) : tx(t))}
+                    >
                       <span>
                         {fmt(t.date, { day: "2-digit", month: "short" })}
                       </span>
@@ -1488,11 +1614,19 @@ function App() {
                         {cash(t.amount)}
                       </b>
                     </button>
-                    <button title="Повторить" onClick={() => tx(t, true)}>
-                      <Repeat2 />
-                    </button>
+                    {!selecting && (
+                      <button title="Повторить" onClick={() => tx(t, true)}>
+                        <Repeat2 />
+                      </button>
+                    )}
                   </div>
                 ))}
+              {filtered.length > limit &&
+                line(
+                  "Показано " + limit + " из " + filtered.length,
+                  "Ещё 100",
+                  () => setLimit(limit + 100),
+                )}
             </>
           )}
           {tab === 2 && (
@@ -1549,27 +1683,38 @@ function App() {
                 </div>
                 <div className="cover">
                   <div>
-                    Свободно сверх плана<em>{cash(d.free)}</em>
+                    {!hidden && d.free < 0
+                      ? "По плану не хватает"
+                      : "Свободно сверх плана"}
+                    <em>{cash(Math.abs(d.free))}</em>
                     <small>Цель накоплений · {cash(d.target)}</small>
                   </div>
                   {artwork(7)}
                 </div>
               </section>
               <section className="plan-actions">
-                {primary("Запланировать поездку", () =>
-                  event({ name: "Поездка в Челны", date: day || defaultDate }),
-                )}
-                {line("Маршрут на несколько дней", "", () =>
-                  open("Маршрут", { lines: [routeLine(), routeLine()] }),
-                )}
-                {line("Изменить бюджет", "", () => editPlan(plan, "Бюджет"))}
-                {line("Прогноз по дням", "", () => open("Прогноз по дням"))}
-                {line("Добавить событие", "", () =>
+                {primary("Добавить событие", () =>
                   event({ date: day || defaultDate }),
                 )}
-                {line("Сверка месяца", plan.closed ? "Закрыт" : "Открыт", () =>
-                  open("Сверка месяца"),
-                )}
+                <div>
+                  {line("Запланировать поездку", "", () =>
+                    event({
+                      name: "Поездка в Челны",
+                      date: day || defaultDate,
+                    }),
+                  )}
+                  {line("Маршрут на несколько дней", "", () =>
+                    open("Маршрут", { lines: [routeLine(), routeLine()] }),
+                  )}
+                  {line("Изменить бюджет", "", () => editPlan(plan, "Бюджет"))}
+                  {line("Прогноз по дням", "", () => open("Прогноз по дням"))}
+
+                  {line(
+                    "Сверка месяца",
+                    plan.closed ? "Закрыт" : "Открыт",
+                    () => open("Сверка месяца"),
+                  )}
+                </div>
               </section>
               <section className="agenda">
                 <h2>
@@ -1720,21 +1865,24 @@ function App() {
                   <h2>Настройки</h2>
                   {artwork(3)}
                 </div>
-                <h3>Стиль приложения</h3>
-                {styleSwitch}
-                <h3>Тема</h3>
-                {buttons({ light: "Светлая", dark: "Тёмная" }, theme, paint)}
-                <h3>Маскот</h3>
-                {buttons(
-                  {
-                    animate: "С движением",
-                    static: "Статично",
-                    hide: "Скрыть",
-                  },
-                  motion,
-                  move,
-                )}
-                {line("Галерея реакций", "", gallery)}
+                <details className="appearance-panel">
+                  <summary>Внешний вид</summary>
+                  <h3>Стиль приложения</h3>
+                  {styleSwitch}
+                  <h3>Тема</h3>
+                  {buttons({ light: "Светлая", dark: "Тёмная" }, theme, paint)}
+                  <h3>Маскот</h3>
+                  {buttons(
+                    {
+                      animate: "С движением",
+                      static: "Статично",
+                      hide: "Скрыть",
+                    },
+                    motion,
+                    move,
+                  )}
+                  {line("Галерея реакций", "", gallery)}
+                </details>
                 {row("r", ChartColumn, "Отчёты", "", "", () => open("Отчёты"))}
                 {row("s", Settings, "Шаблон месяца", "", "", () =>
                   editPlan(b.schedules, "Шаблон месяца"),
@@ -1753,6 +1901,7 @@ function App() {
                     freshness: d.freshness,
                   }),
                 )}
+                {line("Сверка месяца", "", () => open("Сверка месяца"))}
                 {line("Журнал изменений", "", () => open("Журнал изменений"))}
               </section>
               <section>
@@ -1981,7 +2130,7 @@ function App() {
                       const options = {
                         decisions: f.decisions || {},
                         links: f.links || {},
-                        profile_name: f.profile_name || "",
+                        profile_name: pdfImport ? "" : f.profile_name || "",
                         reopen: !!f.reopen,
                       };
                       if (batch.closed?.length && !preview)
@@ -1997,13 +2146,15 @@ function App() {
                     }
                     const { account, file, total_in, total_out, ...settings } =
                       f;
-                    const profile = {
-                      ...settings,
-                      header: +f.header || 0,
-                      sheet: +f.sheet || 0,
-                      total_in: total_in ? cents(total_in) : null,
-                      total_out: total_out ? cents(total_out) : null,
-                    };
+                    const profile = pdfImport
+                      ? {}
+                      : {
+                          ...settings,
+                          header: +f.header || 0,
+                          sheet: +f.sheet || 0,
+                          total_in: total_in ? cents(total_in) : null,
+                          total_out: total_out ? cents(total_out) : null,
+                        };
                     let res = await api(
                       "imports?async=1&account=" +
                         encodeURIComponent(account) +
@@ -2025,22 +2176,54 @@ function App() {
           >
             {modal === "Как посчитано" && (
               <>
-                {line("Получено", d.received)}
-                {line("Ожидается", d.expected)}
-                {line("I · Доходы", d.income)}
-                {line("F · Чистые расходы", d.actual)}
-                {line("В том числе покрыто из накоплений отдельно", d.funded)}
-                {line("P · Резервы", d.pending)}
-                {line("S · Цель", d.target)}
-                {line("На текущие траты", d.available)}
-                {line("V · Остатки лимитов", d.variable)}
-                {line("Сверх плана", d.free)}
-                {line("На день · " + d.days + " дн.", d.daily)}
-                <p>
-                  Из доходов вычитаем расходы, резервы и цель. Положительный
-                  остаток делим на оставшиеся дни, включая сегодня, с
-                  округлением вниз до копейки.
-                </p>
+                <div className="calculation">
+                  <span>
+                    {pastMonth
+                      ? "Итог месяца"
+                      : currentMonth
+                        ? "На сегодня по плану"
+                        : "В день по плану"}
+                  </span>
+                  <em>{headline}</em>
+                  <p>
+                    {pastMonth
+                      ? "Из поступлений вычли расходы за месяц."
+                      : d.available > 0
+                        ? cash(d.available) +
+                          " делим на оставшиеся дни (" +
+                          d.days +
+                          "). Округляем вниз до копейки."
+                        : "После расходов, будущих платежей и накоплений на повседневные траты пока ничего не осталось."}
+                  </p>
+                </div>
+                {line("Уже получено", d.received)}
+                {pastMonth ? (
+                  line("Потрачено", d.gross)
+                ) : (
+                  <>
+                    {line("Ещё ожидается", d.expected)}
+                    {line("Потрачено из бюджета", d.actual)}
+                    {!!d.funded && line("Отдельно из накоплений", d.funded)}
+                    {line("Предстоящие платежи", d.pending)}
+                    {line("Цель накоплений", d.target)}
+                    {line("Остаток на месяц", d.available)}
+                    <p>
+                      Дневной бюджет включает траты по категориям. На них до
+                      конца месяца запланировано {cash(d.variable)}.
+                    </p>
+                    {line(
+                      shortfall
+                        ? "Не хватает на весь план"
+                        : "Свободно сверх плана",
+                      Math.abs(d.free),
+                    )}
+                    {shortfall &&
+                      primary("Проверить бюджет", () =>
+                        editPlan(plan, "Бюджет"),
+                      )}
+                  </>
+                )}
+                {b.partial && partialNotice}
               </>
             )}
             {modal === "Операция" && (
@@ -2053,7 +2236,9 @@ function App() {
                     refund: "Возврат",
                   },
                   f.kind,
-                  (kind) =>
+                  (kind) => {
+                    if (kind === f.kind) return;
+                    setManualCategory(false);
                     form({
                       ...f,
                       kind,
@@ -2063,42 +2248,77 @@ function App() {
                       parts: [],
                       funded: "",
                       goal: "",
-                    }),
+                    });
+                  },
                 )}
                 <div className="amount">
                   {field("amount", "Сумма ₽", "text", true, "0,00")}
                 </div>
                 {f.kind === "expense" && (
                   <>
-                    {field("category", "Категория", "text", true)}
-                    <div className="chips">
-                      {[
-                        ...new Set([
-                          ...cats.map((c) => c.name),
-                          "Быт",
-                          "Развлечения",
-                          ...names,
-                        ]),
-                      ]
-                        .filter((k) => names.includes(k))
-                        .slice(0, 5)
-                        .map((k) => (
-                          <button
-                            aria-pressed={k === f.category}
-                            key={k}
-                            type="button"
-                            onClick={() => put("category", k)}
-                          >
-                            {k}
-                          </button>
-                        ))}
+                    {quickCategories ? (
+                      <div className="category-title">Категория</div>
+                    ) : (
+                      field("category", "Категория", "text", true)
+                    )}
+                    <div
+                      className="chips"
+                      role="group"
+                      aria-label="Быстрый выбор категории"
+                    >
+                      {recentCategories.map((k) => (
+                        <button
+                          aria-pressed={k === f.category && !manualCategory}
+                          key={k}
+                          type="button"
+                          onClick={() => {
+                            setManualCategory(false);
+                            put("category", k);
+                          }}
+                        >
+                          {k}
+                        </button>
+                      ))}
+                      {quickCategories && (
+                        <button
+                          type="button"
+                          aria-pressed={customCategory}
+                          onClick={() => {
+                            if (!customCategory) {
+                              setManualCategory(true);
+                              put("category", "");
+                            }
+                          }}
+                        >
+                          Другая
+                        </button>
+                      )}
                     </div>
+                    {quickCategories &&
+                      customCategory &&
+                      field("category", "Название категории", "text", true)}
                   </>
                 )}
-                <div className="pair">
-                  {field("date", "Дата", "date", true)}
-                  {select("account", "Счёт", accountOptions)}
-                </div>
+                {compactExpense ? (
+                  <details className="purchase-options" key={f.kind}>
+                    <summary>
+                      <span>
+                        {f.date === today ? "Сегодня" : fmt(f.date)} ·{" "}
+                        {acc(f.account)}
+                        <small>
+                          {f.itemId
+                            ? items.find((i) => i.id === f.itemId)?.name
+                            : f.name || "Дата, счёт и комментарий"}
+                        </small>
+                      </span>
+                    </summary>
+                    {dateAndAccount}
+                    {planLink}
+                    {notes}
+                  </details>
+                ) : (
+                  dateAndAccount
+                )}
                 {f.kind === "transfer" && (
                   <>
                     {select("peer", "Другой счёт", {
@@ -2121,18 +2341,7 @@ function App() {
                     {field("original", "ID покупки в другом месяце")}
                   </>
                 )}
-                {["expense", "income"].includes(f.kind) &&
-                  select("itemId", "Строка плана", {
-                    "": "Без привязки",
-                    ...Object.fromEntries(
-                      items
-                        .filter(
-                          (i) =>
-                            (i.kind === "income") === (f.kind === "income"),
-                        )
-                        .map((i) => [i.id, i.name]),
-                    ),
-                  })}
+                {!compactExpense && planLink}
                 {f.id && transferOptions.length > 0 && (
                   <details>
                     <summary>Возможные переводы между счетами</summary>
@@ -2151,17 +2360,16 @@ function App() {
                     )}
                   </details>
                 )}
-                <details open={!!f.id}>
-                  <summary>Описание и комментарий</summary>
-                  <div className="fields">
-                    {field("name", "Описание")}
-                    {field("note", "Комментарий")}
-                  </div>
-                </details>
+                {!compactExpense && (
+                  <details open={!!f.id}>
+                    <summary>Описание и комментарий</summary>
+                    {notes}
+                  </details>
+                )}
                 {f.kind === "expense" && (
                   <>
                     <details>
-                      <summary>Части покупки и покрытие</summary>
+                      <summary>Чек и накопления</summary>
                       {toggle("split", "Разделить чек")}
                       {f.split ? (
                         <>
@@ -2194,7 +2402,7 @@ function App() {
                     })}
                   </details>
                 )}
-                {submit("Сохранить")}
+                {submit(compactExpense ? "Добавить расход" : "Сохранить")}
               </>
             )}
             {modal === "Планирование" && (
@@ -2835,27 +3043,29 @@ function App() {
                       ))}
                     </select>
                   </label>
-                  <div className="chips">
-                    {Object.keys(b.profiles)
-                      .filter((k) => k.startsWith(f.account + ":"))
-                      .map((k) => (
-                        <button
-                          type="button"
-                          key={k}
-                          onClick={() =>
-                            form({
-                              ...f,
-                              ...b.profiles[k],
-                              profile_name: k.slice(f.account.length + 1),
-                            })
-                          }
-                        >
-                          {k.slice(f.account.length + 1)}
-                        </button>
-                      ))}
-                  </div>
+                  {!pdfImport && (
+                    <div className="chips">
+                      {Object.keys(b.profiles)
+                        .filter((k) => k.startsWith(f.account + ":"))
+                        .map((k) => (
+                          <button
+                            type="button"
+                            key={k}
+                            onClick={() =>
+                              form({
+                                ...f,
+                                ...b.profiles[k],
+                                profile_name: k.slice(f.account.length + 1),
+                              })
+                            }
+                          >
+                            {k.slice(f.account.length + 1)}
+                          </button>
+                        ))}
+                    </div>
+                  )}
                   <label className="file-picker">
-                    CSV, XLSX или справка о движении средств Т-Банка
+                    Выписка или справка Т-Банка (PDF), CSV, XLSX
                     <span>
                       <Upload size={19} />
                       {f.file?.name || "Выбрать файл"}
@@ -2867,45 +3077,45 @@ function App() {
                       onChange={(e) => put("file", e.target.files?.[0])}
                     />
                   </label>
-                  <small>
-                    В справке Т-Банка итоги проверяются автоматически. Для
-                    таблиц можно ввести их вручную.
-                  </small>
-                  <div className="pair">
-                    {field("total_in", "Поступления ₽")}
-                    {field("total_out", "Списания ₽")}
-                  </div>
-                  <details>
-                    <summary>Сопоставление колонок</summary>
-                    <div className="fields">
-                      {field(
-                        "profile_name",
-                        "Сохранить профиль под именем",
-                        "text",
-                        false,
-                        "Основной",
-                      )}
-                      {select("encoding", "Кодировка", {
-                        "": "UTF-8",
-                        "1251": "Windows-1251",
-                      })}
-                      {field("separator", "Разделитель")}
-                      {field("sheet", "Лист с нуля", "number")}
-                      {field("header", "Строка заголовков с нуля", "number")}
-                      {Object.entries({
-                        date: "Дата",
-                        amount: "Сумма",
-                        description: "Описание",
-                        debit: "Расход",
-                        credit: "Приход",
-                        currency: "Валюта",
-                        external: "ID",
-                        time: "Время",
-                        posted: "Дата проводки",
-                      }).map(([k, v]) => field(k, v))}
-                    </div>
-                    {toggle("invert", "Обратный знак списания")}
-                  </details>
+                  <small>Итоги в PDF Т-Банка сверим автоматически.</small>
+                  {!pdfImport && (
+                    <details>
+                      <summary>Настройки CSV и XLSX</summary>
+                      <div className="pair">
+                        {field("total_in", "Поступления ₽")}
+                        {field("total_out", "Списания ₽")}
+                      </div>
+                      <h3>Сопоставление колонок</h3>
+                      <div className="fields">
+                        {field(
+                          "profile_name",
+                          "Сохранить профиль под именем",
+                          "text",
+                          false,
+                          "Основной",
+                        )}
+                        {select("encoding", "Кодировка", {
+                          "": "UTF-8",
+                          "1251": "Windows-1251",
+                        })}
+                        {field("separator", "Разделитель")}
+                        {field("sheet", "Лист с нуля", "number")}
+                        {field("header", "Строка заголовков с нуля", "number")}
+                        {Object.entries({
+                          date: "Дата",
+                          amount: "Сумма",
+                          description: "Описание",
+                          debit: "Расход",
+                          credit: "Приход",
+                          currency: "Валюта",
+                          external: "ID",
+                          time: "Время",
+                          posted: "Дата проводки",
+                        }).map(([k, v]) => field(k, v))}
+                      </div>
+                      {toggle("invert", "Обратный знак списания")}
+                    </details>
+                  )}
                   {submit(busy ? "Обрабатываю…" : "Проверить")}
                 </>
               ) : (
@@ -2951,28 +3161,37 @@ function App() {
                     "Повторы",
                     String(batch.rows.filter((r: Obj) => r.duplicate).length),
                   )}
-                  {batch.rows
-                    .filter((r: Obj) => r.candidate && !r.duplicate)
-                    .map((r: Obj) => (
-                      <label key={r.id}>
-                        {r.name} · {cash(r.amount)} · {fmt(r.date)}
-                        <select
-                          required
-                          onChange={(e) => (
-                            show(undefined),
-                            put("reopen", false),
-                            put("decisions", {
-                              ...f.decisions,
-                              [r.id]: e.target.value,
-                            })
-                          )}
-                        >
-                          <option value="">Возможный повтор</option>
-                          <option value="skip">Оставить существующую</option>
-                          <option value="new">Добавить отдельно</option>
-                        </select>
-                      </label>
-                    ))}
+                  {conflicts.length > 0 &&
+                    line("Возможные повторы", String(conflicts.length))}
+                  {remainingMatches.length > 1 && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => {
+                        show(undefined);
+                        put("reopen", false);
+                        put("decisions", {
+                          ...f.decisions,
+                          ...Object.fromEntries(
+                            remainingMatches.map((r) => [r.id, "skip"]),
+                          ),
+                        });
+                      }}
+                    >
+                      Оставить ранее загруженные · {remainingMatches.length}
+                    </button>
+                  )}
+                  {conflicts.filter((r) => !r.same_import).map(matchChoice)}
+                  {sameImports.length > 1 && !remainingMatches.length ? (
+                    <details>
+                      <summary>
+                        Совпадения из прошлых загрузок · {sameImports.length}
+                      </summary>
+                      {sameImports.map(matchChoice)}
+                    </details>
+                  ) : (
+                    sameImports.map(matchChoice)
+                  )}
                   <details>
                     <summary>Строки документа</summary>
                     <div className="statement">

@@ -71,17 +71,15 @@ async function checkLayout(root) {
               const cols =
                 getComputedStyle(grid).gridTemplateColumns.split(" ").length;
               if (
-                (innerWidth >= 1440 && cols !== 3) ||
+                (innerWidth >= 1440 && cols !== 2) ||
                 (innerWidth < 741 && cols !== 1)
               )
                 errors.push("columns:" + cols);
               const box = (s) => grid.querySelector(s).getBoundingClientRect();
               if (
-                cols === 3 &&
+                innerWidth >= 1440 &&
                 new Set(
-                  [".accounts", ".savings", ".reconcile"].map(
-                    (s) => box(s).top,
-                  ),
+                  [".accounts", ".savings", ".expenses"].map((s) => box(s).top),
                 ).size !== 1
               )
                 errors.push("alignment");
@@ -89,6 +87,14 @@ async function checkLayout(root) {
                 errors.push("mascot");
               if (innerWidth === 1893 && box(".savings").bottom > innerHeight)
                 errors.push("summary below fold");
+              if (
+                innerWidth === 360 &&
+                box(".upcoming .row").bottom >
+                  document.querySelector("nav").getBoundingClientRect().top
+              )
+                errors.push("first payment below fold");
+              if (grid.querySelector("details[open]"))
+                errors.push("unexpected expanded section");
               if (box(".figures em").right > box(".figures").right + 1)
                 errors.push("amount");
             }
@@ -111,6 +117,9 @@ async function checkLayout(root) {
       ]) {
         const row = page.locator(selector).first();
         const card = page.locator(summary);
+        const toggle = page.locator(selector.split(" ")[0] + " summary");
+        await toggle.click();
+        await row.scrollIntoViewIfNeeded();
         const bounds = await card.boundingBox();
         const fill = (el) => getComputedStyle(el).backgroundColor;
         await row.hover();
@@ -132,6 +141,7 @@ async function checkLayout(root) {
         });
         if (top == null || top <= bounds.y + bounds.height)
           issues.push([mode, selector, "focus overlaps summary"]);
+        await toggle.click();
       }
       await theme.click();
     }
@@ -371,6 +381,7 @@ async function checkLayout(root) {
         today: "2026-12-19",
         hour: 14,
         free: -2184750,
+        cash: 123456,
         available: -1297050,
         mood: 4,
         days: 13,
@@ -465,11 +476,11 @@ async function checkLayout(root) {
           "Развлечения",
           "Интернет и мобильная связь",
         ],
-        variable: 12300,
+        variable: 887700,
         funded: 0,
         pending: 3560000,
-        expected: 1600000,
-        income: 8300000,
+        expected: 4412495,
+        income: 9012495,
         actual: 3749545,
         result: 850455,
         spent,
@@ -514,7 +525,14 @@ async function checkLayout(root) {
         income: 0,
         out: 12690366,
         period: ["2026-12-01", "2026-12-19"],
-        rows: sample.rows.map((r, i) => ({ ...r, page: i + 1, time: "19:45" })),
+        rows: sample.rows.map((r, i) => ({
+          ...r,
+          page: i + 1,
+          time: i ? "19:45" : "",
+          candidate: "existing" + i,
+          same_import: i !== 1,
+          existing_name: i === 1 ? "АЗС" : r.name,
+        })),
       };
       let state = "login";
       await page.route("**/api/v1/**", (r) => {
@@ -719,6 +737,20 @@ async function checkLayout(root) {
       await page.reload();
       await page.locator(".home").waitFor();
       await shot("home", false);
+      if (
+        (await page.locator(".figures em").textContent()).replace(/\s/g, "") !==
+        "0₽"
+      )
+        issues.push([width, "wrong daily amount"]);
+      if (!(await page.locator(".shortfall").isVisible()))
+        issues.push([width, "missing shortfall"]);
+      if (await page.locator(".home details[open]").count())
+        issues.push([width, "monthly details expanded"]);
+      for (const section of ["expenses", "accounts", "savings"]) {
+        await click(page.locator("." + section + " summary"));
+      }
+      if (interactive) await shot("expanded", false);
+      await page.evaluate(() => window.scrollTo(0, 0));
       if (interactive && !isMobile) {
         await page.locator("nav button").first().focus();
         await page.keyboard.press("Tab");
@@ -730,7 +762,12 @@ async function checkLayout(root) {
         )
           issues.push([run, "navigation focus"]);
       }
-      if (width === 1893) await checkHomeInteractions(page);
+      if (width === 1893) {
+        for (const toggle of await page.locator(".summary-list summary").all())
+          await toggle.click();
+        await checkHomeInteractions(page);
+        await page.locator(".accounts summary").click();
+      }
       await click(page.getByTitle("Приватность", { exact: true }));
       await view(page.locator(".square.add"), "privacy");
       await click(page.getByTitle("Приватность", { exact: true }));
@@ -740,13 +777,36 @@ async function checkLayout(root) {
         await view(page.locator(".picture"), "gallery");
       } else {
         await click(page.locator("nav button").nth(4));
+        await click(text("Внешний вид"));
         await view(text("Галерея реакций"), "gallery");
         await click(page.locator("nav button").first());
       }
-      await view(page.locator(".accounts h2 button"), "accounts");
+      if (!(await page.locator(".accounts .outline").isVisible()))
+        await click(page.locator(".accounts summary"));
+      await view(page.locator(".accounts .outline"), "accounts");
       await view(page.locator(".accounts .line").first(), "account");
-      await view(page.locator(".reconcile h2 button"), "review");
+      await view(page.locator(".monthly h2 button"), "review");
       await open(page.locator(".square.add"), "expense");
+      if (
+        (await dlg.locator("details[open]").count()) ||
+        !(await dlg.getByText("Добавить расход").isVisible())
+      )
+        issues.push([width, "quick expense"]);
+      await click(dlg.getByText("Другая", { exact: true }));
+      await dlg.getByLabel("Название категории").fill("Книги");
+      await click(dlg.getByText("Топливо", { exact: true }));
+      await click(dlg.locator(".purchase-options summary"));
+      if (
+        (await dlg.getByLabel("Дата", { exact: true }).inputValue()) !==
+        sample.today
+      )
+        issues.push([width, "expense date"]);
+      if (
+        (await dlg.locator(".purchase-options .pair select").inputValue()) !==
+        "t"
+      )
+        issues.push([width, "expense account"]);
+      await click(dlg.locator(".purchase-options summary"));
       if (isMobile) {
         await page.setViewportSize({ width, height: 410 });
         await dlg.getByLabel("Сумма ₽", { exact: true }).focus();
@@ -762,7 +822,7 @@ async function checkLayout(root) {
         await click(dlg.getByText(kind, { exact: true }));
         if (kind !== "Расход") await shot(id);
       }
-      await click(text("Части покупки и покрытие"));
+      await click(text("Чек и накопления"));
       await click(text("Разделить чек"));
       await shot("split", true, true);
       await close();
@@ -770,17 +830,34 @@ async function checkLayout(root) {
         page.locator(isMobile ? ".mobile .pair > button" : ".import"),
         "import",
       );
-      await click(text("Сопоставление колонок"));
+      await click(text("Настройки CSV и XLSX"));
       await shot("mapping", true, true);
       await dlg.locator("input[type=file]").setInputFiles({
         name: "demo.pdf",
         mimeType: "application/pdf",
         buffer: Buffer.from("demo"),
       });
+      if (await dlg.getByText("Настройки CSV и XLSX").isVisible())
+        issues.push([width, "PDF mapping visible"]);
       await click(dlg.getByText("Проверить", { exact: true }));
       await text("Строки документа").waitFor();
       if (await dlg.evaluate((el) => el.scrollTop > 1))
         issues.push([width, "preview scroll"]);
+      await click(text("Оставить ранее загруженные · 2"));
+      const previous = dlg
+        .locator("details")
+        .filter({ hasText: "Совпадения из прошлых загрузок" });
+      await click(previous.locator("summary"));
+      if (
+        (
+          await previous
+            .locator("select")
+            .evaluateAll((els) => els.map((el) => el.value))
+        ).join(",") !== "skip,skip" ||
+        (await dlg.locator("select:visible").first().inputValue()) !== ""
+      )
+        issues.push([width, "monthly decisions"]);
+      await click(previous.locator("summary"));
       await click(text("Строки документа"));
       await shot("preview");
       await close();
@@ -800,6 +877,13 @@ async function checkLayout(root) {
         issues.push([width, "delete action obscured"]);
       await shot("edit-end", true, true);
       await close();
+      if (await page.locator(".entry input").count())
+        issues.push([width, "checkboxes before selection"]);
+      await click(page.getByTitle("Фильтры", { exact: true }));
+      await page.getByLabel("Фильтр по счёту").waitFor();
+      if (interactive) await shot("filters", false);
+      await click(page.getByTitle("Фильтры", { exact: true }));
+      await click(text("Выбрать"));
       await click(page.locator(".entry input"));
       await view(text("Изменить категорию · 1"), "category");
       await go(2, "plan");
@@ -848,6 +932,8 @@ async function checkLayout(root) {
       await shot("schedule", true, true);
       await close();
       await go(4, "settings");
+      await click(text("Внешний вид"));
+      if (interactive) await shot("appearance", false);
       await open(
         page.locator("main .row").filter({ hasText: "Отчёты" }),
         "reports",
