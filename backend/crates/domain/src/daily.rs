@@ -150,7 +150,7 @@ impl Book {
     }
     // Inclusion in a later checkpoint changes the bank balance cut-off, never the
     // original classification. A statement on the opening day defaults to history.
-    fn in_day(&self, t: &Tx) -> bool {
+    pub(super) fn in_day(&self, t: &Tx) -> bool {
         let Some(a) = self.accounts.iter().find(|a| a.id == t.account) else {
             return false;
         };

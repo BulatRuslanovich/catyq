@@ -133,3 +133,14 @@ test("The mascot compares positive amounts over matching days", () => {
     assert.throws(() => check({...hint, ...invalid}));
   }
 });
+
+test("The mascot payday estimate keeps zero and negative free balances", () => {
+  const hint = fixture("payday-hint");
+  const check = (payday_hint) => dashboard({...fixture("payday"), payday_hint});
+  check(hint);
+  check({...hint, remaining: 0});
+  check({...hint, remaining: -12300});
+  for (const invalid of [{days: 0}, {average: 0}, {remaining: 1.5}]) {
+    assert.throws(() => check({...hint, ...invalid}));
+  }
+});

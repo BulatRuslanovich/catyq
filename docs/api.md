@@ -30,13 +30,17 @@ The budget variables I, F, P, S and V correspond to `income`, `actual`, `pending
 
 `GET /transactions` accepts `month`, `account`, `search` and `offset`. A page contains up to 500 records ordered by date and then insertion order, newest first. Search matches a literal substring of the description, ignoring case. Offset counts records from zero.
 
-### Mascot status and spending hint
+### Mascot status and spending hints
 
 On the current open month's dashboard, the optional [`category_hint`](../fixtures/api/category-hint.json) describes one category with the largest absolute change in kopecks. The existing `mood` and temporary reactions still determine the mascot's status independently.
 
 `amount` covers the first `days` calendar days of the month, up to today and capped by the shortest month in the comparison. `average` is the rounded mean in kopecks for those days across `months` previous periods with purchases, drawn from the three preceding months. Closed months use their saved rows. The calculation uses net category spending including refunds and split purchases. A category missing from a period with other purchases counts as zero for that period.
 
 `percent` is the signed whole percentage change from the mean. Both spending amounts must be positive. Categories with no name, **Без категории** and changes that round to zero percent are excluded. Stale or partial budgets omit the hint.
+
+The optional [`payday_hint`](../fixtures/api/payday-hint.json) estimates free money immediately before the next salary or advance. `average` is the rounded mean in kopecks over the last seven complete calendar days, including days with no purchases. It counts everyday purchases net of linked refunds through today, excluding transfers, reserve spending, funded portions and payments linked to plan items.
+
+Using `q = day_budget`, the estimate is `remaining = q.balance - max(average - q.spent, 0) - average × (q.days - 1)`. The period balance already includes scheduled receipts and payments before payday and excludes the reserve. A negative result indicates a shortfall. The hint requires a current open month, a known payday, seven days of history, a positive average, fresh data, full account coverage and known balances.
 
 ### Compare spending
 

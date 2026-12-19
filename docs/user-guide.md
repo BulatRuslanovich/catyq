@@ -10,9 +10,13 @@ On **Сегодня**, the top card shows how much you can still spend today and
 
 ## Read the mascot's status
 
-On **Сегодня** in the current month, the label next to the mascot shows its current reaction. When enough spending history is available, a second line shows which category changed most in rubles. For example, spending 11,800 ₽ on groceries against an average of 10,000 ₽ gives **«Продукты» — на 18% больше обычного**.
+On **Сегодня** in the current month, the label next to the mascot shows its current reaction. When enough spending history is available, the mascot shows which category changed most in rubles. For example, spending 11,800 ₽ on groceries against an average of 10,000 ₽ gives **«Продукты» — на 18% больше обычного**.
 
 Check the date range and the number of months below the hint. Catyq compares the same days in up to three previous months, skipping incomplete periods and periods without purchases. If a February with 28 days is included, the comparison ends on the 28th even in a longer month. Hiding amounts or the mascot also hides the status and the hint.
+
+If a salary or advance is scheduled, the mascot can also estimate how much free money will remain before it arrives. The estimate uses your average everyday spending over the last seven full days, including days when you spent nothing. It accounts for what you already spent today, upcoming payments and expected income before payday. Your reserve stays separate. **Не хватит** means the estimate shows a shortfall.
+
+The estimate appears once the budget has a full week of history with everyday spending and all account balances are known. Refresh stale data to see it again.
 
 ## Review balances and the reserve
 

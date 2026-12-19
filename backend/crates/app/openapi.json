@@ -3859,6 +3859,29 @@
           }
         ]
       },
+      "PaydayHint": {
+        "type": "object",
+        "required": [
+          "days",
+          "average",
+          "remaining"
+        ],
+        "properties": {
+          "days": {
+            "const": 7,
+            "description": "Completed calendar days used for the average."
+          },
+          "average": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Average daily discretionary spending in kopecks."
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/Kopecks",
+            "description": "Projected free balance immediately before payday, excluding the reserve. Negative values indicate a shortfall."
+          }
+        }
+      },
       "CategoryHint": {
         "type": "object",
         "required": [
@@ -3927,6 +3950,9 @@
               "alerts"
             ],
             "properties": {
+              "payday_hint": {
+                "$ref": "#/components/schemas/PaydayHint"
+              },
               "category_hint": {
                 "$ref": "#/components/schemas/CategoryHint"
               },

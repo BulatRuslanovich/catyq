@@ -217,11 +217,13 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
                     d["stale"] = json!(true)
                 }
             }
-            if show_hint
-                && d["stale"] == false
-                && let Some(hint) = b.category_hint(today, &previous)
-            {
-                d["category_hint"] = hint;
+            if show_hint && d["stale"] == false {
+                if let Some(hint) = b.category_hint(today, &previous) {
+                    d["category_hint"] = hint;
+                }
+                if let Some(hint) = b.payday_hint(today, &d) {
+                    d["payday_hint"] = hint;
+                }
             }
             d["imports"]=json!(sqlx::query_scalar::<_,Value>("select json_object('id',id,'account',account,'applied',json(case when applied then 'true' else 'false' end),'created',strftime('%FT%TZ',created),'count',json_array_length(data,'$.rows')) from batches where applied or created>datetime('now','-1 day') order by rowid desc limit 25").fetch_all(&pool).await?);
             d
@@ -284,7 +286,7 @@ pub fn invalidate() {
 }
 
 #[tokio::test]
-async fn category_hint_only_on_the_current_dashboard() {
+async fn mascot_hints_only_on_the_current_dashboard() {
     let pool = persistence::open(sqlx::sqlite::SqliteConnectOptions::new().in_memory(true))
         .await
         .unwrap();
@@ -297,6 +299,8 @@ async fn category_hint_only_on_the_current_dashboard() {
     let start = month - chrono::Months::new(1);
     let mut b: Book = from_value(json!({
         "start":start, "zone":"Europe/Moscow",
+        "schedules":{"items":[{"kind":"income","name":"Зарплата","id":"salary",
+            "date":today.succ_opt().unwrap(),"amount":4500000}]},
         "accounts":[{"date":start,"name":"Карта","kind":"card","id":"card","opening":100000}]
     }))
     .unwrap();
@@ -309,6 +313,13 @@ async fn category_hint_only_on_the_current_dashboard() {
             .unwrap(),
         );
     }
+    b.tx.push(
+        from_value(
+            json!({"id":"coffee","name":"Кофе","account":"card","date":today.pred_opt().unwrap(),
+        "amount":-700,"kind":"expense","category":"Кафе"}),
+        )
+        .unwrap(),
+    );
     let mut db = pool.begin().await.unwrap();
     persistence::save(&mut db, &Book::default(), &b, "setup", "", "")
         .await
@@ -324,8 +335,11 @@ async fn category_hint_only_on_the_current_dashboard() {
         let data: Value = serde_json::from_slice(&body).unwrap();
         if period == month {
             assert_eq!(data["category_hint"]["percent"], 18);
+            assert_eq!(data["payday_hint"]["days"], 7);
+            assert!(data["payday_hint"]["remaining"].is_number());
         } else {
             assert!(data.get("category_hint").is_none());
+            assert!(data.get("payday_hint").is_none());
         }
     }
 }

@@ -28,6 +28,19 @@ class ApiContractTest {
     }
 
     @Test
+    fun mascotDistinguishesPaydaySurplusAndShortfall() {
+        val raw = fixture("payday")
+        assertNull(ApiContract.dashboard(raw).paydayHint)
+        val withHint = raw.replaceFirst("{", "{\"payday_hint\":${fixture("payday-hint")},")
+        val hint = requireNotNull(ApiContract.dashboard(withHint).paydayHint)
+        assertEquals(100000L, hint.average)
+        assertEquals("При таком темпе к зарплате останется ${money(342000)}", hint.summary())
+        assertTrue(hint.copy(remaining = 0).summary().contains("не останется"))
+        assertTrue(hint.copy(remaining = -12300).summary().contains("не хватит 123 ₽"))
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(average = 0) }
+    }
+
+    @Test
     fun mascotComparesCategorySpendingInBothDirections() {
         val raw = fixture("after")
         assertNull(ApiContract.dashboard(raw).categoryHint)

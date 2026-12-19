@@ -1,6 +1,50 @@
 use super::*;
 
 impl Book {
+    /// Project only discretionary spending. The day budget already includes
+    /// planned payments and receipts up to, but excluding, the next payday.
+    pub fn payday_hint(&self, today: Date, dashboard: &Value) -> Option<Value> {
+        const DAYS: i64 = 7;
+        let start = today - Days::new(DAYS as u64);
+        if self.partial
+            || self.start > start
+            || dashboard["unknown_accounts"] != 0
+            || dashboard["salary"].is_null()
+            || dashboard["stale"] == true
+        {
+            return None;
+        }
+        let budget = &dashboard["day_budget"];
+        let days = budget["days"].as_i64()?;
+        let balance = budget["balance"].as_i64()?;
+        let spent = budget["spent"].as_i64()?;
+        let refunds = self.refunds_through(today);
+        let mut total = 0;
+        for t in self.tx.iter().filter(|t| {
+            t.date >= start
+                && t.date < today
+                && t.kind == "expense"
+                && !t.from_reserve
+                && self.in_day(t)
+        }) {
+            let returned = refunds.get(t.id.as_str()).copied().unwrap_or_default();
+            for part in t.net_parts(returned) {
+                if part.item.is_empty() {
+                    total += part.amount - part.funded;
+                }
+            }
+        }
+        let average = (total + DAYS / 2) / DAYS;
+        if average == 0 {
+            return None;
+        }
+        // Today's purchases have already reduced the current balance.
+        let remaining = balance - (average - spent).max(0) - average * (days - 1);
+        // Long horizons can exceed JavaScript's safe integer range.
+        (remaining.unsigned_abs() < (1 << 53))
+            .then(|| json!({"days":DAYS, "average":average, "remaining":remaining}))
+    }
+
     /// Compare the same calendar days across up to three prior tracked months.
     pub fn category_hint(&self, today: Date, frozen: &HashMap<String, Value>) -> Option<Value> {
         let start = today.with_day(1)?;
@@ -88,6 +132,110 @@ mod tests {
             category: "Продукты".into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn payday_uses_a_full_week_of_net_discretionary_spending() {
+        let today = "2027-01-03".parse().unwrap();
+        let mut b: Book = serde_json::from_value(json!({
+            "start":"2026-12-01", "reserve":200000,
+            "accounts":[{"id":"a", "kind":"card", "date":"2026-12-01", "opening":1680000},
+                        {"id":"b","kind":"saving","date":"2026-12-01","opening":0}],
+            "plans":{"2027-01":{"items":[
+                {"id":"salary","kind":"income","amount":4500000,"date":"2027-01-06"},
+                {"id":"rent","kind":"bill","amount":100000,"date":"2027-01-04"},
+                {"id":"bonus","kind":"income","amount":42000,"date":"2027-01-05"}
+            ]}}
+        }))
+        .unwrap();
+        b.tx = vec![
+            expense("2026-12-26", 10000),
+            expense("2026-12-27", 600000),
+            Tx {
+                kind: "refund".into(),
+                original: "2026-12-27".into(),
+                ..expense("2026-12-30", -50000)
+            },
+            Tx {
+                parts: vec![
+                    Part {
+                        amount: 200000,
+                        funded: 50000,
+                        ..Default::default()
+                    },
+                    Part {
+                        amount: 100000,
+                        item: "rent".into(),
+                        ..Default::default()
+                    },
+                ],
+                ..expense("2026-12-29", 300000)
+            },
+            Tx {
+                from_reserve: true,
+                ..expense("2027-01-01", 40000)
+            },
+            Tx {
+                kind: "transfer".into(),
+                peer: "b".into(),
+                ..expense("2027-01-02", 20000)
+            },
+            Tx {
+                kind: "income".into(),
+                ..expense("2026-12-28", -120000)
+            },
+            expense("2027-01-03", 40000),
+        ];
+        for t in &mut b.tx {
+            t.account = "a".into();
+        }
+        let d = b.dashboard("2027-01", today, 10).unwrap();
+        assert_eq!(d["day_budget"]["days"], 3);
+        assert_eq!(d["day_budget"]["spent"], 40000);
+        assert_eq!(d["day_budget"]["balance"], 602000);
+        let expected: Value =
+            serde_json::from_str(include_str!("../../../../fixtures/api/payday-hint.json"))
+                .unwrap();
+        assert_eq!(b.payday_hint(today, &d).unwrap(), expected);
+    }
+
+    #[test]
+    fn payday_covers_shortfalls_and_skips_missing_data() {
+        let today = "2026-12-19".parse().unwrap();
+        let mut b: Book = serde_json::from_value(json!({
+            "start":"2026-12-12","accounts":[{"id":"a","date":"2026-12-01"}]
+        }))
+        .unwrap();
+        let mut d = json!({"unknown_accounts":0, "salary":"2026-12-20",
+            "day_budget":{"days":1,"spent":2000,"balance":0}});
+        assert!(b.payday_hint(today, &d).is_none());
+        b.tx.push(Tx {
+            account: "a".into(),
+            ..expense("2026-12-12", 7000)
+        });
+        let remaining = |d: &Value| {
+            b.payday_hint(today, d).unwrap()["remaining"]
+                .as_i64()
+                .unwrap()
+        };
+        assert_eq!(remaining(&d), 0);
+        d["day_budget"]["spent"] = json!(200);
+        assert_eq!(remaining(&d), -800);
+        for (field, value) in [
+            ("unknown_accounts", json!(1)),
+            ("stale", json!(true)),
+            ("salary", Value::Null),
+            ("day_budget", Value::Null),
+        ] {
+            let mut missing = d.clone();
+            missing[field] = value;
+            assert!(b.payday_hint(today, &missing).is_none());
+        }
+        b.partial = true;
+        assert!(b.payday_hint(today, &d).is_none());
+        b.partial = false;
+        b.start = b.start.succ_opt().unwrap();
+        assert!(b.payday_hint(today, &d).is_none());
     }
 
     #[test]

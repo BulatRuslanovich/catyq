@@ -55,6 +55,13 @@ internal fun ApiContract.CategoryHint.summary(): String {
     return "«$category» — на ${kotlin.math.abs(percent)}% $direction обычного"
 }
 
+internal fun ApiContract.PaydayHint.summary(): String =
+    when {
+        remaining < 0 -> "При таком темпе к зарплате не хватит ${money(-remaining)}"
+        remaining == 0L -> "При таком темпе к зарплате свободных денег не останется"
+        else -> "При таком темпе к зарплате останется ${money(remaining)}"
+    }
+
 @Composable
 internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
     val status = moods.getOrNull(reaction ?: d.mood) ?: return
@@ -65,6 +72,10 @@ internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(status, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        d.paydayHint?.let { hint ->
+            Text(hint.summary(), fontSize = 15.sp)
+            Caption("В среднем за ${hint.days} дней — ${amount(hint.average)} в день. Остаток без резерва.")
+        }
         d.categoryHint?.let { hint ->
             val days = if (hint.days == 1) "1" else "1–${hint.days}"
             val month = YearMonth.parse(d.month).month.getDisplayName(TextStyle.FULL, ru)

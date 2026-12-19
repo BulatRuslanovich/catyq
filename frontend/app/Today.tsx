@@ -63,10 +63,27 @@ export function MascotStatus({
 }) {
   if (hidden || d.stale || d.plan.closed || !status) return null;
   const hint = d.category_hint;
+  const pace = d.payday_hint;
   return (
     <div className="mascot-status" role="status" aria-label="Статус маскота">
       <MessageCircle size={17} aria-hidden />
       <strong>{status}</strong>
+      {pace && (
+        <>
+          <span>
+            При таком темпе к зарплате{" "}
+            {pace.remaining < 0
+              ? "не хватит " + cash(-pace.remaining)
+              : pace.remaining === 0
+                ? "свободных денег не останется"
+                : "останется " + cash(pace.remaining)}
+          </span>
+          <small>
+            В среднем за {pace.days} дней — {cash(pace.average)} в день. Остаток
+            без резерва.
+          </small>
+        </>
+      )}
       {hint && (
         <>
           <span>

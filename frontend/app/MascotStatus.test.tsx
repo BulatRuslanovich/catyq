@@ -45,6 +45,31 @@ test("a mascot status explains spending over matching days", () => {
     render({ ...budget, category_hint: { ...hint, percent: -25, days: 1 } }),
   ).toContain("на 25% меньше обычного");
 });
+test("a payday estimate shows free money, zero or a shortfall without hiding the category", () => {
+  const payday_hint = fixture("payday-hint");
+  const d = report.parse({
+    ...fixture("payday"),
+    payday_hint,
+    category_hint: hint,
+  });
+  expect(render(d)).toContain("При таком темпе к зарплате останется 3 420 ₽");
+  expect(render(d)).toContain("В среднем за 7 дней — 1 000 ₽ в день");
+  expect(render(d)).toContain("«Продукты»");
+  expect(
+    render({ ...d, payday_hint: { ...payday_hint, remaining: 0 } }),
+  ).toContain("свободных денег не останется");
+  expect(
+    render({ ...d, payday_hint: { ...payday_hint, remaining: -12300 } }),
+  ).toContain("не хватит 123 ₽");
+  expect(render(d, true)).toBe("");
+  expect(render({ ...d, stale: true })).toBe("");
+  expect(
+    report.safeParse({ ...d, payday_hint: { ...payday_hint, average: 0 } })
+      .success,
+  ).toBe(false);
+  expect(render(budget)).not.toContain("При таком темпе");
+});
+
 test("private, stale and closed budgets reveal no status or spending", () => {
   expect(render(budget, true)).toBe("");
   expect(render({ ...budget, stale: true })).toBe("");
