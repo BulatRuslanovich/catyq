@@ -3042,6 +3042,43 @@
         },
         "description": "Reverse the latest budget change at the displayed version once. Check dashboard.undo before confirming. Replays with the same key return the original receipt."
       }
+    },
+    "/history/balances": {
+      "get": {
+        "description": "Return the latest changes to account balances and the total reserve, grouped by revision across all months. For older entries pass next as before.",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4874,37 +4911,7 @@
           "amounts": {
             "type": "array",
             "items": {
-              "type": "object",
-              "required": [
-                "label",
-                "from",
-                "to"
-              ],
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "from": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Kopecks"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "to": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Kopecks"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
+              "$ref": "#/components/schemas/BalanceChange"
             }
           },
           "month": {
@@ -4930,6 +4937,93 @@
                 "$ref": "#/components/schemas/Kopecks"
               }
             }
+          }
+        }
+      },
+      "BalanceChange": {
+        "type": "object",
+        "required": [
+          "label",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Kopecks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BalanceHistory": {
+        "type": "object",
+        "required": [
+          "items",
+          "next"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "created",
+                "reason",
+                "amounts"
+              ],
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "created": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "amounts": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BalanceChange"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

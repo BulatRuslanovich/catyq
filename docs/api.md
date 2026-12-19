@@ -42,6 +42,12 @@ The selected period includes up to ten positive net spending groups in `merchant
 
 Dashboard `upcoming` entries cover outstanding payments due today through 30 days ahead in the owner's time zone, independent of the displayed month. Each entry contains the plan item ID, name, date, days until due and outstanding amount in kopecks.
 
+### Balance history
+
+`GET /history/balances` returns up to 25 [budget changes](../fixtures/api/balance-history.json), newest first, across all months. For the next page, pass the returned `next` value as `before` to request versions below that number. Stop when `next` is null.
+
+Each item groups the account balances and total reserve changed by one write. `created` is the UTC time of the write. Both `from` and `to` are balances in kopecks calculated for that day in the budget's time zone. A null balance is unknown, while zero is a known balance. Writes that leave all these amounts unchanged are omitted.
+
 ### Undo a budget change
 
 The optional `undo` object on the [dashboard after a purchase](../fixtures/api/after.json) describes the single reversible change at that revision. `amounts` shows the effect of undo in kopecks, with `from` and `to` evaluated on the day of the change. Null means no known balance. An empty list is valid for edits that leave balances unchanged. The preview is global to the owner, even when viewing a different month.

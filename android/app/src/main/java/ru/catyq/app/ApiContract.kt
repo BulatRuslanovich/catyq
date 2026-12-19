@@ -200,7 +200,27 @@ internal object ApiContract {
     }
 
     @Serializable
-    data class UndoAmount(val label: String, val from: Long?, val to: Long?)
+    data class BalanceChange(val label: String, val from: Long?, val to: Long?)
+
+    @Serializable
+    data class BalanceEvent(
+        val version: Long,
+        val created: String,
+        val reason: String,
+        val amounts: List<BalanceChange>,
+    ) {
+        init {
+            require(version > 0 && reason.isNotBlank() && amounts.isNotEmpty())
+            require(runCatching { java.time.Instant.parse(created) }.isSuccess)
+        }
+    }
+
+    @Serializable
+    data class BalanceHistory(val items: List<BalanceEvent>, val next: Long?) {
+        init {
+            require(next == null || next > 0)
+        }
+    }
 
     @Serializable
     data class UndoOperation(val name: String, val date: String, val amount: Long)
@@ -210,7 +230,7 @@ internal object ApiContract {
         val description: String,
         val created: String,
         val transactions: Int,
-        val amounts: List<UndoAmount>,
+        val amounts: List<BalanceChange>,
         val month: String? = null,
         val operation: UndoOperation? = null,
     ) {
@@ -299,6 +319,8 @@ internal object ApiContract {
     fun batch(raw: String) = decode<Batch>(raw)
 
     fun dayBudget(raw: String) = decode<DayBudget>(raw)
+
+    fun balanceHistory(raw: String) = decode<BalanceHistory>(raw)
 
     fun dashboard(raw: String) = decode<Dashboard>(raw)
 

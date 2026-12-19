@@ -355,6 +355,7 @@ internal fun Screen(
                 Line("Сверка месяца") { open("Сверка месяца", state.plan) }
                 if (d.undo == null) Line(UNDO, "Нет изменений")
                 else Line(UNDO) { open(UNDO, obj("version" to d.version)) }
+                Line(BALANCE_HISTORY) { open(BALANCE_HISTORY, obj()) }
                 Line("История импорта") { open("История импорта", obj()) }
                 val csv =
                     androidx.activity.compose.rememberLauncherForActivityResult(
@@ -446,6 +447,7 @@ fun Sheet(
         }
     }
     when (s) {
+        BALANCE_HISTORY -> key(d.optLong("version")) { BalanceHistory(vm) }
         UNDO -> {
             val current = vm.state.value?.dashboard
             val info = current?.undo

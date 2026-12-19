@@ -1402,3 +1402,23 @@ dialog .file-picker + small {
 dialog .partial {
   margin: 14px 0 0;
 }
+
+.balance-history .history {
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.balance-history .balance-change {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-top: 8px;
+  color: var(--dim);
+}
+.balance-change strong {
+  color: var(--fg);
+}
+.balance-history > :is(button, p) {
+  margin-top: 16px;
+}

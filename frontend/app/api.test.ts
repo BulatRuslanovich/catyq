@@ -138,3 +138,14 @@ test("undo sends the preview version and keeps the key on retry", async () => {
     body: JSON.stringify(payload),
   });
 });
+
+test("balance history distinguishes an unknown account balance from zero", async () => {
+  const { balanceHistory } = await import("./schema");
+  const raw = example("balance-history");
+  const page = balanceHistory.parse(raw);
+  expect(page.items[2].amounts).toHaveLength(2);
+  expect(page.items.at(-1)?.amounts[0].from).toBe(0);
+  expect(page.items.at(-1)?.amounts[1].from).toBeNull();
+  raw.items[0].amounts[0].to = 0.1;
+  expect(balanceHistory.safeParse(raw).success).toBe(false);
+});

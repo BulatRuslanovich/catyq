@@ -113,3 +113,13 @@ test("Undo requires a version and reports the restored balances", () => {
   delete after.undo.amounts[0].to;
   assert.throws(() => dashboard(after));
 });
+
+test("Balance history groups adjustments by version and accepts unknown balances", () => {
+  const page = fixture("balance-history");
+  const check = () => checkResponse("GET", "history/balances?before=5", 200, page);
+  check();
+  page.next = 1;
+  check();
+  delete page.items[0].amounts[0].from;
+  assert.throws(check);
+});

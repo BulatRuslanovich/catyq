@@ -64,6 +64,11 @@ class Model(val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    internal suspend fun balanceHistory(before: Long?): ApiContract.BalanceHistory {
+        val cursor = before?.let { "?before=$it" }.orEmpty()
+        return ApiContract.balanceHistory(session.call("history/balances$cursor").toString())
+    }
+
     internal suspend fun comparison(month: String, other: String) =
         ApiContract.comparison(session.call("reports/comparison?month=$month&compare=$other").toString())
 

@@ -6,6 +6,7 @@ import {
   FileDown,
 } from "lucide-react";
 import type { Report, Plan, Account } from "./schema";
+import { historyTitle } from "./BalanceHistory";
 import type { Controls } from "./controls";
 export const undoTitle = "Отменить последнее действие";
 
@@ -129,6 +130,7 @@ export function More({
             ? () => open(undoTitle, { undoVersion: d.version })
             : undefined,
         )}
+        {line(historyTitle, "", () => open(historyTitle))}
         {line("Журнал изменений", "", () => open("Журнал изменений"))}
       </section>
       <section>

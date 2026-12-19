@@ -38,6 +38,7 @@ import { Today } from "./Today";
 import { Operations } from "./Operations";
 import { Planning } from "./Planning";
 import { Goals } from "./Goals";
+import { BalanceHistory, historyTitle } from "./BalanceHistory";
 import { More, undoTitle, UndoDetails } from "./More";
 import { ExpenseForm } from "./ExpenseForm";
 import { ImportForm } from "./ImportForm";
@@ -2607,6 +2608,9 @@ function App() {
               ) : (
                 <p role="alert">Бюджет изменился. Откройте отмену заново.</p>
               ))}
+            {modal === historyTitle && (
+              <BalanceHistory version={d.version} cash={cash} />
+            )}
             {modal === "Журнал изменений" && (
               <>
                 {journal.isLoading

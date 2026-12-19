@@ -108,7 +108,7 @@ impl Book {
         Self::balance_from(a, day, self.tx.iter())
     }
 
-    pub(super) fn balance_from<'a>(
+    pub fn balance_from<'a>(
         a: &Account,
         day: Date,
         rows: impl Iterator<Item = &'a Tx>,

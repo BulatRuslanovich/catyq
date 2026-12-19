@@ -28,6 +28,18 @@ class ApiContractTest {
     }
 
     @Test
+    fun balanceHistoryPreservesBothSidesAndUnknownOpeningValues() {
+        val history = ApiContract.balanceHistory(fixture("balance-history"))
+        assertNull(history.next)
+        assertEquals(4L, history.items.first().version)
+        val transfer = history.items[2].amounts
+        assertEquals(2, transfer.size)
+        assertEquals(0L, transfer.sumOf { it.to!! - it.from!! })
+        assertNull(history.items.last().amounts[1].from)
+        assertEquals(0L, history.items.last().amounts.first().from)
+    }
+
+    @Test
     fun undoPreviewMatchesTheDisplayedRevision() {
         assertNull(ApiContract.dashboard(fixture("before")).undo)
         val info = requireNotNull(ApiContract.dashboard(fixture("after")).undo)

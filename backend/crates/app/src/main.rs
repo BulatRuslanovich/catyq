@@ -42,6 +42,7 @@ fn hdr<'a>(h: &'a HeaderMap, k: &str) -> &'a str {
 }
 
 mod auth;
+mod balance_history;
 mod changes;
 mod dashboard;
 mod health;

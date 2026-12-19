@@ -8,6 +8,12 @@ For a quick start, enter the full balance on your main card and, optionally, the
 
 On **Сегодня**, the top card shows how much you can still spend today and the days until payday. Below that, check card and savings balances, the **На кредит** portion of the reserve, unpaid bills and the budget for the period. If no payday is set, the period ends on the last day of the month. Select **Как посчитано** to see all balances and the full reserve used in the calculation.
 
+## Review balances and the reserve
+
+Open **Ещё → История остатков и резерва** in the browser or Android app. Each entry shows when you changed the budget in your device's local time, what caused the change and the amounts before and after it. A transfer shows both affected accounts together. Undoing a change adds a separate entry.
+
+The history covers all months. It skips edits that leave balances and the total reserve unchanged, including statement rows already counted in your balances. Select **Показать более ранние изменения** to load older entries.
+
 ## Undo the last change
 
 Open **Ещё → Отменить последнее действие** in the browser or Android app. Check the time, the operation or number of affected entries and the amounts where applicable. The arrow goes from the amount after the change to the amount that will be restored, both measured at the time of the change. Use **Подтвердить отмену** to apply it or close the dialog to keep the current budget.

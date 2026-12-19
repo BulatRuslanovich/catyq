@@ -71,6 +71,7 @@ pub const CONFLICT: Error = Error::new(
 pub fn method_error(parts: &[&str], method: &Method) -> Option<Response> {
     let allow = match parts {
         ["dashboard"]
+        | ["history", "balances"]
         | ["reports", "comparison" | "monthly.pdf"]
         | ["requests", _]
         | ["imports", _]

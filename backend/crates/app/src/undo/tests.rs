@@ -15,7 +15,7 @@ async fn request(
     let method = match path {
         "transactions/test" if data.get("amount").is_none() => Method::DELETE,
         "transactions/test" => Method::PATCH,
-        "dashboard" => Method::GET,
+        "dashboard" | "history/balances" => Method::GET,
         _ => Method::POST,
     };
     // Omit cache hits shared between independent test databases.
@@ -106,6 +106,14 @@ async fn undo_is_atomic_versioned_and_single_use() {
         assert_eq!(after[k], initial[k], "{k}");
     }
     assert!(after.get("undo").is_none());
+    let history = request(&pool, "history/balances", 0, json!({}), "", 200).await;
+    assert_eq!(history["items"][0]["version"], 3);
+    assert_eq!(history["items"][0]["amounts"], before["undo"]["amounts"]);
+    assert_eq!(history["items"][1]["reason"], "Расход · Кофе");
+    assert_eq!(
+        history["items"][1]["amounts"][0],
+        json!({"label":"Карта","from":100000,"to":96000})
+    );
 }
 #[tokio::test]
 async fn undo_edits_deletes_and_reserve_spending() {

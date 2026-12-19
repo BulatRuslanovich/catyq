@@ -53,6 +53,9 @@ pub async fn execute(
             .await?;
         return Ok(Json(RequestStatus { version }).into_response());
     }
+    if path == "history/balances" && get {
+        return Ok(Json(balance_history::list(&pool, &q).await?).into_response());
+    }
     if path == "history" && get {
         return Ok(Json(history::list(&pool, &q).await?).into_response());
     }

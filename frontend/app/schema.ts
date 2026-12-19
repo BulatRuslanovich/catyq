@@ -183,6 +183,23 @@ export const dayBudget = z.object({
   events: z.array(budgetEntry),
   late: z.array(budgetEntry),
 });
+const balanceChange = z.object({
+  label: text,
+  from: money.nullable(),
+  to: money.nullable(),
+});
+export const balanceHistory = z.object({
+  items: z.array(
+    z.object({
+      version: version.positive(),
+      created: z.iso.datetime({ offset: true }),
+      reason: text.min(1),
+      amounts: z.array(balanceChange).min(1),
+    }),
+  ),
+  next: version.positive().nullable(),
+});
+
 export const report = common.extend({
   undo: z
     .object({
@@ -193,9 +210,7 @@ export const report = common.extend({
       operation: z
         .object({ name: text, date: z.iso.date(), amount: money })
         .optional(),
-      amounts: z.array(
-        z.object({ label: text, from: money.nullable(), to: money.nullable() }),
-      ),
+      amounts: z.array(balanceChange),
     })
     .optional(),
   setup: z.literal(false).optional(),
