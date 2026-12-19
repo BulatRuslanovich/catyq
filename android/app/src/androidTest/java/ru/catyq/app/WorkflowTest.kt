@@ -46,6 +46,7 @@ class WorkflowTest {
                     .put("free", 50000)
                     .put("hour", 23)
                     .put("mood", 6)
+                d.getJSONObject("day_budget").put("remaining",daily)
                 d.getJSONObject("book").getJSONObject("profiles").put("t:Семейный", JSONObject())
                 return d.toString()
             }
@@ -149,7 +150,7 @@ class WorkflowTest {
                 )
                 server.enqueue(reply("""{"version":3}"""))
                 server.enqueue(
-                    reply(JSONObject(fresh).put("daily", 14999).put("version", 3).toString())
+                    reply(JSONObject(fresh).apply {getJSONObject("day_budget").put("remaining",14999)}.put("daily", 14999).put("version", 3).toString())
                 )
                 ui.onNodeWithText("Применить").performScrollTo().performClick()
                 shown(money(14999))

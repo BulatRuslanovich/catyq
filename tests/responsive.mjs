@@ -21,7 +21,7 @@ export default async function checkLayout(root) {
         ];
   async function checkWidths(page) {
     const widths = [
-      320, 360, 375, 390, 540, 740, 741, 768, 900, 960, 966, 1024, 1100, 1120,
+      320, 360, 375, 390, 412, 540, 740, 741, 768, 900, 960, 966, 1024, 1100, 1120,
       1280, 1366, 1440, 1536, 1893, 1920, 2560,
     ];
     for (const style of ["classic", "manga"]) {
@@ -411,6 +411,7 @@ export default async function checkLayout(root) {
         allocated: 8000000,
         salary: "2027-01-04",
         salary_daily: 0,
+        day_budget: {days:16,end:"2027-01-03",after_reserve:1723456,pending:3020506,available:-1297050,expected:0,balance:-1297050,opening:-1297050,guide:0,limit:0,spent:0,remaining:0,over:0,usage:0,without_income:0,tomorrow:0,projected:6702950,transfer:0,risk:{date:"2026-12-20",amount:1297050},events:[],late:[]},
         target: 3000000,
         saved: 0,
         daily: 0,
@@ -471,6 +472,7 @@ export default async function checkLayout(root) {
           dates: [],
         }),
       );
+      sample.day_budget.events = items.map(({id,name,date,left})=>({id,name,date,amount:-left}));
       items.push({ ...payer, dates: [] });
       Object.assign(sample.plan, {
         target: 3000000,
@@ -578,6 +580,7 @@ export default async function checkLayout(root) {
             },
             imports: batch,
             "scenarios/preview": {
+              ...sample,
               items: [...items, { id: "preview", amount: 355000 }],
               free: -2539750,
             },

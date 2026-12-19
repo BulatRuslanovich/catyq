@@ -120,12 +120,13 @@ export function Planning({
           {line("Маршрут на несколько дней", "", () =>
             open("Маршрут", { lines: [routeLine(), routeLine()] }),
           )}
+          {line("В день до конца месяца", d.daily, () => open("Как посчитано"))}
           {d.salary &&
             line(
               "Зарплата · " + fmt(d.salary),
-              d.salary_daily == null
-                ? "Сегодня"
-                : cash(d.salary_daily) + " в день",
+              d.day_budget == null
+                ? "Нет данных"
+                : cash(d.day_budget.limit) + " в день",
               () => open("Прогноз по дням"),
             )}
           {line("Изменить бюджет", "", () => editPlan(plan, "Бюджет"))}

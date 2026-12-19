@@ -28,9 +28,9 @@ internal fun BudgetReview(
                 }
             }
         } else {
-            Line("Доступно сейчас", amount(result.getLong("available")))
+            DayPreview(result)
             Line("До конца месяца", amount(result.getLong("forecast")))
-            Line("На день", amount(result.getLong("daily")))
+            Line("В день до конца месяца", amount(result.getLong("daily")))
             Line("Лимиты", amount(result.getLong("variable")))
             Line("Сверх плана", amount(result.getLong("free")))
             confirm(result)

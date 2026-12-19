@@ -115,7 +115,24 @@ Use `GET /health/ready` at the site root, outside the API prefix. It returns HTT
 
 ## Reconciliation and forecasting
 
-All amounts are integer kopecks. The server uses the owner's local calendar. The dashboard returns `total` for known balances and `unknown_accounts` for excluded balances. Each unknown balance is null. A known zero is 0. `card` sums known card balances only. `available = total - reserve - pending`, `forecast = available + expected` and `free = forecast - variable`. `daily` divides the nonnegative forecast by the inclusive day count. `salary_daily` uses the separate interval ending before `salary`. The server looks for salary and advance entries across the current month and the next twelve months. Pre-existing frozen reports retain their original fields.
+All amounts are integer kopecks. The server uses the owner's local calendar. The dashboard returns `total` for known balances and `unknown_accounts` for excluded balances. Each unknown balance is null. A known zero is 0. `card` sums known card balances only. `available = total - reserve - pending`, `forecast = available + expected` and `free = forecast - variable`. `daily` divides the nonnegative forecast by the inclusive day count. `salary_daily` uses the separate interval ending before `salary`. The server looks for salary and advance entries across the current month and the next twelve months. Pre-existing frozen reports retain their original values.
+
+### Daily allowance
+
+Dashboard, report and budget preview responses include `day_budget`. It is null for legacy frozen reports and when all balances are unknown. Clients display `day_budget.remaining` for the current period. The top-level monthly figures keep their existing meaning. All currency fields are integer kopecks.
+
+| Fields in `day_budget` | Meaning |
+|---|---|
+| `days`, `end` | Inclusive period from the report day through the day before the next unpaid future salary. A null top-level `salary` means a temporary month-end period. |
+| `events`, `late` | Signed upcoming amounts with source IDs and dates. Unconfirmed late income is excluded. Salary due today also requires confirmation. |
+| `after_reserve`, `pending`, `available` | Known balances less reserve, payments due, then the difference. |
+| `expected`, `balance`, `opening` | Additional dated receipts, current budget including them, then that budget plus net everyday spending today. |
+| `guide`, `without_income` | Opening budget divided by days, with or without expected receipts, clamped to zero and rounded down. `salary_daily` matches the guide when a payday exists. |
+| `limit`, `risk` | Limit capped by the available funds before receipts for every prefix of the period. Risk reports the first affected date and missing amount at the guide. |
+| `spent`, `remaining`, `over`, `usage` | Net everyday spending, positive parts of limit minus spending and vice versa, and rounded usage capped at 100 percent. |
+| `tomorrow`, `projected`, `transfer` | Tomorrow's allowance if spending stops now, projected total including reserve at period end under the recommended limits, and suggested transfer from savings. |
+
+Within the period each `flow` row also carries `spending`, `projected_low` and `projected_balance` above reserve. Original `low` and `balance` cover scheduled movements alone. No daily counter is persisted. Replaying a read after restart uses the same transactions, plan and checkpoints. See [the daily spending rules](user-guide.md#daily-spending).
 
 Use the same versioned body for preview and confirmation. Preview routes return the calculated figures without writing state. Confirmation supports the same idempotency key and receipt lookup as transactions.
 

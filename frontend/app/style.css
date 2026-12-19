@@ -582,6 +582,48 @@ input[type="checkbox"] {
   .animate .picture img {
     animation: breathe 5s ease-in-out infinite alternate;
   }
+  .animate .ink:not(.stale) .picture img {
+    animation:
+      ink-in 320ms ease-out,
+      breathe 7s ease-in-out infinite alternate;
+  }
+  @keyframes ink-in {
+    from {
+      opacity: 0.55;
+    }
+  }
+  /* Keep the light on the edges of the panel, clear of the face. */
+  .animate .ink:not(.stale) .picture:not([data-scene="4"])::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--light, radial-gradient(ellipse at 18% 12%, #fff5, transparent 32%));
+    animation: var(--pulse, aura 5s ease-in-out infinite alternate);
+  }
+  .ink .picture:is([data-scene="1"], [data-scene="2"], [data-scene="5"]) {
+    --light: linear-gradient(110deg, transparent 44%, #fff8, transparent 56%) 100% 0 / 300% 100% no-repeat;
+    --pulse: glint 5s ease-in-out infinite;
+  }
+  .ink .picture::before {
+    mask-image: radial-gradient(ellipse, transparent 48%, black 85%);
+  }
+  .ink .picture[data-scene="6"] {
+    --light:
+      radial-gradient(circle at 30% 11%, #fff9, transparent 3%),
+      radial-gradient(circle at 52% 7%, #fffb, transparent 4%),
+      radial-gradient(circle at 70% 14%, #fff9, transparent 2%);
+    --pulse: aura 2.8s ease-in-out infinite alternate;
+  }
+  @keyframes aura {
+    from { opacity: 0; }
+    to { opacity: 0.85; }
+  }
+  @keyframes glint {
+    0% { background-position: 100% 0; }
+    35%, 100% { background-position: 0 0; }
+  }
   @keyframes breathe {
     to {
       transform: scale(1.035);
@@ -772,4 +814,33 @@ header .switch button {
 }
 .budget-strip .line:last-child:nth-child(odd) {
   grid-column: 1 / -1;
+}
+
+.home .day-meter {
+  display:grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  width:100%;
+  gap:8px;
+  padding:16px 0 4px;
+  text-align:left;
+  font-size:1rem;
+  font-weight:500;
+}
+.day-meter b {font-weight:780}
+.day-track,.day-meter strong {grid-column:1/-1}
+.day-track {height:12px; border:var(--weight) solid var(--fg); padding:2px; border-radius:var(--radius)}
+.day-track i {display:block; height:100%; background:var(--fg);border-radius:inherit}
+.manga .day-track i { background:repeating-linear-gradient(-55deg,var(--fg) 0 5px,transparent 5px 6px) }
+.home .income-note {display:grid; gap:4px; text-align:left; color:var(--dim);font-size:.9rem; padding:8px 0}
+.home .income-note span {color:var(--fg); font-weight:650}
+.home .budget-strip .line b {white-space:normal; overflow-wrap:anywhere; min-width:0}
+.home .budget-strip .line {grid-template-columns:minmax(0,1fr) 16px}
+.home .budget-strip .line svg {justify-self:end}
+
+.home .upcoming .outline + h2 {margin-top:24px}
+.home .notice {width:100%;max-width:none; text-align:left}
+@media (max-width: 420px) {
+  .home .shortfall {padding:8px; margin:4px 0; line-height:1.32}
+  .home .budget-strip {margin-block:6px}
+  .home .budget-strip .line {min-height:44px; padding-block:4px}
 }

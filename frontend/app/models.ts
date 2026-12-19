@@ -1,4 +1,4 @@
-import type { Row } from "./schema";
+import type { Report, Row } from "./schema";
 export interface Revision {
   version: number;
   modified: string;
@@ -122,6 +122,7 @@ export type Preview = {
   reserve?: number;
   available?: number;
   forecast?: number;
+  day_budget?: Report["day_budget"];
   daily?: number;
   variable?: number;
   salary?: string | null;

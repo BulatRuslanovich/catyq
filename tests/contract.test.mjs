@@ -10,13 +10,14 @@ const fixture = (name) =>
 const dashboard = (data) => checkResponse("GET", "dashboard", 200, data);
 
 test("OpenAPI accepts both dashboard states and requires the core financial fields", () => {
-  for (const name of ["setup", "before", "after"]) dashboard(fixture(name));
+  for (const name of ["setup", "before", "after","payday"]) dashboard(fixture(name));
   for (const field of [
     "version",
     "today",
     "month",
     "book",
     "daily",
+    "day_budget",
     "reserve",
     "salary",
     "forecast",

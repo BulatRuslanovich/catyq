@@ -35,6 +35,7 @@ try {
   });
   // First lose the receipt after Rust commits. Then interrupt a different
   // purchase before it reaches Rust, so the browser must replay it once.
+  const opening = (await dash()).day_budget;
   const sends = [],
     status = [];
   await page.route("**/api/v1/transactions?*", async (route) => {
@@ -57,6 +58,11 @@ try {
     await form.getByText("Продукты", { exact: true }).first().click();
     await form.getByText("Добавить расход").click();
     await expect(form).toBeHidden();
+    const q=(await dash()).day_budget;
+    expect(q.limit).toBe(opening.limit);
+    expect(q.spent).toBe(3542*index);
+    expect(q.remaining).toBe(Math.max(0,opening.limit-q.spent));
+    await expect(page.locator(".day-meter")).toContainText(q.usage+"%");
     await page.locator("nav button").nth(1).click();
     await expect(page.locator(".record")).toHaveCount(index);
     const result = await dash();
@@ -69,6 +75,28 @@ try {
   expect(sends.every(([, key]) => Boolean(key))).toBe(true);
   expect(sends[0][1]).not.toBe(sends[1][1]);
   expect(status).toEqual([first.version + 2, null]);
+  const editFirst = async()=>{
+    await page.locator("nav button").nth(1).click();
+    await page.locator(".record").first().click();
+    return page.getByRole("dialog");
+  };
+  const checkSpent = async(spent)=>{
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.locator("nav button").first().click();
+    const q=(await dash()).day_budget;
+    expect(q.limit).toBe(opening.limit);
+    expect(q.spent).toBe(spent);
+    await expect(page.locator(".day-meter")).toContainText(q.usage+"%");
+  };
+  const edit=await editFirst();
+  await edit.getByLabel("Сумма ₽",{exact:true}).fill("45,42");
+  await edit.getByText("Сохранить",{exact:true}).click();
+  await checkSpent(8084);
+  const remove=await editFirst();
+  await remove.getByText("Сведения и удаление").click();
+  page.once("dialog", async (dialog)=>dialog.accept());
+  await remove.getByText("Удалить операцию").click();
+  await checkSpent(3542);
   console.log(
     "PASS Chromium with real Rust API: loss after and before commit, two distinct expenses",
   );

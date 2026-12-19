@@ -127,6 +127,8 @@ form select {
   :is(
     aside > button,
     .import,
+    .day-meter,
+    .income-note,
     .notice,
     .fund,
     .outline,
@@ -198,6 +200,8 @@ form select {
   aside > button,
   .square:not(.add),
   .import,
+  .day-meter,
+  .income-note,
   .notice,
   .fund,
   .outline,

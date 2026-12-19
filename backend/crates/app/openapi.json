@@ -3982,6 +3982,16 @@
               "integer",
               "null"
             ]
+          },
+          "day_budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DayBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3998,7 +4008,156 @@
           "salary",
           "salary_days",
           "salary_daily",
-          "salary_balance"
+          "salary_balance",
+          "day_budget"
+        ]
+      },
+      "BudgetEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/Kopecks"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "date",
+          "amount"
+        ]
+      },
+      "DayBudget": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "after_reserve": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "pending": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "available": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "expected": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "opening": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "guide": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "limit": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "over": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "without_income": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "projected": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "transfer": {
+            "$ref": "#/components/schemas/Kopecks"
+          },
+          "usage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "tomorrow": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "$ref": "#/components/schemas/Kopecks"
+                  }
+                },
+                "required": [
+                  "date",
+                  "amount"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetEntry"
+            }
+          },
+          "late": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetEntry"
+            }
+          }
+        },
+        "required": [
+          "days",
+          "end",
+          "after_reserve",
+          "pending",
+          "available",
+          "expected",
+          "balance",
+          "opening",
+          "guide",
+          "limit",
+          "spent",
+          "remaining",
+          "over",
+          "without_income",
+          "projected",
+          "transfer",
+          "usage",
+          "tomorrow",
+          "risk",
+          "events",
+          "late"
         ]
       }
     },

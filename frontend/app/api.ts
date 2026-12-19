@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   dashboard,
+  dayBudget,
   errorBody,
   transactionRequest,
   receipt,
@@ -42,7 +43,11 @@ export async function api<T = unknown>(
       error?.field || "",
     );
   }
-  return r.json();
+  const value = await r.json();
+  if (/^(setup|budget|reconcile|scenarios)\/preview/.test(path)) {
+    decode(dayBudget.nullable(), value?.day_budget);
+  }
+  return value;
 }
 
 function decode<T>(schema: z.ZodType<T>, value: unknown) {

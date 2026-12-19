@@ -15,6 +15,7 @@ class ApiContractTest {
         val expense = ApiContract.change(fixture("expense"))
         assertEquals(7692L,before.daily)
         assertEquals(7419L,after.daily)
+        assertEquals(7419L,after.dayBudget!!.remaining)
         assertEquals(96458L,after.card)
         assertEquals(80000L,after.free)
         assertEquals(before.version, expense.version)

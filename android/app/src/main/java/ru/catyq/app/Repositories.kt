@@ -26,11 +26,16 @@ internal class BudgetRepository(private val session: SessionManager, private val
         vault.remove("request")
     }
 
-    suspend fun save(path: String, version: Long, data: JSONObject) {
+    suspend fun save(path: String, version: Long, data: JSONObject, delete: Boolean) {
         val payload = obj("version" to version, "data" to data)
-        if (path.substringBefore('?') == "transactions" || path.startsWith("transactions/"))
+        val mutation = when {
+            delete -> Mutation.DELETE
+            path.startsWith("transactions/") || path.startsWith("events/") -> Mutation.EDIT
+            else -> Mutation.DEFAULT
+        }
+        if (!delete && path.substringBefore('?').substringBefore('/') == "transactions")
             ApiContract.change(payload.toString())
-        val fingerprint = path + payload.toString()
+        val fingerprint = (if (delete) "DELETE " else "") + path + payload.toString()
         val previous = vault.load("request")
         val key = if (previous != null && vault.load("pending") == fingerprint) previous else {
             // A crash between writes must never pair an old body with another request.
@@ -38,7 +43,7 @@ internal class BudgetRepository(private val session: SessionManager, private val
             vault.save("pending", fingerprint)
             UUID.randomUUID().toString().also { vault.save("request", it) }
         }
-        session.call(path, payload, key, patch = path.startsWith("transactions/") || path.startsWith("events/"))
+        session.call(path, payload, key, mutation = mutation)
         forget()
     }
 }

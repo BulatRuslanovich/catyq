@@ -107,7 +107,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 89039,
+      "projected_balance": 89039
     },
     {
       "balance": 96458,
@@ -115,7 +118,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 81620,
+      "projected_balance": 81620
     },
     {
       "balance": 96458,
@@ -123,7 +129,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 74201,
+      "projected_balance": 74201
     },
     {
       "balance": 96458,
@@ -131,7 +140,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 66782,
+      "projected_balance": 66782
     },
     {
       "balance": 96458,
@@ -139,7 +151,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 59363,
+      "projected_balance": 59363
     },
     {
       "balance": 96458,
@@ -147,7 +162,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 51944,
+      "projected_balance": 51944
     },
     {
       "balance": 96458,
@@ -155,7 +173,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 44525,
+      "projected_balance": 44525
     },
     {
       "balance": 96458,
@@ -163,7 +184,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 37106,
+      "projected_balance": 37106
     },
     {
       "balance": 96458,
@@ -171,7 +195,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 29687,
+      "projected_balance": 29687
     },
     {
       "balance": 96458,
@@ -179,7 +206,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 22268,
+      "projected_balance": 22268
     },
     {
       "balance": 96458,
@@ -187,7 +217,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 14849,
+      "projected_balance": 14849
     },
     {
       "balance": 96458,
@@ -195,7 +228,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 7430,
+      "projected_balance": 7430
     },
     {
       "balance": 96458,
@@ -203,7 +239,10 @@
       "income": 0,
       "low": 96458,
       "out": 0,
-      "warnings": []
+      "warnings": [],
+      "spending": 7419,
+      "projected_low": 11,
+      "projected_balance": 11
     }
   ],
   "forecast": 96458,
@@ -399,5 +438,28 @@
   "unassigned": 0,
   "unknown_accounts": 0,
   "variable": 16458,
-  "version": 2
+  "version": 2,
+  "day_budget": {
+    "days": 13,
+    "end": "2026-12-31",
+    "after_reserve": 96458,
+    "pending": 0,
+    "available": 96458,
+    "expected": 0,
+    "balance": 96458,
+    "opening": 96458,
+    "guide": 7419,
+    "limit": 7419,
+    "spent": 0,
+    "remaining": 7419,
+    "over": 0,
+    "usage": 0,
+    "without_income": 7419,
+    "tomorrow": 8038,
+    "projected": 11,
+    "transfer": 0,
+    "risk": null,
+    "events": [],
+    "late": []
+  }
 }

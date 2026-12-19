@@ -1994,3 +1994,22 @@ dialog .partial {
     text-underline-offset: 3px;
   }
 }
+
+@media (min-width: 1440px) {
+  .grid.home { row-gap: 14px; }
+  .home .upcoming .line, .home .upcoming .row { padding-block: 6px; min-height: 42px; }
+  .home .upcoming .outline { margin-top: 12px; }
+  .home .upcoming .outline + h2 { margin-top: 16px; }
+  .home .overview .hero { min-height: 245px; max-height: 274px; }
+  .home .monthly h2, .home .upcoming h2 { margin-block: 0 5px; }
+  .home .shortfall { margin-block: 4px; padding-block: 8px; }
+  .home .summary-list summary { min-height: 78px; padding: 14px; }
+}
+@media (max-width: 420px) {
+  .home .hero,.home .hero .figures {min-height:164px}
+  .home .hero .figures {gap:6px; padding-block:10px}
+  .home .day-meter {padding-top:10px}
+  .home .shortfall {font-size:13px}
+  .grid.home {row-gap:10px}
+  .home .upcoming h2 {margin-top:0}
+}

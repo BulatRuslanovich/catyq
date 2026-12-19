@@ -136,9 +136,7 @@ async fn maintenance(pool: &SqlitePool) -> R<()> {
         .fetch_one(&mut *db)
         .await?;
     let mut b: Book = from_value(v)?;
-    let now = Utc::now()
-        .with_timezone(&b.zone.parse().unwrap_or(chrono_tz::Europe::Moscow))
-        .date_naive();
+    let now = dashboard::owner_time(Utc::now(), &b.zone).date_naive();
     let m = ym(now);
     if !b.accounts.is_empty() && !b.plans.contains_key(&m) && b.start <= now {
         let old = b.clone();

@@ -134,6 +134,38 @@ internal object ApiContract {
     @Serializable data class Change(val version: Long, val data: Transaction)
 
     @Serializable
+    data class BudgetEntry(val id: String, val name: String, val date: String, val amount: Long)
+
+    @Serializable
+    data class DayBudget(
+        val days: Int,
+        val end: String,
+        val after_reserve: Long,
+        val pending: Long,
+        val available: Long,
+        val expected: Long,
+        val balance: Long,
+        val opening: Long,
+        val guide: Long,
+        val limit: Long,
+        val spent: Long,
+        val remaining: Long,
+        val over: Long,
+        val without_income: Long,
+        val projected: Long,
+        val transfer: Long,
+        val usage: Int,
+        val tomorrow: Long?,
+        val risk: Shortage?,
+        val events: List<BudgetEntry>,
+        val late: List<BudgetEntry>,
+    ) {
+        init {
+            require(days > 0 && usage in 0..100 && remaining >= 0 && limit >= 0)
+        }
+    }
+
+    @Serializable
     data class Dashboard(
         val version: Long,
         val month: String,
@@ -168,6 +200,7 @@ internal object ApiContract {
         @SerialName("salary_balance") val salaryBalance: Long? = null,
         @SerialName("partial_month") val partialMonth: Boolean = false,
         @SerialName("unknown_accounts") val unknownAccounts: Int = 0,
+        @SerialName("day_budget") val dayBudget: DayBudget? = null,
         val daily: Long? = null,
         val available: Long? = null,
         val free: Long? = null,
@@ -202,6 +235,8 @@ internal object ApiContract {
         }
 
     fun batch(raw: String) = decode<Batch>(raw)
+
+    fun dayBudget(raw: String) = decode<DayBudget>(raw)
 
     fun dashboard(raw: String) = decode<Dashboard>(raw)
 

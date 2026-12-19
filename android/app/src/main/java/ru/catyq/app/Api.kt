@@ -35,6 +35,13 @@ interface Service {
         @Body body: RequestBody,
     ): retrofit2.Response<ResponseBody>
 
+    @HTTP(method = "DELETE", hasBody = true)
+    suspend fun remove(
+        @Url url: String,
+        @retrofit2.http.HeaderMap h: Map<String, String>,
+        @Body body: RequestBody,
+    ): retrofit2.Response<ResponseBody>
+
     @PATCH
     suspend fun edit(
         @Url url: String,
@@ -42,6 +49,8 @@ interface Service {
         @Body body: RequestBody,
     ): retrofit2.Response<ResponseBody>
 }
+
+internal enum class Mutation { DEFAULT, EDIT, DELETE }
 
 internal class Api {
     private val client =
@@ -53,7 +62,7 @@ internal class Api {
             .build()
             .create(Service::class.java)
 
-    suspend fun request(url: String, token: String, path: String, body: Any?, key: String, patch: Boolean): retrofit2.Response<ResponseBody> {
+    suspend fun request(url: String, token: String, path: String, body: Any?, key: String, mutation: Mutation): retrofit2.Response<ResponseBody> {
         val headers =
             mapOf("X-Catyq" to "1", "Authorization" to "Bearer $token", "Idempotency-Key" to key)
         val target = "$url/api/v1/$path"
@@ -62,7 +71,8 @@ internal class Api {
                 path.startsWith("plans/") && path.count { it == '/' } == 1 ->
                     service.put(target, headers, bytes.toRequestBody())
                 body == null -> service.read(target, headers)
-                patch -> service.edit(target, headers, bytes.toRequestBody())
+                Mutation.DELETE == mutation -> service.remove(target, headers, bytes.toRequestBody())
+                Mutation.EDIT == mutation -> service.edit(target, headers, bytes.toRequestBody())
                 else -> service.send(target, headers, bytes.toRequestBody())
             }
     }

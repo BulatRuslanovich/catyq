@@ -44,9 +44,9 @@ internal class SessionManager(private val vault: Vault, private val onExpired: (
         body: Any? = null,
         key: String = "",
         retry: Boolean = true,
-        patch: Boolean = false,
+        mutation: Mutation = Mutation.DEFAULT,
     ): JSONObject {
-        val r = api.request(url, token, path, body, key, patch)
+        val r = api.request(url, token, path, body, key, mutation)
         val data =
             withContext(Dispatchers.IO) {
                 val raw = (r.body() ?: r.errorBody())!!.use { it.string() }
@@ -64,7 +64,7 @@ internal class SessionManager(private val vault: Vault, private val onExpired: (
         if (r.code() == 401) {
             if (retry && !path.startsWith("auth/") && vault.load("refresh") != null) {
                 renew()
-                return call(path, body, key, false, patch)
+                return call(path, body, key, false, mutation)
             }
             clear()
         }

@@ -77,7 +77,7 @@ pub async fn execute(
     } else {
         &b.zone
     };
-    let now = Utc::now().with_timezone(&zone.parse().unwrap_or(chrono_tz::Europe::Moscow));
+    let now = dashboard::owner_time(Utc::now(), zone);
     let today = now.date_naive();
     let m = q
         .get("month")
@@ -93,10 +93,7 @@ pub async fn execute(
                     .is_some_and(|d| d < today - chrono::Days::new(b.freshness()))
             })
             && !b.accounts.is_empty()
-            && b.dashboard(&ym(today), today, now.hour())?["free"]
-                .as_i64()
-                .unwrap()
-                >= 0
+            && b.dashboard(&ym(today), today, now.hour())?["mood"] != 4
         {
             mood = reactions::claim(&mut db).await?;
         }

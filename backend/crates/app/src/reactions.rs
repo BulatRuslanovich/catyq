@@ -5,12 +5,12 @@ pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, today: NaiveDate) -> 
     let previous: HashSet<_> = old
         .tx
         .iter()
-        .filter(|t| t.kind == "income" && matches!(t.item.as_str(), "salary" | "advance"))
+        .filter(|t| t.kind == "income" && (is_salary(&t.item) || t.item == "study"))
         .map(|t| &t.id)
         .collect();
     for t in &b.tx {
         if t.kind == "income"
-            && matches!(t.item.as_str(), "salary" | "advance")
+            && (is_salary(&t.item) || t.item == "study")
             && t.date == today
             && !previous.contains(&t.id)
         {

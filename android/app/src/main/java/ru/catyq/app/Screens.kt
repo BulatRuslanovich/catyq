@@ -114,67 +114,11 @@ internal fun Screen(
             )
         when (page) {
             0 -> {
-                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Caption(
-                            if (d.expected > 0) "С поступлениями до конца месяца"
-                            else "До конца месяца"
-                        )
-                        Heading(amount(d.forecast))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Caption("Сверх плана")
-                        Heading(amount(requireNotNull(d.free)))
-                    }
-                }
-                Line("На картах", d.card?.let { amount(it) } ?: "Неизвестно") {
-                    open("Сверка счетов", obj())
-                }
-                Line("Доступно сейчас", amount(requireNotNull(d.available))) {
-                    open("Расчёт", obj())
-                }
-                Line(
-                    "Зарплата",
-                    d.salary?.let { dateLabel(it) } ?: "Указать дату",
-                    d.salaryDaily?.let { amount(it) + " в день до зарплаты" }.orEmpty(),
-                ) {
-                    open("Бюджет", state.plan)
-                }
-                if (d.unknownAccounts > 0) Caption("Учтены только известные остатки")
-                if (
-                    (d.card != null &&
-                        d.card < requireNotNull(d.daily) &&
-                        d.available >= d.daily) ||
-                        state.raw.list("flow").any {
-                            it.list("warnings").isNotEmpty() && it.optLong("low") >= 0
-                        }
-                )
-                    Caption("На карте мало денег. Переведите со своего счёта")
-                if (requireNotNull(d.free) < 0)
-                    Caption("На весь план не хватает " + amount(-d.free))
-                HorizontalDivider(thickness = 2.dp)
-                Caption(
-                    accounts.joinToString(" · ") {
-                        it.name +
-                            " " +
-                            if (it.checked == null) "без сверки" else dateLabel(it.checked)
-                    }
-                )
+                DaySummary(d, vm, open)
                 if (book.partial) Caption("Неполное покрытие счетов")
-                items.filter(::missing).forEach { i ->
-                    Line(i.name, "Проверить", "Поступление исключено из прогноза") {
-                        open("Событие", state.edit("items", i.id.orEmpty()))
-                    }
-                }
-                Section("Ближайшее")
-                val payments = items.filter { it.kind != "income" && it.left > 0 }
-                if (payments.isEmpty()) Caption("Платежей нет")
-                payments.take(2).forEach { r ->
-                    Line(r.name, amount(r.left), dateLabel(r.date.orEmpty())) {
-                        open("Событие", state.edit("items", r.id.orEmpty()))
-                    }
-                }
                 Action("Запланировать") { open("Событие", obj()) }
+                Section("За месяц")
+                Line("Сверх плана", amount(requireNotNull(d.free))) { open("Расчёт", obj()) }
                 Section("Расходы")
                 d.categories.orEmpty().forEach { r ->
                     Line(
@@ -210,14 +154,6 @@ internal fun Screen(
                         }
                     }
                 }
-                Line(
-                    "Всего на счетах",
-                    d.total?.let { amount(it) } ?: "Нет данных",
-                    if (d.unknownAccounts > 0) "Неполные данные" else "",
-                ) {
-                    open("По дням", obj())
-                }
-                d.shortage?.let { Line("Нехватка " + dateLabel(it.date), amount(it.amount)) }
                 Line("Накопления", amount(d.saved), "Цель " + amount(d.target))
             }
             1 -> {
@@ -279,6 +215,9 @@ internal fun Screen(
                 if (rows.isEmpty()) Caption("Пока нет операций")
             }
             2 -> {
+                Line("В день до конца месяца", amount(requireNotNull(d.daily))) {
+                    open("Расчёт", obj())
+                }
                 Action("Поездка в Челны") {
                     open("Событие", obj("name" to "Поездка в Челны", "category" to "Топливо"))
                 }
@@ -660,23 +599,14 @@ fun Sheet(
                     open("Сверка счетов", obj())
                 }
                 if (d.optLong("unassigned") != 0L) Caption("Сверьте резерв и назначения")
-                d.list("items")
-                    .filter { it.optLong("left") > 0 }
-                    .forEach { i ->
-                        Line(
-                            i.text("name"),
-                            amount(i.optLong("left")),
-                            if (i.text("kind") == "income") "Ожидается" else "К оплате",
-                        ) {
-                            open("Событие", i)
-                        }
-                    }
+                Caption("Резерв не участвует в ежедневных расходах.")
+                d.optJSONObject("day_budget")?.let {
+                    DayDetails(ApiContract.dayBudget(it.toString()), d, vm, open)
+                }
+                Section("Календарный месяц")
                 mapOf(
-                        "pending" to "К оплате",
-                        "available" to "Доступно сейчас",
-                        "expected" to "Ожидается",
                         "forecast" to "До конца месяца",
-                        "daily" to "На день",
+                        "daily" to "В день до конца месяца",
                         "variable" to "Лимиты",
                         "free" to "Сверх плана",
                     )
@@ -767,11 +697,13 @@ fun Sheet(
             d.list("flow").forEach { t ->
                 Line(
                     dateLabel(t.text("date")),
-                    if (t.isNull("balance")) "Неизвестно" else amount(t.optLong("balance")),
+                    if (t.isNull("balance")) "Неизвестно"
+                    else amount(t.optLong("projected_balance", t.optLong("balance"))),
                     "Списания " +
                         amount(t.optLong("out")) +
                         " · Поступления " +
-                        amount(t.optLong("income")),
+                        amount(t.optLong("income")) +
+                        (if (t.has("spending")) " · Лимит " + amount(t.getLong("spending")) else ""),
                 )
             }
         "Операция" -> {
@@ -936,6 +868,25 @@ fun Sheet(
                         ),
                     )
                 }
+            if (id.isNotEmpty()) {
+                var confirmDelete by remember(id) { mutableStateOf(false) }
+                TextButton(onClick = { confirmDelete = true }) { Text("Удалить операцию") }
+                if (confirmDelete)
+                    AlertDialog(
+                        onDismissRequest = { confirmDelete = false },
+                        title = { Text("Удалить операцию?") },
+                        text = { Text(r.text("name") + " · " + amount(r.optLong("amount"))) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                confirmDelete = false
+                                vm.removeTransaction(id, close)
+                            }) { Text("Удалить") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }
+                        },
+                    )
+            }
         }
         "Событие" -> {
             val kind = r.text("kind").ifBlank { "event" }
@@ -1006,9 +957,7 @@ fun Sheet(
             }
             preview?.let { p ->
                 Line("После изменения", amount(p.optLong("free")))
-                Line("На день", amount(p.optLong("daily")))
-                if (!p.isNull("salary_daily"))
-                    Line("До зарплаты " + p.text("salary"), amount(p.optLong("salary_daily")))
+                DayPreview(p)
                 if (calc)
                     Line(
                         "Поездка",
@@ -1030,14 +979,14 @@ fun Sheet(
                     Action("Перенести остаток") {
                         vm.save("plan-items/$id/move", obj("date" to v("move")), close)
                     }
-                Action("Создать оплату") {
+                Action(if (kind == "income") "Подтвердить получение" else "Создать оплату") {
                     open(
                         "Операция",
                         obj(
                             "item" to id,
                             "account" to account,
                             "amount" to r.optLong("amount") - r.optLong("fact"),
-                            "date" to r.text("date").ifEmpty { today }.coerceAtMost(today),
+                            "date" to today,
                             "category" to cat.ifEmpty { r.text("name") },
                             "name" to r.text("name"),
                             "kind" to if (kind == "income") "income" else "expense",

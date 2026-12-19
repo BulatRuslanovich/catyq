@@ -253,7 +253,7 @@ export function ExpenseForm({
       )}
       {f.itemId &&
         !f.split &&
-        toggle("final_payment", "Окончательный расчёт · закрыть по факту")}
+        toggle("final_payment", "Закрыть платёж по факту и освободить остаток")}
       {!f.id &&
         d.book.accounts.some(
           (a) => a.id === f.account && a.checked === f.date,

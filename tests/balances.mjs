@@ -23,6 +23,7 @@ const home = () => request("dashboard");
 let d = await home();
 if (process.argv[2] === "restart") {
   assert.equal(d.plan.closed, true);
+  assert.equal(d.day_budget.spent,10000);
   assert.equal(d.card, 40200);
   assert.equal(d.reserve, 10000);
   assert.equal(d.book.reserve, 20000);
@@ -51,6 +52,7 @@ const setup = {
 await request("setup/preview", payload(setup));
 await save("setup", setup);
 assert.equal(d.balances[0].balance, null);
+assert.equal(d.day_budget,null);
 const check = { date, reserve: 10000, accounts: [{ id: "t", amount: 50200 }] };
 const preview = await request("reconcile/preview", payload(check));
 assert.equal(preview.available, 40200);
@@ -65,6 +67,7 @@ const upload = () => request("imports?account=t", csv);
 const batch = await upload();
 await save("imports/" + batch.id + "/apply", {});
 assert.equal(d.gross, 4275);
+assert.equal(d.day_budget.spent,0);
 assert.equal(d.card, 50200);
 assert.equal((await upload()).applied, true);
 await save("imports/" + batch.id + "/undo", {});
@@ -79,11 +82,14 @@ await save("transactions", {
   category: "Быт",
 });
 assert.equal(d.card, 40200);
+assert.equal(d.day_budget.spent,10000);
+const daily=d.day_budget;
 const review = await request("reconcile/preview", payload(check));
 assert.equal(review.reviews[0].difference, 10000);
 check.accounts[0].included = { [d.rows[0].id]: false };
 await save("reconcile", check);
 assert.equal(d.balances[0].difference, 0);
+assert.deepEqual(d.day_budget,daily);
 assert.equal(d.card, 40200);
 // An imported payment can satisfy the remainder after a manual partial payment.
 // Removing the batch must restore only that remainder.
@@ -124,6 +130,7 @@ await save("imports/" + deposit.id + "/apply", {
   after_check: { [row.id]: true },
 });
 assert.equal(d.expected, 0);
+assert.equal(d.day_budget.expected,0);
 assert.equal(d.card, 840200);
 assert.equal(d.forecast, expectedForecast);
 await save("imports/" + deposit.id + "/undo", {});

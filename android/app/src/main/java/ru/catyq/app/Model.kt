@@ -41,8 +41,21 @@ class Model(val app: Application) : AndroidViewModel(app) {
 
     fun selectMonth(month: String) = task {
         val data = budget.dashboard("dashboard?month=" + month)
-        period = month
+        period = month.takeUnless { it == data.raw.text("server_date").take(7) }.orEmpty()
         state.value = data
+    }
+
+    internal fun visit(month: String, id: String, open: Open) = task {
+        val next = budget.dashboard("dashboard?month=$month")
+        period = month.takeUnless { it == next.raw.text("server_date").take(7) }.orEmpty()
+        state.value = next
+        val event = next.raw.list("items").find { it.text("id") == id }
+        val transaction = next.raw.list("rows").find { it.text("id") == id }
+        when {
+            event != null -> open("Событие", event)
+            transaction != null -> open("Операция", transaction)
+            else -> open("Бюджет", next.plan)
+        }
     }
 
     suspend fun report(month: String, days: String) =
@@ -100,7 +113,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun resume() = task {
+    fun resume(foreground: Boolean = false) = task {
+        if (foreground) ready.value = false
         try {
             session.restore()
             if (session.signedIn) {
@@ -130,16 +144,23 @@ class Model(val app: Application) : AndroidViewModel(app) {
         if (settings.value[booleanPreferencesKey("lock")] == true && !d.optBoolean("setup")) {
             val s = obj("timestamp" to java.time.LocalDateTime.now().withNano(0).toString())
             for (k in listOf("daily", "free", "today", "days", "available")) s.put(k, d.get(k))
+            current.dashboard?.dayBudget?.let { s.put("remaining", it.remaining) }
             vault.save("snapshot", s.toString())
         }
     }
 
-    fun save(path: String, data: JSONObject, done: () -> Unit = {}) {
+    fun save(path: String, data: JSONObject, done: () -> Unit = {}) =
+        change(path, data, false, done)
+
+    fun removeTransaction(id: String, done: () -> Unit) =
+        change("transactions/$id", obj("id" to id), true, done)
+
+    private fun change(path: String, data: JSONObject, delete: Boolean, done: () -> Unit) {
         val d = state.value?.dashboard ?: return
         if (offline.value || busy.value) return
         val version = editingVersion ?: d.version
         task {
-            budget.save(monthPath(path), version, data)
+            budget.save(monthPath(path), version, data, delete)
             vault.remove("import")
             batch.value = null
             file.value = null

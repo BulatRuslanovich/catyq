@@ -181,7 +181,11 @@ fn m01_m04() {
             .unwrap()
             .amount = 5300000;
         event(&mut b, n, 0);
-        check(&b, json!({"mood":k}));
+        // Even when monthly categories fit, the reserve leaves no cash before payday.
+        let d = dash(&b);
+        assert_eq!(d["mood"], 4);
+        assert_eq!(d["free"].as_i64().unwrap() < 0, k == 4);
+        assert!(d["day_budget"]["risk"].is_object());
         assert_eq!(b.dashboard(M, date("2026-12-19"), 22).unwrap()["mood"], 6)
     }
 }

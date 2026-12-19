@@ -1,4 +1,31 @@
 use super::*;
+
+pub fn owner_time(instant: chrono::DateTime<Utc>, zone: &str) -> chrono::DateTime<chrono_tz::Tz> {
+    instant.with_timezone(&zone.parse().unwrap_or(chrono_tz::Europe::Moscow))
+}
+
+#[test]
+fn rollover_uses_owner_midnight() {
+    let before = "2026-12-19T20:59:59Z".parse().unwrap();
+    let after = before + chrono::Duration::seconds(1);
+    let mut b:Book=serde_json::from_value(json!({"zone":"Europe/Moscow","accounts":[{"date":"2026-12-19","name":"Card","id":"t","kind":"card","opening":1800200}],"schedules":{"items":[{"kind":"income","name":"Salary","id":"salary","date":"2026-12-04","amount":100}]}})).unwrap();
+    b.tx.push(Tx {
+        date: owner_time(before, &b.zone).date_naive(),
+        kind: "expense".into(),
+        account: "t".into(),
+        amount: -65000,
+        ..Default::default()
+    });
+    let view = |time| {
+        let d = owner_time(time, &b.zone);
+        b.dashboard(&ym(d.date_naive()), d.date_naive(), d.hour())
+            .unwrap()
+    };
+    assert_eq!(view(before)["day_budget"]["remaining"], 47512);
+    assert_eq!(view(after)["day_budget"]["remaining"], 115680);
+    assert_eq!(view(after)["day_budget"]["spent"], 0);
+}
+
 // One owner per process. Authentication and the committed database version
 // are checked on every hit. Bound memory to one encoded monthly report.
 struct DashboardCache {
@@ -43,7 +70,7 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     }
     let mut db = pool.begin().await?;
     let (version, mut b, timer) = persistence::load(&mut db).await?;
-    let now = Utc::now().with_timezone(&b.zone.parse().unwrap_or(chrono_tz::Europe::Moscow));
+    let now = owner_time(Utc::now(), &b.zone);
     let today = now.date_naive();
     let m = q
         .get("month")
@@ -71,6 +98,10 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
     } else {
         b.dashboard(&m, today, now.hour())?
     };
+    // Legacy frozen months predate the daily allowance. Never recompute them from live data.
+    if d.get("day_budget").is_none() && !b.accounts.is_empty() {
+        d["day_budget"] = Value::Null;
+    }
     d["version"] = json!(version);
     d["book"] = json!(b);
     let data = match parts.as_slice() {

@@ -31,8 +31,16 @@ test("one expense changes the dashboard total in kopecks", () => {
   const before = dashboard.parse(example("before"));
   const after = dashboard.parse(example("after"));
   const expense = transactionRequest.parse(example("expense"));
+  if (after.setup) throw Error("Expected report");
   expect(before.daily).toBe(7692);
   expect(after.daily).toBe(7419);
+  expect(after.day_budget?.remaining).toBe(7419);
+  expect(
+    dashboard.safeParse({
+      ...example("before"),
+      day_budget: { ...after.day_budget, usage: 101 },
+    }).success,
+  ).toBe(false);
   expect(after.card).toBe(96458);
   expect(after.free).toBe(80000);
   expect(before.version).toBe(expense.version);
@@ -89,4 +97,15 @@ test("a conflict never triggers a retry", async () => {
     field: "Idempotency-Key",
   });
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+test("shared Rust payday period and today’s remaining allowance", () => {
+  const d = dashboard.parse(example("payday"));
+  expect(d.day_budget).toMatchObject({
+    days: 16,
+    spent: 65000,
+    limit: 112512,
+    remaining: 47512,
+    usage: 58,
+  });
 });

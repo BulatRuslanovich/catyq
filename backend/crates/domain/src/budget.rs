@@ -43,11 +43,49 @@ impl Item {
         )
     }
     pub(super) fn salary(&self) -> bool {
-        self.kind == "income" && matches!(self.id.as_str(), "salary" | "advance")
+        self.kind == "income" && is_salary(&self.id)
     }
 }
 
-type Entry = (Date, i64, String);
+#[derive(Serialize, Clone)]
+pub(super) struct Entry {
+    pub date: Date,
+    pub amount: i64,
+    pub id: String,
+    pub name: String,
+    #[serde(skip)]
+    pub account: String,
+}
+impl Entry {
+    pub fn planned(i: &Item, date: Date, left: i64) -> Self {
+        Self {
+            date,
+            amount: if i.kind == "income" { left } else { -left },
+            id: i.id.clone(),
+            name: i.name.clone(),
+            account: i.account.clone(),
+        }
+    }
+    pub fn recorded(t: &Tx) -> Self {
+        Self {
+            date: t.date,
+            amount: t.amount,
+            id: t.id.clone(),
+            name: t.name.clone(),
+            account: t.account.clone(),
+        }
+    }
+}
+pub(super) struct Schedule {
+    pub entries: Vec<Entry>,
+    pub late: Vec<Entry>,
+    pub salary: Option<Date>,
+    pub cards: HashMap<String, i64>,
+    pub funds: Option<i64>,
+    pub card: Option<i64>,
+    pub capital: i64,
+}
+
 pub(super) struct Flow {
     pub salary: Option<Date>,
     pub days: Option<i64>,
@@ -57,6 +95,7 @@ pub(super) struct Flow {
     pub next: Option<Date>,
     pub shortage: Option<Value>,
     pub rows: Vec<Value>,
+    pub budget: Option<DayBudget>,
 }
 impl Book {
     pub fn is_final(&self, month: &str, item: &Item) -> bool {
@@ -139,44 +178,109 @@ impl Book {
         &self,
         day: Date,
         end: Date,
-        mut schedule: Vec<Entry>,
-        mut salary: Option<Date>,
-        mut running: Option<i64>,
-        mut cards: HashMap<String, i64>,
+        plan: &Plan,
+        input: Schedule,
     ) -> Result<Flow> {
-        // Look through the annual planning horizon, stopping as soon as the next salary is known.
-        let mut future = vec![];
+        let Schedule {
+            mut entries,
+            mut late,
+            mut salary,
+            mut cards,
+            funds,
+            card,
+            capital,
+        } = input;
+        // Index linked payments once. Scanning the whole ledger per historical
+        // bill would make the cost of opening home grow quadratically.
+        let refunds = self.refunds_through(Date::MAX);
+        let mut linked = HashMap::<_, (i64, bool)>::new();
+        for t in self
+            .tx
+            .iter()
+            .filter(|t| !t.item.is_empty() || !t.parts.is_empty())
+        {
+            let month = ym(t.date);
+            for part in t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()) {
+                if !part.item.is_empty() {
+                    let state = linked.entry((month.clone(), part.item)).or_default();
+                    state.0 += part.amount;
+                    state.1 |= t.final_payment;
+                }
+            }
+        }
+        let unpaid = |month: &str, i: &Item| {
+            let (paid, closed) = linked
+                .get(&(month.to_string(), i.id.clone()))
+                .copied()
+                .unwrap_or_default();
+            if closed { 0 } else { (i.amount - paid).max(0) }
+        };
+        let first_month = ym(self.start);
+        // Only explicitly opened months can have outstanding debts carried forward.
+        for (m, p) in self
+            .plans
+            .range(..ym(day))
+            .rev()
+            .filter(|(m, p)| !p.closed && **m >= first_month)
+        {
+            for i in p
+                .items
+                .iter()
+                .filter(|i| !i.inactive() && i.amount > 0 && (i.kind != "income" || i.salary()))
+            {
+                let left = unpaid(m, i);
+                if left <= 0 {
+                    continue;
+                }
+                if i.salary() {
+                    if let Some(date) = i.date
+                        && date >= self.start
+                        && (day - date).num_days() <= 31
+                    {
+                        late.push(Entry::planned(i, date, left))
+                    }
+                } else {
+                    entries.push(Entry::planned(i, i.date.unwrap_or(first(m)?), left))
+                }
+            }
+        }
         for k in 0..12 {
             if salary.is_some() {
                 break;
             }
             let start = end + Days::new(1) + Months::new(k);
             let month = ym(start);
-            let plan = self.plan(&month)?;
-            for item in plan.items.iter().filter(|i| !i.inactive() && i.amount > 0) {
-                let income = item.kind == "income";
-                // Only a dated bill in a later month can be placed before the next payday.
-                let Some(date) = item.date else {
-                    continue;
-                };
-                if item.salary() {
-                    salary = Some(salary.map_or(date, |old| old.min(date)));
+            let next_plan = self.plan(&month)?;
+            for t in self.tx.iter().filter(|t| {
+                t.date >= start && t.date < start + Months::new(1) && t.kind != "transfer"
+            }) {
+                if t.kind == "income" && is_salary(&t.item) {
+                    salary = Some(salary.map_or(t.date, |d| d.min(t.date)))
                 }
-                future.push((
-                    date,
-                    if income { item.amount } else { -item.amount },
-                    item.account.clone(),
-                ));
+                entries.push(Entry::recorded(t));
+            }
+            for i in next_plan
+                .items
+                .iter()
+                .filter(|i| !i.inactive() && i.amount > 0)
+            {
+                let Some(date) = i.date else { continue };
+                let left = unpaid(&month, i);
+                if left <= 0 {
+                    continue;
+                }
+                if i.salary() {
+                    salary = Some(salary.map_or(date, |d| d.min(date)))
+                }
+                entries.push(Entry::planned(i, date, left));
             }
         }
         let days = salary.map(|date| (date - day).num_days());
         let until = salary.map(|date| date - Days::new(1)).unwrap_or(end);
-        schedule.extend(future.into_iter().filter(|(date, _, _)| *date <= until));
-        schedule.sort_by_key(|(date, n, _)| (*date, *n > 0));
-        let next = schedule
-            .iter()
-            .find(|(_, n, _)| *n > 0)
-            .map(|(date, _, _)| *date);
+        entries.retain(|e| e.date <= end.max(until));
+        entries.sort_by_key(|e| (e.date, e.amount > 0));
+        let next = entries.iter().find(|e| e.amount > 0).map(|e| e.date);
+        let mut running = funds;
         let mut flow = Flow {
             salary,
             days,
@@ -186,22 +290,25 @@ impl Book {
             next,
             shortage: None,
             rows: vec![],
+            budget: None,
         };
-        let mut entries = schedule.into_iter().peekable();
+        let mut queue = entries.iter().peekable();
+        let mut lows = vec![];
         for date in day.iter_days().take_while(|d| *d <= end.max(until)) {
             let (mut out, mut income) = (0, 0);
             let mut warnings = vec![];
-            while entries.peek().is_some_and(|(d, _, _)| *d == date) {
-                let (_, n, id) = entries.next().unwrap();
+            while queue.peek().is_some_and(|e| e.date <= date) {
+                let e = queue.next().unwrap();
+                let n = e.amount;
                 if n < 0 {
                     out -= n
                 } else {
                     income += n
                 }
-                if let Some(balance) = cards.get_mut(&id) {
+                if let Some(balance) = cards.get_mut(&e.account) {
                     *balance += n;
                     if n < 0 && *balance < 0 {
-                        warnings.push(json!({"account":id,"missing":-*balance}));
+                        warnings.push(json!({"account":e.account,"missing":-*balance}));
                     }
                 }
             }
@@ -215,16 +322,42 @@ impl Book {
             {
                 flow.shortage = Some(json!({"date":date,"amount":-n}))
             }
-            running = low.map(|n| n + income);
-            if date == until
-                && let Some(days) = days
-                && days > 0
+            if date <= until
+                && let Some(n) = low
             {
-                flow.balance = running;
-                flow.daily = running.map(|n| n.max(0) / days);
+                lows.push((date, n))
+            }
+            running = low.map(|n| n + income);
+            if date == until && salary.is_some() {
+                flow.balance = running
             }
             flow.rows.push(json!({"date":date,"out":out,"income":income,"low":low,"balance":running,"warnings":warnings}));
         }
+        if let Some(after_reserve) = funds {
+            entries.retain(|e| e.date <= until);
+            let spent = self.spent_today(day, plan, until);
+            let mut q = DayBudget::new(after_reserve, entries, late, spent, &lows, self.reserve);
+            q.transfer = card.map_or(0, |n| {
+                (q.remaining - n.max(0))
+                    .max(0)
+                    .min(capital.max(0))
+                    .min(q.available.max(0))
+            });
+            if salary.is_some() {
+                flow.daily = Some(q.guide)
+            }
+            for (index, row) in flow.rows.iter_mut().take(lows.len()).enumerate() {
+                let cost = q.remaining + index as i64 * q.following;
+                row["spending"] = json!(if index == 0 { q.remaining } else { q.following });
+                row["projected_low"] = json!(lows[index].1 - cost);
+                row["projected_balance"] = json!(row["balance"].as_i64().unwrap() - cost);
+            }
+            flow.budget = Some(q);
+        }
         Ok(flow)
     }
+}
+
+pub fn is_salary(id: &str) -> bool {
+    matches!(id.split('@').next(), Some("salary" | "advance"))
 }

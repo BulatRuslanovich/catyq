@@ -150,3 +150,260 @@ fn linked_statement_transfer_is_not_an_expense() {
     assert_eq!(d["daily"], 176938);
     assert_eq!(d["gross"], 0);
 }
+
+fn control() -> Book {
+    let mut b = december();
+    b.accounts[2].opening = Some(9567900);
+    b.accounts.push(
+        from_value(json!({"id":"cash","name":"Наличные","kind":"cash","opening":0,"date":b.start}))
+            .unwrap(),
+    );
+    b.reconcile("t", b.start, 32300, &Default::default())
+        .unwrap();
+    b.plans.get_mut("2026-12").unwrap().items.push(
+        from_value(
+            json!({"id":"loan","name":"Кредит","kind":"bill","amount":3000000,"status":"included"}),
+        )
+        .unwrap(),
+    );
+    b
+}
+fn purchase(b: &mut Book, n: i64) {
+    b.tx.push(Tx {
+        id: format!("t{}", b.tx.len()),
+        date: b.start,
+        account: "t".into(),
+        amount: -n,
+        kind: "expense".into(),
+        ..Default::default()
+    })
+}
+fn today(b: &Book) -> Value {
+    dash(b)["day_budget"].take()
+}
+#[test]
+fn payday_and_every_kopeck() {
+    let mut b = control();
+    let d = dash(&b);
+    for (key, n) in [
+        ("total", 9600200),
+        ("reserve", 8000000),
+        ("salary_balance", 1800200),
+        ("salary_days", 16),
+        ("daily", 138476),
+    ] {
+        assert_eq!(d[key], n, "{key}")
+    }
+    assert_eq!(d["salary"], "2027-01-04");
+    let q = today(&b);
+    for (key, n) in [
+        ("after_reserve", 1600200),
+        ("available", 1000200),
+        ("pending", 600000),
+        ("expected", 800000),
+        ("without_income", 62512),
+        ("transfer", 80212),
+        ("projected", 8000008),
+    ] {
+        assert_eq!(q[key], n, "{key}")
+    }
+    for (price, spent, left, over) in [
+        (0, 0, 112512, 0),
+        (15000, 15000, 97512, 0),
+        (50000, 65000, 47512, 0),
+        (60000, 125000, 0, 12488),
+    ] {
+        if price > 0 {
+            purchase(&mut b, price)
+        }
+        let q = today(&b);
+        for (key, n) in [
+            ("opening", 1800200),
+            ("limit", 112512),
+            ("spent", spent),
+            ("remaining", left),
+            ("over", over),
+        ] {
+            assert_eq!(q[key], n, "{key}")
+        }
+    }
+    b.tx.pop();
+    b.tx[1].amount = -30000;
+    assert_eq!(today(&b)["remaining"], 67512);
+    b.tx.push(from_value(json!({"id":"refund","date":b.start,"account":"t","kind":"refund","amount":15000,"original":"t0"})).unwrap());
+    assert_eq!(today(&b)["remaining"], 82512);
+    b.reserve += 160000;
+    assert_eq!(today(&b)["limit"], 102512);
+}
+#[test]
+fn rollover_and_reconciliation() {
+    for (price, next) in [(65000, 115680), (150000, 110013)] {
+        let mut b = control();
+        purchase(&mut b, price);
+        let before = today(&b);
+        b.reconcile("t", b.start, 32300 - price, &Default::default())
+            .unwrap();
+        assert_eq!(today(&b), before);
+        assert_eq!(before["tomorrow"], next);
+        let d = b.dashboard("2026-12", day("2026-12-20"), 12).unwrap();
+        assert_eq!(d["day_budget"]["remaining"], next);
+        assert_eq!(d["day_budget"]["spent"], 0);
+        let late = b.dashboard("2026-12", day("2026-12-24"), 12).unwrap();
+        assert_eq!(late["day_budget"]["expected"], 0);
+        assert_eq!(late["day_budget"]["limit"], (1000200 - price) / 11);
+    }
+}
+#[test]
+fn bills_and_protected_parts() {
+    for (price, final_payment, pending, spent, opening) in [
+        (600000, false, 0, 0, 1800200),
+        (570000, true, 0, 0, 1830200),
+        (300000, false, 300000, 0, 1800200),
+        (650000, true, 0, 50000, 1800200),
+    ] {
+        let mut b = control();
+        purchase(&mut b, price);
+        b.tx[0].item = "home".into();
+        b.tx[0].final_payment = final_payment;
+        let q = today(&b);
+        assert_eq!(q["pending"], pending);
+        assert_eq!(q["spent"], spent);
+        assert_eq!(q["opening"], opening);
+        b.tx.clear();
+        assert_eq!(today(&b)["pending"], 600000);
+    }
+    let mut b = control();
+    b.goals.push(Goal {
+        id: "g".into(),
+        name: "Test".into(),
+        amount: 90000,
+        allocated: 90000,
+        ..Default::default()
+    });
+    purchase(&mut b, 90000);
+    b.tx[0].goal = "g".into();
+    b.tx[0].funded = 90000;
+    assert_eq!(today(&b)["spent"], 0);
+    b.tx[0].funded = 40000;
+    assert_eq!(today(&b)["spent"], 50000);
+}
+#[test]
+fn risk_and_payday_confirmation() {
+    let mut b = control();
+    b.reserve = 9550000;
+    let q = today(&b);
+    assert_eq!(q["limit"], 10040);
+    assert_eq!(q["risk"]["date"], "2026-12-22");
+    b.reserve = 9700000;
+    assert_eq!(today(&b)["remaining"], 0);
+    let mut b = control();
+    let d = b.dashboard("2027-01", day("2027-01-04"), 12).unwrap();
+    assert_eq!(d["salary"], "2027-01-18");
+    assert_eq!(d["day_budget"]["expected"], 0);
+    assert_eq!(d["day_budget"]["late"][0]["id"], "salary");
+    b.tx.push(from_value(json!({"id":"early","account":"t","date":"2027-01-03","item":"salary","amount":4500000,"kind":"income"})).unwrap());
+    let d = b.dashboard("2027-01", day("2027-01-03"), 12).unwrap();
+    assert_eq!(d["salary"], "2027-01-18");
+    assert_eq!(d["day_budget"]["late"], json!([]));
+}
+
+#[test]
+fn shared_payday_fixture() {
+    let mut b = control();
+    for a in &mut b.accounts {
+        a.checked = Some(b.start)
+    }
+    purchase(&mut b, 15000);
+    purchase(&mut b, 50000);
+    b.tx[0].name = "Кофе".into();
+    b.tx[1].name = "Заправка".into();
+    b.tx.push(from_value(json!({"id":"move","account":"save","peer":"t","date":b.start,"kind":"transfer","amount":-80212,"name":"Между счетами"})).unwrap());
+    let mut d = dash(&b);
+    d["version"] = json!(3);
+    d["book"] = json!(b);
+    d["server_date"] = json!(b.start);
+    d["alerts"] = json!([]);
+    d["imports"] = json!([]);
+    d["category_names"] = json!(b.rule_categories());
+    d["freshness"] = json!(b.freshness());
+    let fixture: Value =
+        serde_json::from_str(include_str!("../../../../fixtures/api/payday.json")).unwrap();
+    assert_eq!(d, fixture);
+}
+
+#[test]
+fn refunded_parts_and_import_boundaries() {
+    let mut b = control();
+    purchase(&mut b, 650000);
+    b.tx[0].item = "home".into();
+    b.tx.push(from_value(json!({"id":"refund","date":b.start,"account":"t","kind":"refund","amount":70000,"original":"t0"})).unwrap());
+    let q = today(&b);
+    assert_eq!(q["spent"], 0);
+    assert_eq!(q["pending"], 20000);
+    assert_eq!(q["balance"], 1800200);
+    b.tx.clear();
+    for price in [15000, 50000, 30000] {
+        purchase(&mut b, price);
+        b.tx.last_mut().unwrap().batch = "csv".into()
+    }
+    assert_eq!(today(&b)["spent"], 0);
+    for t in &mut b.tx[..2] {
+        t.after_check = Some(true)
+    }
+    assert_eq!(today(&b)["remaining"], 47512);
+    let mut b = control();
+    b.schedules.items.clear();
+    let q = today(&b);
+    assert_eq!(q["days"], 13);
+    assert_eq!(q["limit"], 138476);
+    b.accounts.clear();
+    b.accounts.push(Account {
+        id: "t".into(),
+        name: "T".into(),
+        date: Some(b.start),
+        ..Default::default()
+    });
+    assert!(today(&b).is_null());
+}
+#[test]
+fn moved_across_months_preserves_payday_identity() {
+    let mut b = control();
+    b.move_remaining("2027-01", "salary", day("2026-12-31"), "holiday".into())
+        .unwrap();
+    assert_eq!(dash(&b)["salary"], "2026-12-31");
+    assert_eq!(today(&b)["days"], 12);
+    assert_eq!(today(&b)["expected"], 800000);
+}
+
+#[test]
+fn same_day_plan_changes_and_credit_do_not_create_spending() {
+    let mut b = control();
+    purchase(&mut b, 15000);
+    let before = today(&b);
+    b.tx.push(from_value(json!({"id":"deposit","date":b.start,"account":"t","item":"study","amount":800000,"kind":"income"})).unwrap());
+    let q = today(&b);
+    assert_eq!(q["expected"], 0);
+    assert_eq!(q["remaining"], before["remaining"]);
+    b.tx.push(from_value(json!({"id":"save","date":b.start,"account":"t","peer":"save","amount":-600000,"kind":"transfer"})).unwrap());
+    assert_eq!(today(&b)["remaining"], before["remaining"]);
+    b.plans.get_mut("2026-12").unwrap().limits.clear();
+    assert_eq!(today(&b)["limit"], before["limit"]);
+    b.tx.pop();
+    b.tx.remove(0);
+    assert_eq!(today(&b)["remaining"], 112512);
+}
+#[test]
+fn zero_and_one_day_budgets_are_defined() {
+    let mut b = control();
+    b.schedules.items.clear();
+    let d = b.dashboard("2026-12", day("2026-12-31"), 12).unwrap();
+    assert_eq!(d["day_budget"]["days"], 1);
+    assert!(d["day_budget"]["tomorrow"].is_null());
+    b.reserve = 9600200;
+    assert_eq!(today(&b)["usage"], 0);
+    purchase(&mut b, 500);
+    let d = today(&b);
+    assert_eq!(d["usage"], 100);
+    assert_eq!(d["remaining"], 0);
+    assert_eq!(d["over"], 500);
+}

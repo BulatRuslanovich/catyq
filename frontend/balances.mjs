@@ -19,8 +19,8 @@ try {
   await page.goto(url.origin);
   await field("Пароль владельца").fill(password);
   await press("Войти");
-  await field("Т-Банк ₽").fill("502");
-  await field("Сбер ₽").fill("0");
+  await field("Основная карта ₽").fill("502");
+  await field("Вторая карта ₽").fill("0");
   await field("Накопительный счёт ₽").fill("100500");
   await field("Наличные ₽").fill("0");
   await field("Оставить в резерве ₽").fill("80000");
@@ -68,6 +68,8 @@ try {
   });
   expect(d.daily).toEqual(Math.floor(2300200 / d.days));
   expect(d.salary_daily).toEqual(Math.floor(2300200 / (d.days + 3)));
+  expect(d.day_budget.remaining).toBe(d.day_budget.limit);
+  expect(d.day_budget.days).toBe(d.salary_days);
   await expect(page.locator(".budget-strip")).toContainText("502 ₽");
   await page.screenshot({
     path: "output/playwright/balances.png",
@@ -77,14 +79,14 @@ try {
   await expect(page.getByRole("dialog")).toContainText("80 000 ₽");
   await page.keyboard.press("Escape");
   const serial = process.env.CATYQ_TEST_EMULATOR;
+  const adb = (...args) =>
+    execFileSync("adb", ["-s", serial, ...args], {
+      encoding: "utf8",
+      timeout: 180000,
+    });
+  const port = "tcp:" + url.port;
   if (serial) {
     expect(serial).toMatch(/^emulator-\d+$/);
-    const adb = (...args) =>
-      execFileSync("adb", ["-s", serial, ...args], {
-        encoding: "utf8",
-        timeout: 180000,
-      });
-    const port = "tcp:" + url.port;
     adb("reverse", port, port);
     try {
       const result = adb(
@@ -94,7 +96,7 @@ try {
         "-w",
         "-e",
         "class",
-        "ru.catyq.app.BalanceTest",
+        "ru.catyq.app.BalanceTest#sharedBudget",
         "-e",
         "budgetPort",
         url.port,
@@ -103,7 +105,7 @@ try {
         password,
         "-e",
         "daily",
-        String(d.daily),
+        String(d.day_budget.remaining),
         "-e",
         "salary",
         d.salary,
@@ -116,19 +118,42 @@ try {
     } finally {
       adb("reverse", "--remove", port);
     }
-    await page.reload();
-    await expect(page.locator(".daily-caption")).toContainText("22 002 ₽");
+    // The open tab must pick up the mobile change on its own.
+    await expect(page.locator(".upcoming")).toContainText("22 002 ₽", {timeout: 75000});
     expect((await dashboard()).reserve).toBe(8100000);
     console.log("PASS Android read and reserve change reflected in Chromium");
   }
   await page.locator("nav button").last().click();
   await press("Сверить счета и резерв");
-  await field("Т-Банк ₽").fill("402");
+  await field("Основная карта ₽").fill("402");
   await press("Проверить расчёт");
   await expect(page.getByRole("dialog")).toContainText("−100 ₽");
   await press("Подтвердить сверку");
   await expect(page.getByRole("dialog")).toBeHidden();
-  expect((await dashboard()).card).toBe(40200);
+  const reconciled = await dashboard();
+  expect(reconciled.card).toBe(40200);
+  if (serial) {
+    adb("reverse", port, port);
+    try {
+      const result = adb(
+        "shell",
+        "am",
+        "instrument",
+        "-w",
+        "-e",
+        "class",
+        "ru.catyq.app.BalanceTest#restoredBudget",
+        "-e",
+        "restoredDaily",
+        String(reconciled.day_budget.remaining),
+        "ru.catyq.app.test/androidx.test.runner.AndroidJUnitRunner",
+      );
+      expect(result).toContain("OK (1 test)");
+      console.log("PASS Android restored the browser reconciliation after process restart");
+    } finally {
+      adb("reverse", "--remove", port);
+    }
+  }
   console.log("PASS balance setup, calculation, preview and reconciliation");
 } finally {
   await browser.close();

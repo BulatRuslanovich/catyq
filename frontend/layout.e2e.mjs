@@ -12,7 +12,7 @@ for (const mode of [
   test(mode, async ({ page }) => {
     await page.goto("about:blank#" + mode);
     const { cases, counts } = await checkLayout(page);
-    if (mode === "layout") expect(cases).toBe(210);
+    if (mode === "layout") expect(cases).toBe(220);
     console.log(mode, counts);
   });
 }

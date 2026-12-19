@@ -82,8 +82,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val lock = appSettings()
             if (!lock) {
+                vm.resume(foreground = true)
                 unlocked = true
-                vm.resume()
                 return@launch
             }
             asking = true
@@ -99,8 +99,8 @@ class MainActivity : ComponentActivity() {
                             result: BiometricPrompt.AuthenticationResult
                         ) {
                             asking = false
+                            vm.resume(foreground = true)
                             unlocked = true
-                            vm.resume()
                         }
 
                         override fun onAuthenticationError(code: Int, message: CharSequence) {
@@ -139,7 +139,7 @@ val moods =
     listOf(
         "Всё по плану",
         "Экономия за неделю",
-        "Зарплата пришла",
+        "Доход поступил",
         "Близко к лимиту",
         "Перерасход",
         "Цель достигнута",
@@ -292,7 +292,7 @@ internal fun Hero(
                 1 -> requireNotNull(d.gross)
                 2 -> free
                 3 -> d.capital
-                else -> requireNotNull(d.daily)
+                else -> d.dayBudget?.remaining ?: 0L
             }
         )
     val date = LocalDate.parse(d.today)
@@ -394,15 +394,20 @@ internal fun Hero(
                     3 -> "Всего накоплено"
                     else ->
                         if (d.month != d.serverDate.orEmpty().take(7)) "План · " + d.month
-                        else "Сегодня · " + dateLabel(date.toString())
+                        else "Осталось на сегодня"
                 }
             )
-            Heading(price, size = if (price.length <= 6) 40 else 27)
+            Heading(
+                if (isHome && d.dayBudget == null) "Нет данных" else price,
+                size =
+                    when {
+                        price.length <= 6 -> 40
+                        price.length <= 10 -> 30
+                        else -> 23
+                    },
+            )
             if (isHome) {
-                Caption(
-                    if (d.expected > 0) "С учётом поступлений"
-                    else "Осталось дней · " + requireNotNull(d.days)
-                )
+                Caption(d.dayBudget?.let { periodLabel(d.salary, it.days) } ?: "Сверьте счета")
                 Text(
                     "Как посчитано ›",
                     Modifier.rotate(-4f).border(1.dp, c, RoundedCornerShape(50)).padding(8.dp),
@@ -477,14 +482,15 @@ fun Catyq(vm: Model) {
                                 "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
                             )
                             var partial by remember { mutableStateOf(false) }
-                            Line("Только Т-Банк", if (partial) "Да" else "Нет") {
+                            Line("Только основная карта", if (partial) "Да" else "Нет") {
                                 partial = !partial
                             }
-                            Field("Т-Банк ₽", t, true) { t = it }
-                            if (!partial) Field("Сбер ₽", s, true) { s = it }
+                            Field("Основная карта ₽", t, true) { t = it }
+                            if (!partial) Field("Вторая карта ₽", s, true) { s = it }
                             Field("Накопительный счёт ₽", capital, true) { capital = it }
                             Field("Наличные ₽", cash, true) { cash = it }
                             Field("Оставить в резерве ₽", reserve, true) { reserve = it }
+                            Caption("Эту сумму Catyq исключит из бюджета на повседневные расходы.")
                             val plan = d.getJSONObject("plan")
                             val form = remember { mutableStateMapOf<String, String>() }
                             val start = form["start"] ?: d.text("today")
@@ -591,9 +597,9 @@ fun Catyq(vm: Model) {
                                     )
                                 val a =
                                     JSONArray()
-                                        .put(account("t", "Т-Банк", t))
+                                        .put(account("t", "Основная карта", t))
                                         .put(account("save", "Накопительный счёт", capital))
-                                if (!partial) a.put(account("s", "Сбер", s))
+                                if (!partial) a.put(account("s", "Вторая карта", s))
                                 a.put(account("cash", "Наличные", cash))
                                 val initial =
                                     JSONObject(schedule.toString()).put("limits_since", start)
@@ -638,7 +644,11 @@ fun Catyq(vm: Model) {
                 } else if (offline) {
                     Column(Modifier.systemBarsPadding().padding(20.dp)) {
                         Heading("Без сети · " + d.text("timestamp"))
-                        Line("Ориентир на " + d.text("today"), amount(d.optLong("daily")))
+                        Line(
+                            "Ориентир на " + d.text("today"),
+                            if (d.isNull("remaining")) amount(d.optLong("daily"))
+                            else amount(d.getLong("remaining")),
+                        )
                         Line("Сверх плана", amount(d.optLong("free")))
                         Action("Повторить") { vm.resume() }
                         Action("Выйти") { vm.logout() }
@@ -650,7 +660,7 @@ fun Catyq(vm: Model) {
                     var sheet by remember { mutableStateOf("") }
                     var record by remember { mutableStateOf(obj()) }
                     fun open(s: String, r: JSONObject = obj()) {
-                        vm.editingVersion = d.getLong("version")
+                        vm.editingVersion = vm.state.value?.dashboard?.version
                         record = r
                         sheet = s
                         vm.error.value = ""
@@ -673,52 +683,67 @@ fun Catyq(vm: Model) {
                     val art = manga.xor(flag("swap"))
                     Scaffold(
                         bottomBar = {
-                            Row(Modifier.navigationBarsPadding().fillMaxWidth().border(1.dp, fg)) {
-                                titles.forEachIndexed { i, title ->
-                                    val active = page == i
-                                    Column(
-                                        Modifier.weight(1f)
-                                            .clip(
-                                                GenericShape { sz, _ ->
-                                                    val w = if (manga) sz.width * .09f else 0f
-                                                    moveTo(w, 0f)
-                                                    lineTo(sz.width, 0f)
-                                                    lineTo(sz.width - w, sz.height)
-                                                    lineTo(0f, sz.height)
-                                                    close()
+                            BoxWithConstraints(Modifier.navigationBarsPadding().fillMaxWidth()) {
+                                // Longer tab names need more room, especially with larger system
+                                // fonts.
+                                val labelSize =
+                                    with(LocalDensity.current) {
+                                        (maxWidth / 25f).toSp().value.coerceAtMost(11f).sp
+                                    }
+                                Row(Modifier.fillMaxWidth().border(1.dp, fg)) {
+                                    titles.forEachIndexed { i, title ->
+                                        val active = page == i
+                                        Column(
+                                            Modifier.weight(
+                                                    when (i) {
+                                                        0 -> 1.18f
+                                                        1 -> 1.34f
+                                                        4 -> 0.76f
+                                                        else -> 0.86f
+                                                    }
+                                                )
+                                                .clip(
+                                                    GenericShape { sz, _ ->
+                                                        val w = if (manga) sz.width * .09f else 0f
+                                                        moveTo(w, 0f)
+                                                        lineTo(sz.width, 0f)
+                                                        lineTo(sz.width - w, sz.height)
+                                                        lineTo(0f, sz.height)
+                                                        close()
+                                                    }
+                                                )
+                                                .background(if (active) palette.primary else bg)
+                                                .clickable {
+                                                    nav.navigate(i.toString()) {
+                                                        popUpTo("0") { saveState = true }
+                                                        launchSingleTop = true
+                                                        restoreState = true
+                                                    }
                                                 }
+                                                .padding(vertical = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            val tint = if (active) bg else fg
+                                            Icon(
+                                                painterResource(
+                                                    listOf(
+                                                        R.drawable.home,
+                                                        R.drawable.transfers,
+                                                        R.drawable.calendar,
+                                                        R.drawable.target,
+                                                        R.drawable.more,
+                                                    )[i]
+                                                ),
+                                                null,
+                                                tint = tint,
                                             )
-                                            .background(if (active) palette.primary else bg)
-                                            .clickable {
-                                                nav.navigate(i.toString()) {
-                                                    popUpTo("0") { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                            .padding(vertical = 10.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                    ) {
-                                        val tint = if (active) bg else fg
-                                        Icon(
-                                            painterResource(
-                                                listOf(
-                                                    R.drawable.home,
-                                                    R.drawable.transfers,
-                                                    R.drawable.calendar,
-                                                    R.drawable.target,
-                                                    R.drawable.more,
-                                                )[i]
-                                            ),
-                                            null,
-                                            tint = tint,
-                                        )
-                                        Text(
-                                            title,
-                                            color = tint,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                        )
+                                            Text(
+                                                title,
+                                                color = tint,
+                                                fontSize = labelSize,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
                                     }
                                 }
                             }

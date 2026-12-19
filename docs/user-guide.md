@@ -8,7 +8,7 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 2. Enter **Оставить в резерве** once for the whole budget. It carries forward until you change it. Allocations to goals describe how you intend to use the reserve. Review any difference under **Как посчитано**. Your monthly savings target tracks planned transfers separately.
 3. Enter each salary payment separately. The suggested dates are the 4th and 18th. Set the scholarship date and amount separately. Mark income received before you started as **Уже входит в остаток**. For bills such as internet, use **Уже оплачено до начала учёта**. These choices apply to this month only and create no transactions.
 4. Enter the amounts you still want to spend in each category. Check the preview and confirm. To change the template for future months, use **Ещё → Шаблон месяца**. To move one payment, select the month in **План**, open the payment and edit its date. The next month's template keeps its original date.
-5. For an estimated bill, enter your best estimate and date. Link actual payments to it. Partial payments leave the difference due. Select **Закрыть по факту** or **Окончательный расчёт** on the last payment to replace the estimate with the total paid. Undoing that transaction restores the outstanding amount.
+5. For an estimated bill, enter your best estimate and date. Link actual payments to it. Partial payments leave the difference due. Select **Закрыть по факту** or **Закрыть платёж по факту** on the last payment to replace the estimate with the total paid. Undoing that transaction restores the outstanding amount.
 
 ## Reconcile a running budget
 
@@ -18,14 +18,17 @@ Transfer between your own accounts by choosing **Перевод** and the destin
 
 ## Daily spending
 
-Open **Как посчитано** on the home screen. Tap a line to review or edit the corresponding records.
+**Осталось на сегодня** shows how much you can still spend today. Tap **Как посчитано** to review each account, bill, expected deposit and purchase. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
 
-- **Доступно сейчас** adds up known balances, then subtracts the reserve and outstanding payments for the month.
-- **До конца месяца** includes expected dated income through the last day. Unconfirmed overdue income stays out until confirmed or rescheduled. Divide this forecast by the days left, including today. Catyq rounds a positive allowance down to kopecks and shows zero when there is a deficit.
-- **Сверх плана** subtracts remaining category limits from the month-end forecast. Spending within those limits is already part of the daily allowance.
-- **В день до зарплаты** includes bills and other income through the day before the next salary, even in January. Enter a date for bills in later months so Catyq can place them before payday. Without a known payday the daily cash flow ends at month end. **Прогноз по дням** checks bills before income on the same day. A card warning can mean you need to move money between accounts. A shortage in the combined budget shows the first date and missing amount.
+1. Catyq totals known balances, including savings and cash. It sets aside the global reserve once and deducts unpaid bills through the day before the next salary or advance. Unpaid bills in earlier saved open months also count. **Доступно сейчас** excludes expected income.
+2. The forecast adds other dated receipts, including scholarships. The next salary itself stays out. If a salary is due today or late, confirm its receipt or move it. Overdue income stays out. Without a future payday Catyq temporarily uses the last day of the month.
+3. Catyq adds today's net everyday spending back to reconstruct the opening budget. It divides by the days including today and rounds down to kopecks. Each day must cover bills and daily spending before that day's deposits. If necessary Catyq reduces the limit and shows the first shortfall at the original rate.
+4. Every purchase reduces today's remaining allowance by its full unfunded cost. Link a bill to its plan item to count only the excess. Own-account transfers and goal-funded portions do not use the allowance. The reserve stays fixed even when using a goal. To release protected funds deliberately, edit the reserve. Refunds offset the original parts in order, first restoring everyday money, then funding. A refund for an earlier day changes today's opening funds.
+5. The allowance rolls over on the owner's local calendar. Unspent money and overspending affect future days. A different reserve, corrected history, new income, changed plans or a bank discrepancy can change the opening budget. A new reconciliation preserves today's recorded purchases. Mark historical opening-day purchases as already included. A bank observation remains authoritative if you later correct an included entry.
 
-For example, ₽101,002 on accounts, an ₽80,000 reserve and ₽6,000 rent leave ₽15,002 available now. An expected ₽8,000 scholarship brings the forecast to ₽23,002. On December 19 that gives ₽1,769.38 per day through December 31.
+On 19 December, ₽96,002 less an ₽80,000 reserve and ₽6,000 rent leaves ₽10,002. A scholarship of ₽8,000 on 23 December brings the forecast to ₽18,002. With payday on 4 January there are 16 days. The daily limit is ₽1,125.12, or ₽625.12 without the scholarship. After coffee and fuel costing ₽650, today's remainder is ₽475.12. If you stop there, tomorrow's limit is ₽1,156.80.
+
+**В день до конца месяца** remains the monthly comparison. **Сверх плана** subtracts outstanding category allowances from the monthly forecast. Categories do not reduce the daily budget a second time.
 
 For a trip, enter a total or use distance, fuel consumption and price per liter. Review the preview to see how using a category allowance or a saved goal affects your free budget. To change several purchase categories together, open **Операции** and choose **Выбрать**.
 

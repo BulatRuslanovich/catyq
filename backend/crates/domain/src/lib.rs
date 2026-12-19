@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap as Map, HashMap, HashSet};
 
 mod budget;
+mod daily;
+use daily::DayBudget;
 mod features;
 pub use budget::*;
 pub use features::*;
@@ -68,6 +70,18 @@ pub struct Tx {
     pub funded: i64,
 }
 impl Tx {
+    // A refund is allocated in receipt order. In each part, restore free
+    // spending before returning any remainder to the funded goal.
+    fn net_parts(&self, mut returned: i64) -> Vec<Part> {
+        let mut parts = self.splits();
+        for part in &mut parts {
+            let refund = part.amount.min(returned);
+            part.amount -= refund;
+            part.funded = part.funded.min(part.amount);
+            returned -= refund;
+        }
+        parts
+    }
     pub fn splits(&self) -> Vec<Part> {
         if !self.parts.is_empty() {
             return self.parts.clone();
@@ -395,6 +409,14 @@ impl Book {
                 return Err("Проверьте сумму и категорию возврата");
             }
         }
+        for (id, returned) in refunds {
+            let original = ids[id];
+            for (part, net) in original.splits().iter().zip(original.net_parts(returned)) {
+                if part.funded > net.funded {
+                    *used.entry(net.goal).or_default() -= part.funded - net.funded;
+                }
+            }
+        }
         let mut reservations = HashMap::<String, i64>::new();
         for (month, plan) in &self.plans {
             for item in plan
@@ -438,11 +460,23 @@ impl Book {
         }
         Ok(())
     }
+    fn refunds_through(&self, end: Date) -> HashMap<&str, i64> {
+        let mut refunds = HashMap::new();
+        for r in self
+            .tx
+            .iter()
+            .filter(|t| t.kind == "refund" && t.date <= end)
+        {
+            *refunds.entry(r.original.as_str()).or_default() += r.amount
+        }
+        refunds
+    }
     pub fn payment(&self, month: &str, item: &Item) -> (i64, i64) {
+        let refunds = self.refunds_through(Date::MAX);
         self.tx
             .iter()
             .filter(|t| ym(t.date) == month)
-            .flat_map(Tx::splits)
+            .flat_map(|t| t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()))
             .filter(|a| a.item == item.id)
             .fold((0, 0), |(sum, paid), a| {
                 (
@@ -514,7 +548,11 @@ impl Book {
         }
         let (paid, covered) = self.payment(month, item);
         let mut next = item.clone();
-        next.id = new_id;
+        next.id = if item.salary() {
+            format!("salary@{new_id}")
+        } else {
+            new_id
+        };
         next.date = Some(date);
         next.amount = (item.amount - paid).max(0);
         if next.amount == 0 {
@@ -530,9 +568,10 @@ impl Book {
         Ok(())
     }
     pub fn spent_goal(&self, id: &str) -> i64 {
+        let refunds = self.refunds_through(Date::MAX);
         self.tx
             .iter()
-            .flat_map(Tx::splits)
+            .flat_map(|t| t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()))
             .filter(|a| a.goal == id)
             .map(|a| a.funded)
             .sum()
@@ -565,6 +604,7 @@ impl Book {
                 .iter()
                 .any(|a| a.id == id && a.kind == "saving")
         };
+        let refunds = self.refunds_through(end);
         let originals: HashSet<_> = rows
             .iter()
             .filter(|t| t.kind == "expense")
@@ -585,7 +625,7 @@ impl Book {
                     gross -= t.amount;
                     expenses -= t.amount;
                     count += 1;
-                    for a in t.splits() {
+                    for a in t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()) {
                         funded += a.funded;
                         *spent.entry(a.category.clone()).or_insert(0) += a.amount;
                         if a.item.is_empty() {
@@ -600,9 +640,8 @@ impl Book {
                 }
                 "refund" => {
                     gross -= t.amount;
-                    *spent.entry(t.category.clone()).or_insert(0) -= t.amount;
-                    if originals.contains(&t.original) && !t.before_limit(plan.limits_since) {
-                        *counted.entry(t.category.clone()).or_insert(0) -= t.amount
+                    if !originals.contains(&t.original) {
+                        *spent.entry(t.category.clone()).or_insert(0) -= t.amount;
                     }
                 }
                 _ => {}
@@ -620,22 +659,25 @@ impl Book {
             .collect();
         let mut salary = None;
         let mut schedule = vec![];
+        let mut late = vec![];
         // A dated entry after the cut-off has not reached the current balance yet.
         // Its linked plan line is already reduced by the entry, so schedule the entry itself once.
         for t in rows.iter().filter(|t| t.date > day && t.kind != "transfer") {
             if t.amount > 0 {
                 expected += t.amount;
-                if matches!(t.item.as_str(), "salary" | "advance") {
+                if t.kind == "income" && is_salary(&t.item) {
                     salary = Some(salary.map_or(t.date, |d: Date| d.min(t.date)));
                 }
             } else {
                 pending -= t.amount;
             }
-            schedule.push((t.date, t.amount, t.account.clone()));
+            schedule.push(Entry::recorded(t));
         }
         for i in &plan.items {
             let fact = *paid.get(&i.id).unwrap_or(&0);
-            let overdue = i.date.is_some_and(|d| d < today);
+            let overdue = i
+                .date
+                .is_some_and(|d| d < today || (i.salary() && d == day && day == today));
             let income = i.kind == "income";
             let done = i.inactive() || finals.contains(&i.id);
             let left = if done || (income && (overdue || i.date.is_none())) {
@@ -647,6 +689,13 @@ impl Book {
                 incomplete = true;
             }
             if income {
+                if !done
+                    && overdue
+                    && fact < i.amount
+                    && let Some(date) = i.date
+                {
+                    late.push(Entry::planned(i, date, i.amount - fact));
+                }
                 expected += left;
                 if left > 0 && i.salary() {
                     salary = salary.into_iter().chain(i.date).min();
@@ -656,11 +705,7 @@ impl Book {
                 *counted.entry(i.category.clone()).or_insert(0) += i.cover.min(fact + left)
             }
             if left > 0 {
-                schedule.push((
-                    i.date.unwrap_or(day).max(day),
-                    if income { left } else { -left },
-                    i.account.clone(),
-                ));
+                schedule.push(Entry::planned(i, i.date.unwrap_or(day), left));
             }
             let mut v = json!(i);
             v["left"] = json!(left);
@@ -739,15 +784,21 @@ impl Book {
         let forecast = available + expected;
         let free = forecast - variable;
         let daily = forecast.max(0) / days;
+        let capital = self.capital(day);
         let flow = self.budget_flow(
             day,
             end,
-            schedule,
-            salary,
-            (known > 0).then_some(total - self.reserve),
-            cards,
+            &plan,
+            Schedule {
+                entries: schedule,
+                late,
+                salary,
+                funds: (known > 0).then_some(total - self.reserve),
+                cards,
+                card,
+                capital,
+            },
         )?;
-        let capital = self.capital(day);
         let mut unassigned = self.reserve;
         let mut goals = vec![];
         for g in &self.goals {
@@ -797,9 +848,18 @@ impl Book {
         });
         let mood = if !(6..22).contains(&hour) {
             6
-        } else if free < 0 {
+        } else if flow
+            .budget
+            .as_ref()
+            .is_some_and(|q| q.over > 0 || q.risk.is_some())
+        {
             4
-        } else if free <= plan.baseline.max(0) / 10 {
+        } else if flow
+            .budget
+            .as_ref()
+            .is_some_and(|q| q.usage >= 85 || q.limit == 0)
+            || free <= plan.baseline.max(0) / 10
+        {
             3
         } else {
             0
@@ -831,6 +891,7 @@ impl Book {
             "allocated": self.reserve-unassigned,
             "partial_month": partial_month,
             "unknown_accounts": self.accounts.len()-known,
+            "day_budget":flow.budget,
             "salary": flow.salary,
             "salary_days": flow.days,
             "salary_daily": flow.daily,
