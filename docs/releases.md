@@ -22,4 +22,4 @@ Verify downloads with `sha256sum --check SHA256SUMS` from the artifact directory
 
 Start a fresh SQLite budget. This build has no data import or downgrade path for earlier development databases. Application updates on Android require the same signing identity and a higher version code. The optional HTTPS profile uses ports 80 and 443. Local installs use 127.0.0.1:8787.
 
-Before distributing the build, record results from the [field checklist](../ROADMAP.md#remaining-field-checks), including installation on Windows and the APK update signed with the release key.
+Before distributing the build, record the results of a clean Windows installation and an Android upgrade using the APK signed with the release key.

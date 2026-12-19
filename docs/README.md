@@ -10,5 +10,5 @@
 
 - [Architecture](architecture.md) and [HTTP API](api.md)
 - [Contributing](../CONTRIBUTING.md) and [testing](testing.md)
-- [Release builds](releases.md) and [roadmap with current results](../ROADMAP.md)
+- [Release builds](releases.md)
 - [Historical 0.2.0 acceptance report](acceptance.md)

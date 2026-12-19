@@ -20,4 +20,4 @@ Install Node.js 24 with npm. Source builds also require stable Rust with MSVC. R
 
 [Enable HTTPS](docs/operations.md#https), install the signed APK on Android 13 or later and enter the server URL without `/api/v1`. Sign in with the same password.
 
-[Installation](docs/installation.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+[Installation](docs/installation.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
