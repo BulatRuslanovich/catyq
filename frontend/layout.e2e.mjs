@@ -92,20 +92,48 @@ test("one expense after a lost response", async ({ page }) => {
   expect(lookups).toEqual(["requests/" + writes[0].key]);
 });
 
-test("today adapts balances, forecast, privacy and the month menu", async ({
+test("today keeps six amounts visible across widths and respects privacy", async ({
   page,
 }) => {
   const budget = JSON.parse(
     readFileSync(new URL("../fixtures/api/before.json", import.meta.url)),
   );
+  Object.assign(budget, {
+    card: 200000,
+    capital: 8000000,
+    total: 8200000,
+    reserve: 5000000,
+    salary: "2027-01-02",
+    goals: [{ id: "loan", name: "На кредит", amount: 6000000, balance: 5000000 }],
+  });
+  Object.assign(budget.day_budget, {
+    days: 14,
+    pending: 1200000,
+    balance: 2000000,
+    limit: 142857,
+    remaining: 142857,
+  });
   await page.route("**/api/v1/**", (route) => route.fulfill({ json: budget }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const balances = page.locator(".balance-panel");
-  await expect(balances.locator("summary")).toBeVisible();
-  await expect(page.locator(".budget-strip")).toBeHidden();
-  await balances.locator("summary").click();
-  await expect(page.locator(".budget-strip")).toBeVisible();
+  const overview = page.locator(".day-card");
+  await expect(overview.locator(".daily-caption")).toHaveText("До зарплаты 14 дней");
+  await expect(overview.locator(".figures em")).toHaveText("1 428,57 ₽");
+  const totals = overview.locator(".budget-strip .line");
+  for (const [label, amount] of [
+    ["На картах", "2 000 ₽"],
+    ["На накопительных", "80 000 ₽"],
+    ["Резерв на кредит", "50 000 ₽"],
+    ["Обязательные платежи", "12 000 ₽"],
+    ["Доступно до зарплаты", "20 000 ₽"],
+  ]) {
+    const cell = totals.filter({ hasText: label });
+    await expect(cell.locator("b")).toHaveText(amount);
+    await expect(cell).toBeInViewport();
+  }
+  await totals.filter({ hasText: "Резерв на кредит" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Мой резерв");
+  await page.keyboard.press("Escape");
   await page.locator(".forecast-panel summary").click();
   await expect(page.locator(".forecast-panel .line").first()).toBeVisible();
   await page.getByTitle("Приватность").click();
@@ -115,11 +143,10 @@ test("today adapts balances, forecast, privacy and the month menu", async ({
   await page.getByRole("button", { name: /Выбрать месяц/ }).click();
   await expect(page.locator("#pick-month .month")).toBeVisible();
   await page.keyboard.press("Escape");
-  await balances.locator("summary").click();
   await page.setViewportSize({ width: 1440, height: 940 });
   await expect(page.locator(".budget-strip")).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".budget-strip")).toBeHidden();
+  await expect(page.locator(".budget-strip")).toBeVisible();
 });
 
 const sampleReport = () =>

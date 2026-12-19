@@ -13,7 +13,6 @@ import {
   Wallet,
   PiggyBank,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
 import type { Report, Plan, Item, Category, Account } from "./schema";
 import type { Controls } from "./controls";
 export function daysLabel(n: number) {
@@ -79,17 +78,6 @@ export function Today({
   controls,
 }: Props) {
   const { cash, fmt, open, line, row, monthName } = controls;
-  const showBalances = !pastMonth && !!d.day_budget;
-  const balances = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const wide = window.matchMedia("(min-width: 860px)");
-    const sync = () => {
-      if (balances.current) balances.current.open = wide.matches;
-    };
-    sync();
-    wide.addEventListener("change", sync);
-    return () => wide.removeEventListener("change", sync);
-  }, [showBalances]);
   const q = d.day_budget;
   const source = d.book.reserve_account;
   const savedBalance = source ? controls.balance(source) : null;
@@ -193,6 +181,23 @@ export function Today({
           </div>
           {!pastMonth && q && (
             <>
+              <div
+                className="budget-strip"
+                role="group"
+                aria-label="Счета и бюджет"
+              >
+                {line("На картах", d.card, () => open("Счета"))}
+                {line("На накопительных", d.capital, () => open("Счета"))}
+                {line("Резерв на кредит", loanReserve(d.goals), reserveDetails)}
+                {line("Обязательные платежи", q.pending, calc)}
+                {line(
+                  d.salary
+                    ? "Доступно до зарплаты"
+                    : "Доступно до конца месяца",
+                  q.balance,
+                  calc,
+                )}
+              </div>
               {showMeter && (
                 <button className="day-meter" onClick={calc}>
                   <span>
@@ -248,23 +253,6 @@ export function Today({
                   {e.name} · {fmt(e.date)} · Подтвердить доход или перенести
                 </button>
               ))}
-            <details className="balance-panel" ref={balances}>
-              <summary>
-                <Wallet size={20} />
-                На счетах<b>{cash(d.total)}</b>
-                <ChevronDown size={17} />
-              </summary>
-              <div className="budget-strip">
-                {line("На картах", d.card, () => open("Счета"))}
-                {line("На накопительных", d.capital, () => open("Счета"))}
-                {line("Из них в резерве", d.reserve, reserveDetails)}
-                {line(
-                  "В том числе на кредит",
-                  loanReserve(d.goals),
-                  reserveDetails,
-                )}
-              </div>
-            </details>
             {!hidden && q.transfer > 0 && (
               <button className="notice" onClick={() => open("Счета")}>
                 Для трат сегодня можно перевести {cash(q.transfer)} с
@@ -361,6 +349,8 @@ export function Today({
               <ChevronDown size={17} />
             </summary>
             <div>
+              {line("На счетах", d.total, () => open("Счета"))}
+              {line("Из них в резерве", d.reserve, reserveDetails)}
               {line("Обязательные платежи", q.pending, calc)}
               {line("Доступно сейчас", q.available, calc)}
               {line("Ожидается", q.expected, calc)}

@@ -6,6 +6,8 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 
 For a quick start, enter the full balance on your main card and, optionally, the full balance of your savings account. Enter 0 for an empty card. In **Оставить в резерве** enter the total set aside for emergencies, purchases, early loan payments or other goals. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. Open **Сегодня → Как вести бюджет** for a walkthrough using your own numbers.
 
+On **Сегодня**, the top card shows how much you can still spend today and the days until payday. Below that, check card and savings balances, the **На кредит** portion of the reserve, unpaid bills and the budget for the period. If no payday is set, the period ends on the last day of the month. Select **Как посчитано** to see all balances and the full reserve used in the calculation.
+
 ## Setting aside money
 
 In **Сегодня → Резерв**, enter the full reserve. You can leave it unassigned or split it into **Финансовая подушка**, **На кредит** and your own goals. For example, ₽30,000 for emergencies, ₽15,000 for a holiday and ₽5,000 unassigned make a ₽50,000 reserve. Only the ₽50,000 total is excluded from daily spending. **Цели** shows the same goals. The reserve editor shows how much is left in each goal after spending.

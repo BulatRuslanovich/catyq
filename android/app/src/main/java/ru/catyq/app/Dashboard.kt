@@ -80,10 +80,54 @@ private fun Progress(fraction: Float) {
 }
 
 @Composable
+internal fun BudgetOverview(
+    d: ApiContract.Dashboard,
+    q: ApiContract.DayBudget,
+    canEdit: Boolean,
+    open: Open,
+) {
+    val c = MaterialTheme.colorScheme
+    fun accounts() = open("Сверка счетов", obj())
+    fun calculation() = open("Расчёт", obj())
+
+    @Composable
+    fun RowScope.metric(label: String, value: String, click: () -> Unit) {
+        Column(
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = click).padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(label, fontSize = 13.sp, lineHeight = 17.sp, color = c.onSurfaceVariant)
+            Text(value, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    if (LocalManga.current) HorizontalDivider(color = c.onSurface)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            metric("На картах", d.card?.let { amount(it) } ?: "Неизвестно", ::accounts)
+            metric("На накопительных", amount(d.capital), ::accounts)
+        }
+        HorizontalDivider()
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            metric("Резерв на кредит", amount(d.loanReserve)) {
+                if (canEdit) open("Мой резерв", obj())
+                else calculation()
+            }
+            metric("Обязательные платежи", amount(q.pending), ::calculation)
+        }
+        HorizontalDivider()
+        Line(
+            if (d.salary == null) "Доступно до конца месяца" else "Доступно до зарплаты",
+            amount(q.balance),
+            click = ::calculation,
+        )
+    }
+}
+
+@Composable
 internal fun DayMeter(q: ApiContract.DayBudget, open: Open) {
     val c = MaterialTheme.colorScheme
     val hidden = LocalPrivacy.current
-    if (LocalManga.current) HorizontalDivider(color = c.onSurface)
     if (hidden || q.limit > 0 || q.spent != 0L || q.risk == null) {
         Column(
             Modifier.fillMaxWidth().clickable { open("Расчёт", obj()) }.padding(18.dp),
@@ -274,8 +318,7 @@ internal fun DaySummary(d: ApiContract.Dashboard, vm: Model, open: Open, navigat
                 vm.visit(e.date.take(7), e.id, open)
             }
         }
-    Spacer(Modifier.height(15.dp))
-    DashboardCard {
+    if (q == null) DashboardCard {
         Expandable("На счетах", R.drawable.wallet, d.total?.let { amount(it) } ?: "Нет данных") {
             Line("На картах", d.card?.let { amount(it) } ?: "Неизвестно", click = ::accounts)
             Line("На накопительных", amount(d.capital), click = ::accounts)
@@ -344,6 +387,8 @@ internal fun DaySummary(d: ApiContract.Dashboard, vm: Model, open: Open, navigat
             R.drawable.calendar,
             amount(q.balance),
         ) {
+            Line("На счетах", d.total?.let { amount(it) } ?: "Нет данных", click = ::accounts)
+            Line("Из них в резерве", amount(d.reserve), click = ::accounts)
             Line("Обязательные платежи", amount(q.pending)) { open("Расчёт", obj()) }
             Line("Доступно сейчас", amount(q.available)) { open("Расчёт", obj()) }
             Line("Ожидается", amount(q.expected)) { open("Расчёт", obj()) }

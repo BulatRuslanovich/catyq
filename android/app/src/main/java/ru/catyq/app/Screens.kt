@@ -109,7 +109,10 @@ internal fun Screen(
                 if (d.stale) Line("Данные устарели", "Обновить", click = pick)
                 DashboardCard(hero = true) {
                     scene()
-                    d.dayBudget?.let { DayMeter(it, open) }
+                    d.dayBudget?.let {
+                        BudgetOverview(d, it, d.month == current && !state.plan.optBoolean("closed"), open)
+                        DayMeter(it, open)
+                    }
                 }
             } else scene()
         }

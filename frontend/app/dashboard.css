@@ -306,7 +306,7 @@ header .month {
   font-style: normal;
 }
 .home
-  :is(.day-card, .payments, .balance-panel, .forecast-panel, .summary-list) {
+  :is(.day-card, .payments, .forecast-panel, .summary-list) {
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: var(--panel);
@@ -333,7 +333,7 @@ header .month {
     var(--sky) 62%
   );
 }
-.manga .hero:has(+ button) {
+.manga .hero:has(+ .budget-strip) {
   border-bottom: 1.5px solid;
 }
 .manga .hero::after {
@@ -533,7 +533,6 @@ header .month {
 }
 
 /* Balances, events and monthly details */
-.balance-panel,
 .forecast-panel {
   margin-top: clamp(15px, 3.6cqi, 22px);
 }
@@ -566,39 +565,46 @@ header .month {
 .home details[open] summary svg:last-child {
   transform: rotate(180deg);
 }
-.budget-strip,
 .forecast-panel > div {
   padding: 0 clamp(14px, 5cqi, 26px) 12px;
 }
+.budget-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(12px, 4cqi, 24px);
+  padding: 3px clamp(14px, 5.3cqi, 32px) 0;
+}
 .budget-strip .line {
-  border-top: 1px solid var(--line);
-  border-bottom: none;
+  min-height: 44px;
+  padding: 9px 0;
   color: var(--dim);
+  font-size: clamp(12px, 3.6cqi, 15px);
+}
+.budget-strip .line:not(:last-child) {
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
 }
 .budget-strip .line b {
   color: var(--fg);
+  font-size: clamp(16px, 4.5cqi, 20px);
+  text-align: left;
+  max-width: 100%;
+  letter-spacing: -0.035em;
 }
-@container column (min-width:510px) {
-  .budget-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .budget-strip .line {
-    align-items: start;
-    flex-direction: column;
-    gap: 4px;
-    padding-top: 16px;
-    font-size: 14px;
-  }
-  .budget-strip .line b {
-    max-width: 100%;
-    font-size: 19px;
-    text-align: left;
-  }
-  .budget-strip svg {
-    display: none;
-  }
+.budget-strip .line:not(:last-child) svg {
+  display: none;
+}
+.budget-strip .line:last-child {
+  grid-column: 1 / -1;
+  color: var(--fg);
+  font-weight: 600;
+  gap: 5px;
+}
+.budget-strip .line:last-child b {
+  color: var(--brand);
+  max-width: 54%;
+  text-align: right;
 }
 .payments {
   padding-inline: clamp(13px, 4.7cqi, 24px);

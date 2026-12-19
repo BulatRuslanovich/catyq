@@ -21,7 +21,7 @@ class DashboardTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun budgetAndForecastExpandInBothStyles() {
+    fun budgetIsVisibleAndForecastExpandsInBothStyles() {
         // Match MainActivity's privacy protection in the standalone test activity.
         ui.runOnUiThread { ui.activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
@@ -33,12 +33,16 @@ class DashboardTest {
             .put("capital", 9600000)
             .put("card", 5085000)
             .put("reserve", 8000000)
+            .put("goals", JSONArray().put(obj("id" to "loan", "name" to "На кредит",
+                "amount" to 7000000, "balance" to 5000000)))
         raw.getJSONObject("day_budget")
             .put("remaining", 125000)
             .put("spent", 75000)
             .put("limit", 200000)
             .put("usage", 38)
             .put("days", 16)
+            .put("pending", 3560000)
+            .put("balance", 3125000)
             .put(
                 "events",
                 JSONArray().apply {
@@ -99,14 +103,24 @@ class DashboardTest {
                 dark = false
             }
             ui.onNodeWithText(money(125000)).assertIsDisplayed()
-            ui.onNodeWithText("На картах").assertDoesNotExist()
-            ui.onNodeWithText("На счетах").performClick()
-            ui.onNodeWithText("На картах").assertIsDisplayed()
+            ui.onNodeWithText("До зарплаты 16 дней").assertIsDisplayed()
+            for ((label, value) in listOf(
+                "На картах" to 5085000L,
+                "На накопительных" to 9600000L,
+                "Резерв на кредит" to 5000000L,
+                "Обязательные платежи" to 3560000L,
+                "Доступно до зарплаты" to 3125000L,
+            )) {
+                ui.onNode(hasText(label) and hasText(money(value))).assertIsDisplayed()
+            }
+            ui.onNodeWithText("Резерв на кредит").performClick()
+            assertEquals("Мой резерв", opened)
             ui.runOnIdle { privateMode = true }
             ui.onNodeWithText(money(125000)).assertDoesNotExist()
             ui.onNodeWithText(money(5085000)).assertDoesNotExist()
+            ui.onNodeWithText(money(5000000)).assertDoesNotExist()
+            ui.onNodeWithText(money(3125000)).assertDoesNotExist()
             ui.runOnIdle { privateMode = false }
-            ui.onNodeWithText("На счетах").performClick()
             ui.onNodeWithText("До зарплаты").performScrollTo().performClick()
             ui.onNodeWithText("По дням").performScrollTo().performClick()
             assertEquals("По дням", opened)
