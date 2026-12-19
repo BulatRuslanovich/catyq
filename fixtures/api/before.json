@@ -7,8 +7,6 @@
   ],
   "available": 0,
   "average": 0,
-  "backup_stale": true,
-  "backup_verified_at": null,
   "balances": [
     {
       "balance": 100000,

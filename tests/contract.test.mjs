@@ -20,7 +20,6 @@ test("OpenAPI accepts both dashboard states and requires the core financial fiel
     "free",
     "rows",
     "plan",
-    "backup_stale",
   ]) {
     const bad = fixture("after");
     delete bad[field];

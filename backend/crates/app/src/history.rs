@@ -54,7 +54,8 @@ pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, version: i64) -> R<()
         }
     }
     for part in changes.chunks(500) {
-        sqlx::query("insert into revisions(section,entity,version,previous,current_data) select section,entity,$1,previous,current_data from jsonb_to_recordset($2) as x(section text,entity text,previous jsonb,current_data jsonb)").bind(version).bind(json!(part)).execute(&mut **db).await?;
+        sqlx::query("insert into revisions(section,entity,version,previous,current_data) select value->>'section',value->>'entity',$1,value->'previous',value->'current_data'
+            from json_each($2)").bind(version).bind(json!(part)).execute(&mut **db).await?;
     }
     Ok(())
 }
@@ -87,8 +88,11 @@ pub async fn matches(
     };
     Ok(sqlx::query_scalar("select exists(select 1 from revisions where section=$1 and entity=$2 and version<=$3) and not exists(select 1 from revisions where section=$1 and entity=$2 and version>$3)").bind(section).bind(id).bind(requested).fetch_one(&mut **db).await?)
 }
-pub async fn list(db: &PgPool, q: &HashMap<String, String>) -> R<Value> {
-    let rows=sqlx::query_scalar::<_,Value>("select to_jsonb(r) from revisions r where ($1::text is null or section=$1) and ($2::text is null or entity=$2) order by version desc,section,entity limit 100 offset $3").bind(q.get("section")).bind(q.get("id")).bind(q.get("offset").and_then(|v|v.parse::<i64>().ok()).unwrap_or_default().max(0)).fetch_all(db).await?;
+pub async fn list(db: &SqlitePool, q: &HashMap<String, String>) -> R<Value> {
+    let rows=sqlx::query_scalar::<_,Value>("select json_object(
+        'section',section,'entity',entity,'version',version,'modified',modified,
+        'previous',json(previous),'current_data',json(current_data))
+        from revisions where ($1 is null or section=$1) and ($2 is null or entity=$2) order by version desc,section,entity limit 100 offset $3").bind(q.get("section")).bind(q.get("id")).bind(q.get("offset").and_then(|v|v.parse::<i64>().ok()).unwrap_or_default().max(0)).fetch_all(db).await?;
     Ok(json!(rows))
 }
 pub async fn close(

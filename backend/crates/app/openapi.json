@@ -2988,8 +2988,6 @@
           "month",
           "plan",
           "book",
-          "backup_stale",
-          "backup_verified_at",
           "imports"
         ],
         "properties": {
@@ -3020,16 +3018,6 @@
                 }
               }
             }
-          },
-          "backup_stale": {
-            "type": "boolean"
-          },
-          "backup_verified_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
           },
           "imports": {
             "type": "array",

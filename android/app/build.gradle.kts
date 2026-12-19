@@ -3,12 +3,17 @@ plugins {
  id("org.jetbrains.kotlin.plugin.compose") version "2.4.20"
  id("org.jetbrains.kotlin.plugin.serialization") version "2.4.20"
 }
+val releaseVersion = rootProject.file("../backend/Cargo.toml").readLines()
+    .single { it.startsWith("version=") }.substringAfter('=').trim('"')
+val (major, minor, patch) = releaseVersion.split('.').map(String::toInt)
+require(minor in 0..99 && patch in 0..99)
+
 android {
  namespace="ru.catyq.app"
  compileSdk=37
  sourceSets.getByName("test").resources.srcDir("../../fixtures/api")
  sourceSets.getByName("androidTest").assets.srcDir("../../fixtures/api")
- defaultConfig {applicationId="ru.catyq.app";minSdk=33;targetSdk=37;versionCode=2;versionName="0.2.0";testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"}
+ defaultConfig {applicationId="ru.catyq.app";minSdk=33;targetSdk=37;versionCode=major * 10000 + minor * 100 + patch;versionName=releaseVersion;testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"}
  buildFeatures {compose=true;buildConfig=true}
  compileOptions {sourceCompatibility=JavaVersion.VERSION_17;targetCompatibility=JavaVersion.VERSION_17}
  signingConfigs {

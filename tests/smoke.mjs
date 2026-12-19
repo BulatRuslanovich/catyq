@@ -70,6 +70,12 @@ assert.equal((await req(upload({}), csv)).applied, true);
 let after = await dashboard();
 assert.equal(after.rows.length, d.rows.length + 3);
 assert.equal(after.actual, d.actual + 61978);
+assert.equal((await req("transactions?account=t&search=ТЕСТовый")).length, 1);
+assert.deepEqual(await req("transactions?account=unknown"), []);
+assert.deepEqual(await req("transactions?search=%25"), []);
+assert.deepEqual(await req("transactions?offset=3"), []);
+assert.deepEqual(await req("transactions?month=2026-11"), []);
+assert.equal((await req("transactions?month=2026-13", null, null, 422)).field, "month");
 await req(
   "imports/" + b.id + "/undo",
   { version: after.version, data: {} },

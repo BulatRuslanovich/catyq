@@ -1,76 +1,17 @@
 import { z } from "zod";
-
-const version = z.int().nonnegative();
-export const receipt = z.object({ version });
-export const requestStatus = z.object({ version: version.nullable() });
-const errorBody = z.object({
-  code: z.int(),
-  field: z.string(),
-  message: z.string(),
-});
-
-const transaction = z.looseObject({
-  date: z.iso.date(),
-  account: z.string().min(1),
-  amount: z
-    .int()
-    .min(-10000000000)
-    .max(10000000000)
-    .refine((n) => n !== 0),
-  kind: z.enum(["expense", "income", "transfer", "refund", "unknown"]),
-});
-export const transactionRequest = z.object({
-  version,
-  data: transaction.refine(
-    (t) =>
-      t.kind === "transfer" ||
-      (t.kind === "expense" ? t.amount < 0 : t.amount > 0),
-  ),
-});
-const row = transaction.extend({
-  id: z.string().min(1),
-  name: z.string(),
-  category: z.string(),
-});
-const records = z.array(z.looseObject({}));
-const common = z.looseObject({
-  version,
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-  today: z.iso.date(),
-  book: z.looseObject({
-    accounts: z.array(
-      z.looseObject({ id: z.string().min(1), name: z.string() }),
-    ),
-  }),
-  plan: z.looseObject({
-    items: records,
-    limits: z.record(z.string(), z.int()),
-    target: z.int(),
-  }),
-  imports: records,
-  backup_stale: z.boolean(),
-  backup_verified_at: z.iso.datetime({ offset: true }).nullable().optional(),
-});
-export const dashboard = z.union([
-  common.extend({ setup: z.literal(true) }),
-  common.extend({
-    setup: z.literal(false).optional(),
-    server_date: z.iso.date(),
-    days: z.int().min(1).max(31),
-    daily: z.int(),
-    available: z.int(),
-    free: z.int(),
-    gross: z.int(),
-    actual: z.int(),
-    rows: z.array(row),
-    items: records,
-    categories: records,
-    balances: records,
-    alerts: z.array(z.string()),
-    projection: z.array(z.int()),
-  }),
-]);
-
+import {
+  dashboard,
+  errorBody,
+  transactionRequest,
+  receipt,
+  requestStatus,
+} from "./schema";
+export {
+  dashboard,
+  transactionRequest,
+  receipt,
+  requestStatus,
+} from "./schema";
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -81,12 +22,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(
+export async function api<T = unknown>(
   path: string,
   body?: unknown,
   method = body ? "POST" : "GET",
   key = "",
-) {
+): Promise<T> {
   const r = await fetch("/api/v1/" + path, {
     method,
     cache: "no-store",

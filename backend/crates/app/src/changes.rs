@@ -1,0 +1,407 @@
+use super::*;
+pub async fn endpoint(
+    State(pool): State<SqlitePool>,
+    Path(path): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+    method: Method,
+    h: HeaderMap,
+    body: Bytes,
+) -> R<Response> {
+    execute(pool, path, q, method, h, body).await
+}
+// All mutation routes acquire the single database connection and commit exactly once.
+pub async fn execute(
+    pool: SqlitePool,
+    path: String,
+    q: HashMap<String, String>,
+    method: Method,
+    h: HeaderMap,
+    body: Bytes,
+) -> R<Response> {
+    let parts: Vec<_> = path.split('/').collect();
+    if let Some(response) = contract::method_error(&parts, &method) {
+        return Ok(response);
+    }
+    let get = method == Method::GET;
+
+    if !get {
+        auth::check_header(&h)?;
+    }
+    let token = auth::require(&pool, &h).await?;
+    let upload = path == "imports" && !get;
+    let mut v: Value = if upload || body.is_empty() {
+        json!({})
+    } else {
+        serde_json::from_slice(&body)?
+    };
+    if matches!(path.as_str(), "auth/logout" | "auth/revoke-all") && !get {
+        return auth::logout(&pool, token, path.ends_with("all")).await;
+    }
+    if path == "openapi.json" {
+        return Ok(Json(serde_json::from_str::<Value>(include_str!(
+            "../openapi.json"
+        ))?)
+        .into_response());
+    }
+    if get && let Some(job) = path.strip_prefix("imports/") {
+        return Ok(Json(imports::status(&pool, job).await?).into_response());
+    }
+    if get && let Some(key) = path.strip_prefix("requests/") {
+        let version: Option<i64> = sqlx::query_scalar("select version from audit where key=$1")
+            .bind(key)
+            .fetch_optional(&pool)
+            .await?;
+        return Ok(Json(RequestStatus { version }).into_response());
+    }
+    if path == "history" && get {
+        return Ok(Json(history::list(&pool, &q).await?).into_response());
+    }
+
+    if get {
+        return dashboard::read(pool, &path, &q).await;
+    }
+    let preview = path.starts_with("imports/") && path.ends_with("/preview")
+        || matches!(
+            path.as_str(),
+            "scenarios/preview" | "routes/preview" | "rules/preview"
+        );
+    let mut db = pool.begin().await?;
+    let (version, mut b, timer) = persistence::load(&mut db).await?;
+    let now = Utc::now().with_timezone(&b.zone.parse().unwrap_or(chrono_tz::Europe::Moscow));
+    let today = now.date_naive();
+    let m = q
+        .get("month")
+        .filter(|s| !s.is_empty())
+        .cloned()
+        .unwrap_or_else(|| ym(today));
+    first(&m).map_err(|msg| Error::from(msg).at("month"))?;
+    if path == "reactions/claim" && method == Method::POST {
+        let mut mood = None;
+        if (6..22).contains(&now.hour())
+            && !b.accounts.iter().any(|a| {
+                a.checked
+                    .is_some_and(|d| d < today - chrono::Days::new(b.freshness()))
+            })
+            && !b.accounts.is_empty()
+            && b.dashboard(&ym(today), today, now.hour())?["free"]
+                .as_i64()
+                .unwrap()
+                >= 0
+        {
+            mood = reactions::claim(&mut db).await?;
+        }
+        db.commit().await?;
+        timer.committed("changes");
+        return Ok(Json(json!({"mood":mood})).into_response());
+    }
+    let key = hdr(&h, "idempotency-key");
+    let digest = hash(
+        [
+            path.as_bytes(),
+            q.get("month").map_or("", String::as_str).as_bytes(),
+            &body,
+        ]
+        .concat(),
+    );
+    if upload {
+        db.commit().await?;
+        timer.committed("changes");
+        return imports::start(pool, b, q, body, version).await;
+    }
+    if key.is_empty() && (path == "transactions" || path.ends_with("/apply")) {
+        return Err(Error::new(422, "Нужен ключ операции").at("Idempotency-Key"));
+    }
+    if !key.is_empty()
+        && let Some((prev, n)) =
+            sqlx::query_as::<_, (String, i64)>("select digest,version from audit where key=$1")
+                .bind(key)
+                .fetch_optional(&mut *db)
+                .await?
+    {
+        if prev != digest {
+            return Err(CONFLICT.at("Idempotency-Key"));
+        }
+        return Ok(Json(Receipt { version: n }).into_response());
+    }
+    if v["version"].as_i64().is_none_or(|n| n < 0) {
+        return Err(Error::new(422, "Укажите версию данных").at("version"));
+    }
+    if matches!(
+        parts.as_slice(),
+        ["setup"]
+            | ["transactions"]
+            | ["transactions", _]
+            | ["imports", _, "apply" | "undo" | "preview"]
+            | ["plans", _, "close" | "reopen"]
+    ) && !v["data"].is_object()
+    {
+        return Err(Error::new(422, "Проверьте данные операции").at("data"));
+    }
+    if v["version"] != version
+        && !(method == Method::PATCH
+            && history::matches(
+                &mut db,
+                &parts,
+                &m,
+                v["version"].as_i64().unwrap_or(-1),
+                version,
+            )
+            .await?)
+    {
+        return Err(CONFLICT.at("version"));
+    }
+    let old = b.clone();
+    let m = if parts.first() == Some(&"plans") && parts.len() > 1 {
+        parts[1].to_owned()
+    } else {
+        m
+    };
+    let mut p = b.plan(&m)?;
+    let mut update_plan = false;
+    let mut data = v["data"].take();
+    if data.is_object() && value(&data, "id").is_empty() {
+        data["id"] = json!(parts.get(1).map(|s| s.to_string()).unwrap_or_else(id))
+    }
+    let check = |p: &Plan| -> R<()> {
+        if p.closed {
+            Err("Месяц закрыт".into())
+        } else {
+            Ok(())
+        }
+    };
+    macro_rules! upsert {
+        ($list:expr,$ty:ty) => {{
+            let record: $ty = from_value(data)?;
+            if method == Method::PATCH && parts.get(1).copied() != Some(record.id.as_str()) {
+                return Err(CONFLICT);
+            }
+            if method == Method::PATCH && !$list.iter().any(|a| a.id == record.id) {
+                return Err("Запись не найдена".into());
+            }
+            if let Some(idx) = $list.iter().position(|a| a.id == record.id) {
+                if method == Method::POST && !preview {
+                    return Err(CONFLICT);
+                }
+                $list[idx] = record
+            } else {
+                $list.push(record)
+            }
+        }};
+    }
+    match parts.as_slice() {
+        ["setup"] if b.accounts.is_empty() => {
+            b = from_value(data)?;
+            b.zone
+                .parse::<chrono_tz::Tz>()
+                .map_err(|_| "Неверный часовой пояс")?;
+            b.plans.clear();
+            b.validate()?;
+            let month = ym(b.start);
+            b.plans.insert(month.clone(), b.plan(&month)?);
+            let current = ym(today);
+            if b.start <= today {
+                b.plans.insert(current.clone(), b.plan(&current)?);
+            }
+        }
+
+        ["transactions"] | ["transactions", _] => {
+            transactions::apply(&mut b, method, &parts, data)?
+        }
+        ["preferences"] => {
+            b.preferences = from_value(data)?;
+        }
+        ["routes"] | ["routes", "preview"] => {
+            let mut lines: Vec<Item> = from_value(data["lines"].clone())?;
+            let route = id();
+            for i in &mut lines {
+                i.id = id()
+            }
+            let months: std::collections::BTreeSet<_> =
+                lines.iter().filter_map(|i| i.date.map(ym)).collect();
+            b.route(lines, &route)?;
+            if preview {
+                let mut result = vec![];
+                for month in months {
+                    let prev = old.dashboard(&month, today, now.hour())?;
+                    let next = b.dashboard(&month, today, now.hour())?;
+                    result.push(json!({"month":month,"before":prev["free"],"after":next["free"],"lines":next["items"].as_array().unwrap().iter().filter(|i|i["route"]==route).collect::<Vec<_>>()}))
+                }
+                return Ok(Json(json!({"months":result})).into_response());
+            }
+        }
+        ["routes", route, action] if matches!(*action, "close" | "cancel") => {
+            for plan in b.plans.values_mut() {
+                for i in plan
+                    .items
+                    .iter_mut()
+                    .filter(|i| i.route == *route && !i.route.is_empty())
+                {
+                    if plan.closed {
+                        return Err("Месяц закрыт".into());
+                    }
+                    i.status = if *action == "close" {
+                        "closed"
+                    } else {
+                        "cancelled"
+                    }
+                    .into()
+                }
+            }
+        }
+        ["rules", "preview"] => {
+            return Ok(Json(json!({"changes":b.recategorize()})).into_response());
+        }
+        ["rules", "apply"] => history::apply_rules(&mut b, &data["ids"])?,
+        ["categories"] => {
+            let ids = data["ids"].as_array().ok_or("Выберите операции")?;
+            let category = value(&data, "category");
+            if category.trim().is_empty() {
+                return Err("Укажите категорию".into());
+            }
+            for t in &mut b.tx {
+                if ids.iter().any(|k| k == &t.id) {
+                    if t.kind != "expense" || !t.parts.is_empty() {
+                        return Err("Разделённые чеки изменяйте отдельно".into());
+                    }
+                    t.category = category.into();
+                    t.manual = true;
+                }
+            }
+        }
+        ["accounts"] | ["accounts", _] => upsert!(b.accounts, Account),
+        ["goals"] | ["goals", _] => upsert!(b.goals, Goal),
+        ["rules"] | ["rules", _] => upsert!(b.rules, Rule),
+        ["schedules"] | ["schedules", _] => {
+            b.schedules = from_value(data)?;
+        }
+        ["loans"] | ["loans", _] => {
+            b.loan_end = value(&data, "loan_end").into();
+            b.debt = data["debt"].as_i64();
+            b.last_payment = data["last_payment"].as_i64();
+            b.raised = data["raised"] == true;
+            if data["payments"].is_array() {
+                b.loan_payments = from_value(data["payments"].clone())?;
+            }
+            if let Some(last) = b.loan_payments.iter().max_by_key(|p| p.date) {
+                b.loan_end = ym(last.date);
+                b.last_payment = Some(last.amount);
+            }
+            b.validate_extra()?;
+            history::rebuild_loan(&mut b, today)?;
+        }
+        ["plans", month] if *month == m => {
+            check(&p)?;
+            let mut next: Plan = from_value(data)?;
+            next.closed = false;
+            next.baseline = p.baseline;
+            p = next;
+            update_plan = true
+        }
+        ["plans", month, action] if *month == m && matches!(*action, "close" | "reopen") => {
+            if p.closed == (*action == "close") {
+                return Err(CONFLICT);
+            }
+            p.closed = *action == "close";
+            update_plan = true
+        }
+        ["events"] | ["events", _] | ["scenarios", "preview"] => {
+            check(&p)?;
+            if !data["trip"].is_null() {
+                data["amount"] = json!(from_value::<Trip>(data["trip"].clone())?.cost()?)
+            }
+            upsert!(p.items, Item);
+            update_plan = true
+        }
+        ["plan-items", item, "move"] => {
+            b.move_remaining(&m, item, from_value(data["date"].clone())?, id())?;
+        }
+        ["plan-items", item, "match"] => {
+            check(&p)?;
+            let t =
+                b.tx.iter_mut()
+                    .find(|t| t.id == value(&data, "transaction") && ym(t.date) == m)
+                    .ok_or("Операция не найдена")?;
+            if !t.parts.is_empty() || !t.item.is_empty() {
+                return Err("Проверьте существующую привязку".into());
+            }
+            t.item = item.to_string();
+        }
+        ["transfers", "link"] => {
+            let (a, c) = (value(&data, "first"), value(&data, "second"));
+            let one =
+                b.tx.iter()
+                    .find(|t| t.id == a)
+                    .ok_or("Нет операции")?
+                    .clone();
+            let two =
+                b.tx.iter()
+                    .find(|t| t.id == c)
+                    .ok_or("Нет второй операции")?;
+            if [&one, two].iter().any(|t| {
+                !t.parts.is_empty()
+                    || !t.original.is_empty()
+                    || !t.peer.is_empty()
+                    || !t.goal.is_empty()
+                    || !t.item.is_empty()
+            }) {
+                return Err("Сначала проверьте существующую привязку или разделение чека".into());
+            }
+            if one.amount != -two.amount
+                || one.account == two.account
+                || (one.date - two.date).num_days().abs() > 3
+            {
+                return Err("Переводы не совпадают".into());
+            }
+            for t in b.tx.iter_mut().filter(|t| t.id == a || t.id == c) {
+                t.kind = "transfer".into();
+                t.peer.clear();
+                t.item.clear();
+                t.original = if t.id == a { c } else { a }.into()
+            }
+        }
+        ["imports", batch, "preview"] => {
+            data["reopen"] = json!(true);
+            imports::apply(&mut db, &mut b, batch, "apply", &data, version).await?;
+            b.apply_funding()?;
+            b.validate()?;
+            let mut changes = vec![];
+            for (m, _) in old
+                .plans
+                .iter()
+                .filter(|(k, p)| p.closed && b.plans.get(*k).is_some_and(|next| !next.closed))
+            {
+                let before = history::frozen(&mut db, m).await?.unwrap_or(old.dashboard(
+                    m,
+                    today,
+                    now.hour(),
+                )?);
+                let after = b.dashboard(m, today, now.hour())?;
+                changes.push(json!({"month":m,"before":before["gross"],"after":after["gross"],"old_free":before["free"],"free":after["free"],"count":after["rows"].as_array().unwrap().len()-before["rows"].as_array().unwrap().len()}));
+            }
+            db.rollback().await?;
+            return Ok(Json(json!({"changes":changes})).into_response());
+        }
+        ["imports", batch, action] => {
+            imports::apply(&mut db, &mut b, batch, action, &data, version).await?
+        }
+        _ => return Err(Error::new(404, "Действие недоступно")),
+    }
+    if update_plan {
+        b.plans.insert(m.clone(), p);
+    }
+    b.apply_funding()?;
+    if preview {
+        return Ok(Json(b.dashboard(&m, today, now.hour())?).into_response());
+    }
+    persistence::save(&mut db, &old, &b, &path, key, &digest).await?;
+    if path.ends_with("/close") && path.starts_with("plans/") {
+        history::close(&mut db, &b, &m, today, now.hour(), version + 1).await?
+    }
+    reactions::record(&mut db, &old, &b, today).await?;
+    db.commit().await?;
+    timer.committed("changes");
+    Ok(Json(Receipt {
+        version: version + 1,
+    })
+    .into_response())
+}

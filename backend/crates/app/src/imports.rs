@@ -174,7 +174,7 @@ fn check_local_statement_overlap() {
 }
 
 async fn preview(
-    pool: &PgPool,
+    pool: &SqlitePool,
     b: Book,
     q: &HashMap<String, String>,
     body: Bytes,
@@ -388,9 +388,7 @@ async fn preview(
         .bind(&data)
         .execute(pool)
         .await?;
-    if let Ok(mut cache) = DASHBOARD.lock() {
-        *cache = None;
-    }
+    dashboard::invalidate();
     Ok(data)
 }
 pub async fn apply(
@@ -401,7 +399,13 @@ pub async fn apply(
     options: &Value,
     version: i64,
 ) -> R<()> {
-    let mut data:Value=sqlx::query_scalar("select data from batches where id=$1 and (applied or created>now()-interval '24 hours') for update").bind(batch).fetch_optional(&mut **db).await?.ok_or("Пакет недоступен")?;
+    let mut data: Value = sqlx::query_scalar(
+        "select data from batches where id=$1 and (applied or created>datetime('now','-1 day'))",
+    )
+    .bind(batch)
+    .fetch_optional(&mut **db)
+    .await?
+    .ok_or("Пакет недоступен")?;
     if action == "apply" && data["applied"] == false {
         if data["version"] != version {
             return Err(CONFLICT);
@@ -577,7 +581,7 @@ pub async fn apply(
 }
 
 pub async fn start(
-    pool: PgPool,
+    pool: SqlitePool,
     b: Book,
     q: HashMap<String, String>,
     body: Bytes,
@@ -615,8 +619,8 @@ pub async fn start(
     });
     Ok((StatusCode::ACCEPTED, Json(ack)).into_response())
 }
-pub async fn status(pool: &PgPool, job: &str) -> R<Value> {
-    let result=sqlx::query_as::<_,(bool,Option<String>,Option<String>)>("select finished,batch,error from import_jobs where id=$1 and created>now()-interval '24 hours'").bind(job).fetch_optional(pool).await?;
+pub async fn status(pool: &SqlitePool, job: &str) -> R<Value> {
+    let result=sqlx::query_as::<_,(bool,Option<String>,Option<String>)>("select finished,batch,error from import_jobs where id=$1 and created>datetime('now','-1 day')").bind(job).fetch_optional(pool).await?;
     let id = match result {
         Some((false, _, _)) => return Ok(json!({"id":job,"status":"processing"})),
         Some((true, _, Some(message))) => {
@@ -626,7 +630,7 @@ pub async fn status(pool: &PgPool, job: &str) -> R<Value> {
         _ => job.to_owned(),
     };
     let mut v = sqlx::query_scalar::<_, Value>(
-        "select data from batches where id=$1 and (applied or created>now()-interval '24 hours')",
+        "select data from batches where id=$1 and (applied or created>datetime('now','-1 day'))",
     )
     .bind(id)
     .fetch_optional(pool)

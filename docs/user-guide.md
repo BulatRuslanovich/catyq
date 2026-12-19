@@ -30,4 +30,4 @@ The monthly statement lists cashback separately. Catyq includes it once in credi
 
 For overlapping statements, the web action **Оставить ранее загруженные** keeps prior rows with matching descriptions, amounts, purchase dates and posting dates. Review differences in descriptions separately. You can change these decisions before applying.
 
-The selected file goes to your server for processing. The app does not send records to a bank or a third-party service. Unapplied preview data expires after 24 hours. PostgreSQL retains confirmed transactions and their revision history.
+The selected file goes to your server for processing. The app does not send records to a bank or a third-party service. Unapplied preview data expires after 24 hours. SQLite retains confirmed transactions and their revision history.

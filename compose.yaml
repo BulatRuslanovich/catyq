@@ -1,55 +1,48 @@
 name: catyq
 services:
-  db:
-    image: postgres:17-bookworm
-    restart: unless-stopped
+  backend:
+    build: ./backend
+    image: catyq-backend:${CATYQ_TAG:-local}
     environment:
-      POSTGRES_DB: catyq
-      POSTGRES_USER: catyq
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      OWNER_HASH: ${OWNER_HASH:?Run ./catyq.sh}
+      CATYQ_LOCAL: ${CATYQ_LOCAL:-1}
     volumes:
-      - db:/var/lib/postgresql/data
+      - data:/data
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U catyq -d catyq"]
-      interval: 5s
+      test: ["CMD", "catyq", "healthcheck"]
+      interval: 3s
       timeout: 3s
-      retries: 20
-    networks: [private]
-  app:
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile
+      retries: 15
+
+  frontend:
+    build: ./frontend
+    image: catyq-frontend:${CATYQ_TAG:-local}
     depends_on:
-      db:
+      backend:
         condition: service_healthy
-    restart: unless-stopped
-    environment:
-      DATABASE_URL: postgres://catyq:${DB_PASSWORD}@db:5432/catyq
-      BACKUP_DIR: /backup
-      BACKUP_KEY_FILE: /run/secrets/backup.key
-      PASSWORD_FILE: /run/secrets/owner.hash
-    volumes:
-      - ${SECRETS_DIR:?Set SECRETS_DIR}:/run/secrets:ro
-      - ${BACKUP_DIR:?Set BACKUP_DIR}:/backup
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    networks: [private]
-  proxy:
+    ports:
+      - "127.0.0.1:${APP_PORT:-8787}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  caddy:
     image: caddy:2-alpine
-    restart: unless-stopped
+    profiles: [https]
+    depends_on:
+      frontend:
+        condition: service_healthy
     environment:
-      DOMAIN: ${DOMAIN:?Set DOMAIN}
-    ports: ["80:80","443:443"]
-    depends_on: [app]
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - tls:/data
-    networks: [private, public]
-networks:
-  private:
-    internal: true
-  public: {}
+
 volumes:
-  db: {}
-  tls: {}
+  data:
+  tls:

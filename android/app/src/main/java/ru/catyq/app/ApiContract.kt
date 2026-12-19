@@ -21,9 +21,25 @@ internal object ApiContract {
     }
 
     @Serializable data class ErrorBody(val code: Int, val field: String, val message: String)
-    @Serializable data class Account(val id: String, val name: String)
-    @Serializable data class Book(val accounts: List<Account>)
-    @Serializable data class Plan(val items: List<JsonObject>, val limits: Map<String, Long>, val target: Long)
+    @Serializable data class Account(val id: String, val name: String, val checked: String? = null)
+    @Serializable data class Book(val accounts: List<Account>, val partial: Boolean = false, val loan_end: String = "")
+    @Serializable data class Item(val id: String, val name: String, val kind: String, val amount: Long, val date: String? = null, val left: Long = 0, val fact: Long = 0, val overdue: Boolean = false, val status: String = "")
+    @Serializable data class Category(val name: String, val spent: Long, val used: Long, val limit: Long, val over: Long)
+    @Serializable data class Goal(val id: String, val name: String, val balance: Long, val amount: Long)
+    @Serializable data class Balance(val id: String, val balance: Long?)
+    @Serializable data class Shortage(val date: String, val amount: Long)
+    @Serializable data class Link(val id: String, val name: String, val date: String? = null)
+    @Serializable data class ImportRow(
+        val id: String, val name: String, val amount: Long, val date: String = "", val time: String = "",
+        val page: Int = 0, val line: Int = 0, val candidate: String? = null, val duplicate: Boolean = false,
+        val matches: List<Link> = emptyList(), val transfers: List<Link> = emptyList(),
+    )
+    @Serializable data class Batch(
+        val id: String, val account: String, val rows: List<ImportRow>, val verified: Boolean,
+        val income: Long, val out: Long, val period: List<String>? = null, val pdf: Boolean = false,
+        val applied: Boolean = false, val closed: List<String> = emptyList(),
+    )
+    @Serializable data class Plan(val items: List<Item>, val limits: Map<String, Long>, val target: Long)
 
     @Serializable
     data class Transaction(
@@ -34,6 +50,8 @@ internal object ApiContract {
         val name: String,
         val category: String,
         val id: String? = null,
+        val note: String = "",
+        val parts: List<JsonObject> = emptyList(),
     ) {
         init {
             require(account.isNotBlank() && amount in -10000000000L..10000000000L)
@@ -58,8 +76,11 @@ internal object ApiContract {
         val book: Book,
         val plan: Plan,
         val imports: List<JsonObject>,
-        @SerialName("backup_stale") val backupStale: Boolean,
         val setup: Boolean = false,
+        val stale: Boolean = false, val hour: Int = 0, val mood: Int = 0,
+        val cash: Long? = null, val incomplete: Boolean = false, val shortage: Shortage? = null,
+        val capital: Long = 0, val saved: Long = 0, val target: Long = 0, val forecast: Long = 0,
+        val goals: List<Goal> = emptyList(), val unassigned: Long = 0,
         @SerialName("server_date") val serverDate: String? = null,
         val days: Int? = null,
         val daily: Long? = null,
@@ -68,9 +89,9 @@ internal object ApiContract {
         val gross: Long? = null,
         val actual: Long? = null,
         val rows: List<Transaction>? = null,
-        val items: List<JsonObject>? = null,
-        val categories: List<JsonObject>? = null,
-        val balances: List<JsonObject>? = null,
+        val items: List<Item>? = null,
+        val categories: List<Category>? = null,
+        val balances: List<Balance>? = null,
         val alerts: List<String>? = null,
         val projection: List<Long>? = null,
     ) {
@@ -95,6 +116,7 @@ internal object ApiContract {
             throw IllegalArgumentException("Некорректный ответ сервера")
         }
 
+    fun batch(raw: String) = decode<Batch>(raw)
     fun dashboard(raw: String) = decode<Dashboard>(raw)
     fun receipt(raw: String) = decode<Receipt>(raw)
     fun status(raw: String) = decode<RequestStatus>(raw)

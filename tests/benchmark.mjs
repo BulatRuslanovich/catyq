@@ -50,6 +50,7 @@ const times = [];
 for (let i = 0; i < 53; i++) {
   const start = performance.now();
   const report = await req("dashboard");
+  if (i === 0) console.log("first dashboard after apply ms", performance.now() - start);
   if (i >= 3) times.push(performance.now() - start);
   assert.equal(report.rows.length, 20000);
 }
@@ -62,4 +63,12 @@ const pdf = await req(
   file,
 );
 assert.equal(pdf.rows.length, 1000);
-console.log("PDF ms", performance.now() - start);
+const elapsed = performance.now() - start;
+console.log("PDF ms", elapsed);
+const page = await req("transactions?account=t&search=shop&offset=19500");
+assert.equal(page.length, 500);
+assert.equal((await req("transactions?account=t&offset=20000")).length, 0);
+if (process.env.CATYQ_ENFORCE_TARGETS === "1") {
+  assert.ok(times[47] < 1000, "Warm dashboard exceeded 1 second");
+  assert.ok(elapsed < 30000, "PDF exceeded 30 seconds");
+}

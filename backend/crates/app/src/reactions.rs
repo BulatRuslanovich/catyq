@@ -76,15 +76,17 @@ pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, today: NaiveDate) -> 
 }
 
 pub async fn claim(db: &mut Db<'_>) -> R<Option<i32>> {
-    Ok(sqlx::query_scalar::<_,i32>("update reactions set seen=true where not seen and created>now()-interval '24 hours' returning mood").fetch_all(&mut **db).await?.into_iter().max())
+    Ok(sqlx::query_scalar::<_,i32>("update reactions set seen=true where not seen and created>datetime('now','-1 day') returning mood").fetch_all(&mut **db).await?.into_iter().max())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[sqlx::test]
-    #[ignore = "requires local PostgreSQL with CREATEDB"]
-    async fn one_scene_across_sessions(pool: PgPool) {
+    #[tokio::test]
+    async fn one_scene_across_sessions() {
+        let pool = persistence::open(sqlx::sqlite::SqliteConnectOptions::new().in_memory(true))
+            .await
+            .unwrap();
         let now = first("2026-03").unwrap() + Days::new(1);
         let mut b = Book {
             start: first("2026-01").unwrap(),
@@ -132,7 +134,7 @@ mod tests {
             .unwrap();
         assert_eq!(count, 2);
         db.commit().await.unwrap();
-        async fn consume(pool: &PgPool) -> Option<i32> {
+        async fn consume(pool: &SqlitePool) -> Option<i32> {
             let mut db = pool.begin().await.unwrap();
             let seen = claim(&mut db).await.ok().unwrap();
             db.commit().await.unwrap();

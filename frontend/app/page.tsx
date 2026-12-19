@@ -1,19 +1,7 @@
 "use client";
-import {
-  Bell,
-  ChevronDown,
-  PiggyBank,
-  BookOpen,
-  Route,
-  Search,
-  Banknote,
-} from "lucide-react";
+import { Bell, Route } from "lucide-react";
 import React, { useEffect, useState, useRef } from "react";
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   House,
   ArrowRightLeft,
@@ -37,18 +25,23 @@ import {
   Wallet,
   Check,
   X,
-  ShieldCheck,
   ArrowDownLeft,
-  Settings,
-  ChartColumn,
-  FileDown,
   LogOut,
-  SlidersHorizontal,
-  Repeat2,
 } from "lucide-react";
-import { api, getDashboard, saveChange } from "./api";
+import { api, ApiError, saveChange } from "./api";
 import { rub, cents } from "./money";
-type Obj = Record<string, any>;
+import type { Item, Row, Plan, Goal, Account, Category } from "./schema";
+import { Today } from "./Today";
+import { Operations } from "./Operations";
+import { Planning } from "./Planning";
+import { Goals } from "./Goals";
+import { More } from "./More";
+import { ExpenseForm } from "./ExpenseForm";
+import { ImportForm } from "./ImportForm";
+import { expenseData } from "./expense";
+import { upload } from "./imports";
+import type { Batch, Draft, Preview } from "./models";
+import { useDashboard, useComparison, useHistory } from "./queries";
 const titles = ["Сегодня", "Операции", "План", "Цели", "Ещё"],
   icons = [House, ArrowRightLeft, CalendarDays, Target, Ellipsis];
 const moods = [
@@ -60,7 +53,7 @@ const moods = [
   "Цель достигнута",
   "Сладких снов",
 ];
-const types: Obj = {
+const types: Record<string, string> = {
   expense: "Расход",
   income: "Доход",
   transfer: "Перевод",
@@ -70,7 +63,7 @@ const types: Obj = {
 const query = new QueryClient();
 const uid = () => crypto.randomUUID();
 const fmt = (
-  s: string,
+  s: string | null | undefined,
   opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" },
 ) => (s ? new Date(s + "T12:00").toLocaleDateString("ru", opts) : "Без даты");
 const monthName = (s: string) =>
@@ -107,16 +100,16 @@ function App() {
   const [tab, go] = useState(0),
     [month, setMonth] = useState(""),
     [modal, set] = useState(""),
-    [f, form] = useState<Obj>({}),
+    [f, form] = useState<Draft>({}),
     [error, err] = useState(""),
     [busy, wait] = useState(false),
     [search, filter] = useState(""),
-    [preview, show] = useState<Obj>(),
+    [preview, show] = useState<Preview>(),
     [compare, setCompare] = useState(""),
     [picked, pick] = useState<string[]>([]),
     [day, setDay] = useState(""),
     [weekAnchor, setWeekAnchor] = useState(""),
-    [batch, setBatch] = useState<Obj>();
+    [batch, setBatch] = useState<Batch>();
   const selectDay = (date: string) => {
     setDay(date);
     setWeekAnchor(date);
@@ -133,21 +126,15 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null),
     pendingWrite = useRef<{ fingerprint: string; key: string } | null>(null),
     revision = useRef(0);
-  const dash = useQuery({
-    queryKey: ["dashboard", month],
-    queryFn: () => getDashboard(month),
-    retry: false,
-    refetchInterval: (q) => (q.state.error ? false : 60000),
-  });
-  const d: Obj = dash.data || {},
-    b = d.book || {},
-    m = d.month,
-    today = d.server_date || d.today,
-    plan = d.plan,
-    rows: Obj[] = d.rows || [],
-    accounts: Obj[] = b.accounts || [],
-    items: Obj[] = d.items || [],
-    cats: Obj[] = d.categories || [];
+  const dash = useDashboard(month);
+  const data = dash.data,
+    report = data?.setup ? undefined : data,
+    m = data?.month ?? "",
+    today = report?.server_date || data?.today || "",
+    rows = report?.rows ?? [],
+    accounts = data?.book.accounts ?? [],
+    items = report?.items ?? [],
+    cats = report?.categories ?? [];
   const [scope, setScope] = useState("all");
   const [selecting, setSelecting] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
@@ -167,29 +154,21 @@ function App() {
     [rows],
   );
   const cutoff = today?.startsWith(m) ? today.slice(8) : "";
-  const other = useQuery({
-    queryKey: ["compare", compare, cutoff],
-    queryFn: () => api("reports?month=" + compare + "&days=" + cutoff),
-    enabled: !!compare && modal === "Отчёты",
-  });
-  const put = (k: string, v: any) => form((old) => ({ ...old, [k]: v }));
-  const cash = (v: number | null) =>
+  const other = useComparison(compare, cutoff, modal);
+  const put = (k: string, v: unknown) => form((old) => ({ ...old, [k]: v }));
+  const cash = (v: number | null | undefined) =>
     hidden ? "••••" : v == null ? "Неизвестно" : rub(v);
-  const amount = (n: number | null) =>
+  const amount = (n: number | null | undefined) =>
     n == null ? "" : String(n / 100).replace(".", ",");
-  const acc = (id: string) =>
+  const acc = (id?: string) =>
     accounts.find((a) => a.id === id)?.name || "Без счёта";
-  const prefs = b.preferences || {},
-    names: string[] = (d.category_names || []).filter(
-      (k: string) => !prefs.archived?.includes(k),
+  const prefs = data?.book.preferences,
+    names: string[] = (report?.category_names || []).filter(
+      (k: string) => !prefs?.archived?.includes(k),
     );
-  const journal = useQuery({
-    queryKey: ["history", d.version, f.offset],
-    queryFn: () => api("history?offset=" + (f.offset || 0)),
-    enabled: modal === "Журнал изменений" && !hidden,
-  });
-  const open = (s: string, data: Obj = {}) => {
-    revision.current = d.version;
+  const journal = useHistory(data?.version, f.offset, modal, hidden);
+  const open = (s: string, data: Draft = {}) => {
+    revision.current = dash.data?.version ?? 0;
     err("");
     form(data);
     show(undefined);
@@ -220,7 +199,7 @@ function App() {
     return () => window.removeEventListener("pageshow", refresh);
   }, []);
   useEffect(() => {
-    if ((dash.error as any)?.status === 401) {
+    if (dash.error instanceof ApiError && dash.error.status === 401) {
       query.removeQueries({ type: "inactive" });
       set("");
       form({});
@@ -231,23 +210,27 @@ function App() {
     change(s);
     draw("auto");
   };
-  const action = async (fn: () => Promise<any>) => {
+  const action = async (fn: () => Promise<unknown>) => {
     if (busy) return;
     wait(true);
     err("");
     try {
       await fn();
-    } catch (e: any) {
-      err(e.message);
-      if (e.status === 401 && d.version != null) location.reload();
-      if (e.status === 409) await dash.refetch();
+    } catch (e) {
+      err(e instanceof Error ? e.message : "Ошибка запроса");
+      if (e instanceof ApiError && e.status === 401 && data?.version != null)
+        location.reload();
+      if (e instanceof ApiError && e.status === 409) await dash.refetch();
     } finally {
       wait(false);
     }
   };
-  const write = async (path: string, data: Obj = {}, method = "POST") => {
+  const write = async (path: string, data: unknown = {}, method = "POST") => {
     const url = path + "?month=" + m;
-    const body = { version: modal ? revision.current : d.version, data };
+    const body = {
+      version: modal ? revision.current : (dash.data?.version ?? 0),
+      data,
+    };
     const fingerprint = JSON.stringify([method, url, body]);
     if (pendingWrite.current?.fingerprint !== fingerprint)
       pendingWrite.current = { fingerprint, key: uid() };
@@ -258,6 +241,8 @@ function App() {
     await query.invalidateQueries();
     if (path === "setup") window.scrollTo(0, 0);
   };
+  const input = (form: Draft, key: string) =>
+    form[key] == null ? undefined : String(form[key]);
   const field = (
     k: string,
     label: string,
@@ -277,7 +262,7 @@ function App() {
         list={k === "category" ? "categories" : undefined}
         placeholder={placeholder}
         required={required}
-        value={f[k] ?? (d.setup && k === "start" ? m + "-01" : "")}
+        value={input(f, k) ?? (data?.setup && k === "start" ? m + "-01" : "")}
         inputMode={
           type === "text" && /₽|км|литр|л\/100/.test(label)
             ? "decimal"
@@ -287,10 +272,17 @@ function App() {
       />
     </label>
   );
-  const select = (k: string, label: string, options: Obj) => (
+  const select = (
+    k: string,
+    label: string,
+    options: Record<string, string> | string[],
+  ) => (
     <label>
       {label}
-      <select value={f[k] ?? ""} onChange={(e) => put(k, e.target.value)}>
+      <select
+        value={input(f, k) ?? ""}
+        onChange={(e) => put(k, e.target.value)}
+      >
         {Object.entries(options).map(([v, n]) => (
           <option key={v} value={v}>
             {n}
@@ -309,7 +301,11 @@ function App() {
       {label}
     </label>
   );
-  const buttons = (o: Obj, v: string, fn: (x: string) => void) => (
+  const buttons = (
+    o: Record<string, string>,
+    v: string | undefined,
+    fn: (x: string) => void,
+  ) => (
     <div className="switch">
       {Object.entries(o).map(([k, t]) => (
         <button
@@ -334,7 +330,11 @@ function App() {
     </button>
   );
   const submit = (label: string) => <footer>{primary(label)}</footer>;
-  const line = (s: string, n: any, fn?: () => void) => (
+  const line = (
+    s: string,
+    n: number | string | null | undefined,
+    fn?: () => void,
+  ) => (
     <button type="button" key={s} className="line" disabled={!fn} onClick={fn}>
       <span>{s}</span>
       <b>{typeof n === "number" || n == null ? cash(n) : n}</b>
@@ -362,10 +362,10 @@ function App() {
                   : Wallet;
   const row = (
     id: string,
-    Icon: any,
+    Icon: typeof House,
     name: string,
     sub: string,
-    n: any,
+    n: number | string | null | undefined,
     fn: () => void,
     bar?: number,
     warn = false,
@@ -399,7 +399,8 @@ function App() {
         (t) =>
           t.id !== f.id &&
           t.account !== f.account &&
-          Math.abs(Date.parse(t.date) - Date.parse(f.date)) <= 259200000 &&
+          Math.abs(Date.parse(t.date) - Date.parse(f.date || "")) <=
+            259200000 &&
           t.amount === -currentAmount,
       );
   const defaultDate = today?.startsWith(m) ? today : m + "-01";
@@ -407,12 +408,12 @@ function App() {
     accounts.map((a) => [a.id, a.name]),
   );
   const card =
-    accounts.find((a) => a.id === prefs.favorite)?.id ||
+    accounts.find((a) => a.id === prefs?.favorite)?.id ||
     accounts.find((a) => a.id === "t")?.id ||
     accounts[0]?.id;
-  const tx = (r: Obj = {}, repeat = false) =>
+  const tx = (r: Partial<Row> = {}, repeat = false) =>
     open("Операция", {
-      incoming: r.amount > 0,
+      incoming: (r.amount ?? 0) > 0,
       kind: "expense",
       account: card,
       category: names.includes("Продукты") ? "Продукты" : names[0] || "",
@@ -429,7 +430,7 @@ function App() {
       parts: repeat ? [] : r.parts,
       goal: repeat ? "" : r.goal,
     });
-  const event = (r: Obj = {}) =>
+  const event = (r: Partial<Item> = {}) =>
     open("Планирование", {
       kind: "event",
       category: "Топливо",
@@ -443,7 +444,7 @@ function App() {
       ...Object.fromEntries(
         ["km100", "liters100", "price", "extra"].map((k) => [
           k,
-          amount(r.trip?.[k]),
+          amount(Number(r.trip?.[k] ?? 0)),
         ]),
       ),
       both: r.trip?.both,
@@ -471,9 +472,9 @@ function App() {
     show(undefined);
     const timer = setTimeout(async () => {
       try {
-        const data: Obj = eventData();
+        const data = eventData();
         if (!data.name) data.name = "Событие";
-        const r = await api("scenarios/preview?month=" + m, {
+        const r = await api<Preview>("scenarios/preview?month=" + m, {
           version: revision.current,
           data,
         });
@@ -481,8 +482,8 @@ function App() {
           show(r);
           err("");
         }
-      } catch (e: any) {
-        if (active) err(e.message);
+      } catch (e) {
+        if (active) err(e instanceof Error ? e.message : "Ошибка запроса");
       }
     }, 280);
     return () => {
@@ -521,12 +522,12 @@ function App() {
       tab !== 0 ||
       hidden ||
       motion === "hide" ||
-      !d.plan ||
-      d.setup ||
+      !data?.plan ||
+      data?.setup ||
       !today?.startsWith(m) ||
-      d.stale ||
-      d.mood === 4 ||
-      d.mood === 6 ||
+      report?.stale ||
+      report?.mood === 4 ||
+      report?.mood === 6 ||
       document.hidden
     )
       return;
@@ -534,7 +535,7 @@ function App() {
       timer: ReturnType<typeof setTimeout>;
     const load = setTimeout(
       () =>
-        api("reactions/claim", {})
+        api<{ mood: number | null }>("reactions/claim", {})
           .then((r) => {
             if (!cancelled && r.mood) {
               reactTo(r.mood);
@@ -550,7 +551,15 @@ function App() {
       clearTimeout(timer);
       reactTo(undefined);
     };
-  }, [tab, hidden, motion, m, d.version, d.mood, d.stale]);
+  }, [
+    tab,
+    hidden,
+    motion,
+    m,
+    dash.data?.version ?? 0,
+    report?.mood,
+    report?.stale,
+  ]);
   const fail = error && (
     <p role="alert">
       {error}
@@ -567,7 +576,7 @@ function App() {
       )}
     </p>
   );
-  if (!dash.data || dash.error)
+  if (!data || dash.error)
     return shell(
       <main className="welcome">
         <div className="login">
@@ -577,7 +586,7 @@ function App() {
           </div>
           {dash.isLoading ? (
             "Загрузка…"
-          ) : (dash.error as any)?.status === 401 ? (
+          ) : dash.error instanceof ApiError && dash.error.status === 401 ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -602,16 +611,19 @@ function App() {
         </div>
       </main>,
     );
-  const planFields = (p: Obj) => (
+  const d = data,
+    b = d.book,
+    plan = d.plan;
+  const planFields = (p: Plan) => (
     <>
-      {p.items.map((i: Obj) => (
+      {p.items.map((i) => (
         <div className="pair plan-entry" key={i.id}>
           {field(i.id, i.name + " ₽", "text", false, amount(i.amount))}
           {field("date" + i.id, "Дата", "date")}
         </div>
       ))}
-      {p.items.some((i: Obj) => i.id === "salary") &&
-        !p.items.some((i: Obj) => i.id === "advance") && (
+      {p.items.some((i) => i.id === "salary") &&
+        !p.items.some((i) => i.id === "advance") && (
           <details>
             <summary>Разделить зарплату</summary>
             {field("advanceAmount", "Аванс из зарплаты ₽")}
@@ -627,11 +639,11 @@ function App() {
       </div>
     </>
   );
-  const makePlan = (p: Obj) => ({
+  const makePlan = (p: Plan) => ({
     ...p,
-    items: p.items.flatMap((i: Obj) => {
+    items: p.items.flatMap((i) => {
       const advance = i.id === "salary" ? cents(f.advanceAmount) : 0;
-      const total = cents(f[i.id] || amount(i.amount));
+      const total = cents(input(f, i.id) || amount(i.amount));
       if (advance < 0 || advance > total)
         throw Error("Аванс превышает зарплату");
       return [
@@ -654,7 +666,10 @@ function App() {
       ];
     }),
     limits: Object.fromEntries(
-      Object.keys(p.limits).map((k) => [k, cents(f[k] || amount(p.limits[k]))]),
+      Object.keys(p.limits).map((k) => [
+        k,
+        cents(input(f, k) || amount(p.limits[k])),
+      ]),
     ),
     target: cents(f.target || amount(p.target)),
   });
@@ -681,7 +696,11 @@ function App() {
                 name,
                 kind: id === "save" ? "saving" : "card",
                 date: start,
-                opening: f[id] ? cents(f[id]) : id === "save" ? 9500000 : null,
+                opening: f[id]
+                  ? cents(input(f, id))
+                  : id === "save"
+                    ? 9500000
+                    : null,
               }));
               await write("setup", {
                 start,
@@ -774,11 +793,11 @@ function App() {
     setScope("all");
     filter(s);
   };
-  const missingIncome = (i: Obj) =>
+  const missingIncome = (i: Item) =>
     i.kind === "income" &&
     i.overdue &&
-    !["closed", "cancelled", "draft"].includes(i.status);
-  const recordItem = (i: Obj) =>
+    !["closed", "cancelled", "draft"].includes(i.status ?? "");
+  const recordItem = (i: Item) =>
     tx({
       name: i.name,
       date: i.date && i.date <= today ? i.date : defaultDate,
@@ -791,7 +810,7 @@ function App() {
       category: i.category || i.name,
       account: i.account || card,
     });
-  const item = (i: Obj) =>
+  const item = (i: Item) =>
     row(
       i.id,
       !i.left && !missingIncome(i)
@@ -819,6 +838,7 @@ function App() {
       undefined,
       missingIncome(i) || (i.overdue && !!i.left),
     );
+  const currentItem = items.find((i) => i.id === f.id);
   const pending = items.filter((i) => i.left && i.kind !== "income");
   const openImport = () =>
     open("Выписка", {
@@ -826,7 +846,7 @@ function App() {
       ...b.profiles?.[card + ":Основной"],
     });
   const calc = () => open("Как посчитано");
-  const category = (c: Obj) =>
+  const category = (c: Category) =>
     row(
       c.name,
       icon(c.name),
@@ -839,16 +859,16 @@ function App() {
       c.used / (c.limit || 1),
       c.over > 0,
     );
-  const goal = (g: Obj = {}) =>
+  const goal = (g: Partial<Goal> = {}) =>
     open("Цель", {
       ...g,
       amount: amount(g.amount),
       allocated: amount(g.allocated),
     });
-  const editPlan = (p: Obj, s: string) =>
+  const editPlan = (p: Plan, s: string) =>
     open(s, {
       ...Object.fromEntries(
-        p.items.flatMap((i: Obj) => [
+        p.items.flatMap((i) => [
           [i.id, amount(i.amount)],
           ["date" + i.id, i.date],
         ]),
@@ -877,7 +897,7 @@ function App() {
     { length: new Date(+m.slice(0, 4), +m.slice(5), 0).getDate() },
     (_, k) => ({ date: m + "-" + String(k + 1).padStart(2, "0") }),
   );
-  const dayRows = d.flow as Obj[],
+  const dayRows = d.flow,
     offset = Math.max(
       0,
       Math.min(
@@ -895,80 +915,11 @@ function App() {
       onChange={(e) => selectDay(e.target.value)}
     />
   );
-  const conflicts: Obj[] =
-    batch?.rows?.filter((r: Obj) => r.candidate && !r.duplicate) ?? [];
-  const sameImports = conflicts.filter((r) => r.same_import);
-  const remainingMatches = sameImports.filter((r) => !f.decisions?.[r.id]);
-  const matchChoice = (r: Obj) => (
-    <label key={r.id}>
-      {r.name} · {cash(r.amount)} · {fmt(r.date)} {r.time}
-      {r.existing_name && r.existing_name !== r.name && (
-        <small>В бюджете — {r.existing_name}</small>
-      )}
-      <select
-        value={f.decisions?.[r.id] || ""}
-        required
-        onChange={(e) => (
-          show(undefined),
-          put("reopen", false),
-          put("decisions", {
-            ...f.decisions,
-            [r.id]: e.target.value,
-          })
-        )}
-      >
-        <option value="">Возможный повтор</option>
-        <option value="skip">Оставить существующую</option>
-        <option value="new">Добавить отдельно</option>
-      </select>
-    </label>
-  );
   const currentMonth = today.startsWith(m);
   const pastMonth = m < today.slice(0, 7);
   const headline = cash(pastMonth ? d.result : d.daily);
   const shortfall = !hidden && !pastMonth && d.free < 0;
   const lowCash = currentMonth && !hidden && d.cash != null && d.cash < d.daily;
-  const compactExpense = modal === "Операция" && f.kind === "expense" && !f.id;
-  const recentCategories =
-    modal !== "Операция" || f.kind !== "expense"
-      ? []
-      : [
-          ...new Set<string>([
-            ...recent,
-            ...cats.map((c) => c.name),
-            "Быт",
-            "Развлечения",
-            ...names,
-          ]),
-        ]
-          .filter((k) => names.includes(k))
-          .slice(0, 4);
-  const quickCategories = compactExpense && recentCategories.length > 0;
-  const customCategory =
-    manualCategory || !recentCategories.includes(f.category);
-  const dateAndAccount = modal === "Операция" && (
-    <div className="pair">
-      {field("date", "Дата", "date", true)}
-      {select("account", "Счёт", accountOptions)}
-    </div>
-  );
-  const planLink =
-    modal === "Операция" &&
-    ["expense", "income"].includes(f.kind) &&
-    select("itemId", "Связать с планом", {
-      "": "Без привязки",
-      ...Object.fromEntries(
-        items
-          .filter((i) => (i.kind === "income") === (f.kind === "income"))
-          .map((i) => [i.id, i.name]),
-      ),
-    });
-  const notes = modal === "Операция" && (
-    <div className="fields">
-      {field("name", "Описание")}
-      {field("note", "Комментарий")}
-    </div>
-  );
   const partialNotice = b.partial && (
     <p className="partial">
       Учтён только Т-Банк. Подтвердите доходы и платежи Сбера вручную.
@@ -993,13 +944,13 @@ function App() {
         acc(t.account),
         items.find((i) => i.id === t.item)?.name,
         amount(Math.abs(t.amount)),
-        ...(t.parts || []).map((a: Obj) => a.category),
+        ...(t.parts || []).map((a) => a.category),
       ]
         .join(" ")
         .toLowerCase()
         .includes(search.toLowerCase()),
     );
-  const review = (t: Obj) =>
+  const review = (t: Row) =>
     t.kind === "unknown" ||
     (t.kind === "expense" && t.category === "Без категории");
   const logout = (all = false) =>
@@ -1008,7 +959,7 @@ function App() {
       query.removeQueries({ type: "inactive" });
       location.replace("/");
     });
-  const accountEdit = (a: Obj) =>
+  const accountEdit = (a: Account) =>
     open("Счёт", {
       ...a,
       opening: amount(a.opening),
@@ -1063,17 +1014,36 @@ function App() {
     cover: "",
     date: day || defaultDate,
   });
-  const previewData = async (path: string, data: Obj) =>
-    show(await api(path + "?month=" + m, { version: revision.current, data }));
+  const previewData = async (path: string, data: unknown) =>
+    show(
+      await api<Preview>(path + "?month=" + m, {
+        version: revision.current,
+        data,
+      }),
+    );
   const routeData = () => ({
-    lines: f.lines.map((l: Obj) => ({
+    lines: (f.lines ?? []).map((l) => ({
       ...l,
       status: "open",
       cover: cents(l.cover),
       amount: cents(l.amount),
     })),
   });
-  const logLabels: Obj = {
+  const controls = {
+    cash,
+    fmt,
+    monthName,
+    line,
+    open,
+    row,
+    primary,
+    buttons,
+    artwork,
+    acc,
+    amount,
+  };
+  const fields = { f, form, put, select, field, toggle, submit };
+  const logLabels: Record<string, string> = {
     accounts: "Счёт",
     goals: "Цель",
     transactions: "Операция",
@@ -1200,728 +1170,135 @@ function App() {
               </button>
             </div>
           )}
-          {tab === 4 && (
-            <>
-              {d.backup_stale && (
-                <p className="warning">
-                  Нет доступной резервной копии за последние сутки
-                </p>
-              )}
-              <p>
-                Последнее пробное восстановление —{" "}
-                {d.backup_verified_at
-                  ? new Date(d.backup_verified_at).toLocaleString("ru")
-                  : "нет данных"}
-              </p>
-            </>
-          )}
           {(tab === 1 || tab === 4) && partialNotice}
           {tab === 0 && (
-            <div className="grid home">
-              <section className="overview">
-                <div
-                  className={
-                    "hero " +
-                    (d.stale ? "stale " : "") +
-                    (motion === "hide" ? "plain" : "") +
-                    (art ? " ink" : " color")
-                  }
-                >
-                  <button className="figures" onClick={calc}>
-                    <span className="daily-label">
-                      {pastMonth
-                        ? "Итог месяца"
-                        : !currentMonth
-                          ? "В день по плану"
-                          : d.stale || lowCash || d.cash == null
-                            ? "На сегодня по плану"
-                            : "Можно потратить сегодня"}
-                    </span>
-                    <em
-                      style={{
-                        fontSize: `min(var(--headline-max), ${Math.min(21, 158 / headline.length)}cqi)`,
-                      }}
-                    >
-                      {headline}
-                    </em>
-                    <span className="daily-caption">
-                      {pastMonth
-                        ? "Доходы за вычетом расходов"
-                        : d.available > 0 && !hidden
-                          ? cash(d.available) + " на " + d.days + " дн."
-                          : hidden
-                            ? "Бюджет на день"
-                            : "Бюджет на день исчерпан"}
-                    </span>
-                    {shortfall && (
-                      <span className="shortfall">
-                        По плану не хватает <b>{cash(-d.free)}</b>
-                      </span>
-                    )}
-                    {!hidden && !pastMonth && !shortfall && d.mood === 3 && (
-                      <span>Близко к лимиту</span>
-                    )}
-                    <strong>
-                      Как посчитано <ChevronRight size={16} />
-                    </strong>
-                  </button>
-                  <button
-                    className={"picture time" + time + " season" + season}
-                    onClick={gallery}
-                    aria-label={hidden ? "Маскот" : moods[mood]}
-                  >
-                    <img alt="" src={src(mood)} />
-                    {!hidden && reaction != null && (
-                      <span
-                        className={"celebration reaction" + reaction}
-                        aria-label={moods[reaction]}
-                      >
-                        {Array.from({ length: 9 }, (_, i) => (
-                          <i
-                            key={i}
-                            style={{
-                              left: i * 11 + 3 + "%",
-                              animationDelay: i * 0.14 + "s",
-                            }}
-                          >
-                            {reaction === 2 ? "₽" : reaction === 5 ? "✦" : "✧"}
-                          </i>
-                        ))}
-                      </span>
-                    )}
-                    {art && (
-                      <span aria-hidden="true" className="spark">
-                        {["❄", "❀", "✦", "❧"][season]}
-                      </span>
-                    )}
-                  </button>
-                </div>
-                {!hidden &&
-                  items.filter(missingIncome).map((i) => (
-                    <button
-                      key={i.id}
-                      className="notice"
-                      onClick={() => event(i)}
-                    >
-                      <Banknote size={18} />
-                      {i.name} · {fmt(i.date)} · Подтвердить доход{" "}
-                      <ChevronRight size={16} />
-                    </button>
-                  ))}
-                {lowCash && (
-                  <p className="warning">На счетах меньше дневного бюджета</p>
-                )}
-                {!hidden && d.shortage && (
-                  <p className="warning">
-                    {fmt(d.shortage.date)} может не хватить{" "}
-                    {cash(d.shortage.amount)}
-                  </p>
-                )}
-              </section>
-              <section className="upcoming">
-                <h2>
-                  Ближайшие платежи
-                  <button onClick={() => nav(2)}>Весь план</button>
-                </h2>
-                {pending
-                  .slice()
-                  .sort((a, b) => (a.date || "z").localeCompare(b.date || "z"))
-                  .slice(0, 3)
-                  .map(item)}
-                {!pending.length && <p>Все платежи выполнены</p>}
-                <button className="outline" onClick={() => event()}>
-                  <Plus size={19} /> Запланировать
-                </button>
-              </section>
-              <div className="monthly">
-                <h2>
-                  За месяц
-                  <button onClick={() => open("Сверка месяца")}>
-                    Сверить месяц
-                  </button>
-                </h2>
-                <div className="summary-list">
-                  <section className="expenses">
-                    <details>
-                      <summary>
-                        <ShoppingBasket />
-                        <span>
-                          Расходы<b>{cash(d.gross)}</b>
-                        </span>
-                        <ChevronDown />
-                      </summary>
-                      <div className="summary-body">
-                        <div className="spend">
-                          <button onClick={() => nav(1)}>
-                            Все операции <ChevronRight size={16} />
-                          </button>
-                          <button onClick={() => editPlan(plan, "Бюджет")}>
-                            Лимиты{" "}
-                            <b>{cash(cats.reduce((s, c) => s + c.limit, 0))}</b>
-                          </button>
-                        </div>
-                        {cats.map(category)}
-                      </div>
-                    </details>
-                  </section>
-                  <section className="accounts">
-                    <details>
-                      <summary>
-                        <Wallet />
-                        <span>
-                          На текущих счетах
-                          <b>
-                            {d.cash == null && !hidden
-                              ? "Остаток не подтверждён"
-                              : cash(d.cash)}
-                          </b>
-                        </span>
-                        <ChevronDown />
-                      </summary>
-                      <div className="summary-body">
-                        {accounts.map((a, i) =>
-                          line(
-                            a.name,
-                            d.balances[i]?.balance ?? "Указать остаток",
-                            () => accountEdit(a),
-                          ),
-                        )}
-                        {d.low != null &&
-                          line("Минимум до поступления", d.low, () =>
-                            open("Прогноз по дням"),
-                          )}
-                        {d.next && line("Следующее поступление", fmt(d.next))}
-                        <button
-                          className="outline"
-                          onClick={() => open("Счета")}
-                        >
-                          Сверить счета
-                        </button>
-                      </div>
-                    </details>
-                  </section>
-                  <section className="savings">
-                    <details>
-                      <summary>
-                        <PiggyBank />
-                        <span>
-                          Накопления<b>{cash(d.capital)}</b>
-                        </span>
-                        <ChevronDown />
-                      </summary>
-                      <div className="summary-body">
-                        <button className="fund" onClick={() => nav(3)}>
-                          <span>
-                            Прогноз за месяц<b>{cash(d.forecast)}</b>
-                          </span>
-                          <ChevronRight size={18} />
-                        </button>
-                        {line("Цель месяца", d.target, () =>
-                          editPlan(plan, "Бюджет"),
-                        )}
-                        {line("Переведено", d.saved, () => listing("Перевод"))}
-                        {line("Накоплено ранее", d.previous_capital)}
-                      </div>
-                    </details>
-                  </section>
-                </div>
-              </div>
-            </div>
+            <Today
+              {...{
+                d,
+                motion,
+                art,
+                calc,
+                pastMonth,
+                currentMonth,
+                lowCash,
+                headline,
+                hidden,
+                shortfall,
+                time,
+                season,
+                gallery,
+                moods,
+                mood,
+                src,
+                reaction,
+                items,
+                missingIncome,
+                event,
+                nav,
+                pending,
+                item,
+                editPlan,
+                plan,
+                cats,
+                category,
+                accounts,
+                accountEdit,
+                listing,
+                controls,
+              }}
+            />
           )}
           {tab === 1 && (
-            <>
-              <div className="metrics">
-                {[
-                  ["Расходы", d.gross],
-                  ["Получено", d.received],
-                  ["Средний чек", d.average],
-                ].map(([k, n]) => (
-                  <div key={k}>
-                    {k}
-                    <em>{cash(n)}</em>
-                  </div>
-                ))}
-                {artwork(2)}
-              </div>
-              <div className="filters">
-                <label>
-                  <Search size={18} />
-                  <input
-                    aria-label="Поиск"
-                    placeholder="Поиск"
-                    value={hidden ? "" : search}
-                    onChange={(e) => {
-                      filter(e.target.value);
-                      pick([]);
-                    }}
-                  />
-                </label>
-                <button
-                  className="square"
-                  title="Фильтры"
-                  aria-expanded={showFilters}
-                  onClick={() => setShowFilters(!showFilters)}
-                >
-                  <SlidersHorizontal size={19} />
-                </button>
-                {(selecting || filtered.some((t) => t.kind === "expense")) && (
-                  <button
-                    className="outline"
-                    aria-pressed={selecting}
-                    onClick={() => {
-                      setSelecting(!selecting);
-                      pick([]);
-                    }}
-                  >
-                    {selecting ? "Отмена" : "Выбрать"}
-                  </button>
-                )}
-              </div>
-              {showFilters && (
-                <div className="filters advanced-filters">
-                  <select
-                    aria-label="Фильтр по счёту"
-                    value={bank}
-                    onChange={(e) => {
-                      setBank(e.target.value);
-                      pick([]);
-                    }}
-                  >
-                    <option value="">Все счета</option>
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                  {buttons(
-                    {
-                      all: "Все",
-                      budget: "Бюджет",
-                      review: "Проверить · " + rows.filter(review).length,
-                    },
-                    scope,
-                    (s) => {
-                      setScope(s);
-                      pick([]);
-                    },
-                  )}
-                </div>
-              )}
-              {!showFilters &&
-                (scope !== "all" || bank) &&
-                line(
-                  [
-                    bank && acc(bank),
-                    scope === "review"
-                      ? "Проверить"
-                      : scope === "budget"
-                        ? "Бюджет"
-                        : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                  "Сбросить",
-                  () => {
-                    setScope("all");
-                    setBank("");
-                    pick([]);
-                  },
-                )}
-              {picked.length > 0 &&
-                primary("Изменить категорию · " + picked.length, () =>
-                  open("Категоризация"),
-                )}
-              {!!filtered.length && (
-                <div className={selecting ? "columns selecting" : "columns"}>
-                  <span>Дата</span>
-                  <span>Операция</span>
-                  <span>Категория</span>
-                  <span>Счёт</span>
-                  <span>Сумма</span>
-                </div>
-              )}
-              {!filtered.length && (
-                <div className="empty">
-                  <BookOpen />
-                  <h3>
-                    {rows.length
-                      ? "Ничего не найдено"
-                      : "За месяц ещё нет операций"}
-                  </h3>
-                  {rows.length ? (
-                    <button onClick={() => listing("")}>
-                      Сбросить фильтры
-                    </button>
-                  ) : (
-                    <button className="outline" onClick={openImport}>
-                      Загрузить выписку
-                    </button>
-                  )}
-                </div>
-              )}
-              {filtered
-                .sort((a, b) => b.date.localeCompare(a.date))
-                .slice(0, limit)
-                .map((t) => (
-                  <div
-                    key={t.id}
-                    className={selecting ? "entry selecting" : "entry"}
-                  >
-                    {selecting && t.kind === "expense" && (
-                      <input
-                        type="checkbox"
-                        aria-label={"Выбрать " + t.name}
-                        checked={picked.includes(t.id)}
-                        onChange={() => togglePick(t.id)}
-                      />
-                    )}
-                    <button
-                      className="record"
-                      disabled={selecting && t.kind !== "expense"}
-                      onClick={() => (selecting ? togglePick(t.id) : tx(t))}
-                    >
-                      <span>
-                        {fmt(t.date, { day: "2-digit", month: "short" })}
-                      </span>
-                      <strong>{t.name || types[t.kind]}</strong>
-                      <span>
-                        {review(t) ? "Проверить" : t.category || types[t.kind]}
-                      </span>
-                      <span>{acc(t.account)}</span>
-                      <b>
-                        {t.amount > 0 && !hidden ? "+" : ""}
-                        {cash(t.amount)}
-                      </b>
-                    </button>
-                    {!selecting && (
-                      <button title="Повторить" onClick={() => tx(t, true)}>
-                        <Repeat2 />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              {filtered.length > limit &&
-                line(
-                  "Показано " + limit + " из " + filtered.length,
-                  "Ещё 100",
-                  () => setLimit(limit + 100),
-                )}
-            </>
+            <Operations
+              {...{
+                d,
+                hidden,
+                search,
+                filter,
+                pick,
+                showFilters,
+                setShowFilters,
+                selecting,
+                filtered,
+                setSelecting,
+                bank,
+                setBank,
+                accounts,
+                rows,
+                review,
+                scope,
+                setScope,
+                picked,
+                listing,
+                openImport,
+                limit,
+                togglePick,
+                tx,
+                types,
+                setLimit,
+                controls,
+              }}
+            />
           )}
           {tab === 2 && (
-            <div className="grid plan">
-              <section className="dates">
-                <div className="calendar">
-                  {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((x) => (
-                    <b key={x}>{x}</b>
-                  ))}
-                  {calendar.map(({ date }, i) => {
-                    const due = items.filter((x) => x.date === date && x.left);
-                    return (
-                      <button
-                        key={date}
-                        style={
-                          i === 0
-                            ? {
-                                gridColumnStart:
-                                  ((new Date(date + "T12:00").getDay() + 6) %
-                                    7) +
-                                  1,
-                              }
-                            : undefined
-                        }
-                        className={date === today ? "today" : ""}
-                        aria-pressed={day === date}
-                        onClick={() => selectDay(day === date ? "" : date)}
-                      >
-                        {i + 1}
-                        <small>
-                          {due.length
-                            ? due
-                                .map((x) => (x.kind === "income" ? "+" : "●"))
-                                .slice(0, 3)
-                                .join(" ")
-                            : " "}
-                        </small>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="week">
-                  {calendar.slice(offset, offset + 7).map((r) => (
-                    <button
-                      key={r.date}
-                      aria-pressed={(day || today) === r.date}
-                      onClick={() => setDay(day === r.date ? "" : r.date)}
-                    >
-                      {fmt(r.date, { weekday: "short" })}
-                      <b>{+r.date.slice(8)}</b>
-                      {items.some((i) => i.date === r.date) ? "•" : ""}
-                    </button>
-                  ))}
-                </div>
-                <div className="cover">
-                  <div>
-                    {!hidden && d.free < 0
-                      ? "По плану не хватает"
-                      : "Свободно сверх плана"}
-                    <em>{cash(Math.abs(d.free))}</em>
-                    <small>Цель накоплений · {cash(d.target)}</small>
-                  </div>
-                  {artwork(7)}
-                </div>
-              </section>
-              <section className="plan-actions">
-                {primary("Добавить событие", () =>
-                  event({ date: day || defaultDate }),
-                )}
-                <div>
-                  {line("Запланировать поездку", "", () =>
-                    event({
-                      name: "Поездка в Челны",
-                      date: day || defaultDate,
-                    }),
-                  )}
-                  {line("Маршрут на несколько дней", "", () =>
-                    open("Маршрут", { lines: [routeLine(), routeLine()] }),
-                  )}
-                  {line("Изменить бюджет", "", () => editPlan(plan, "Бюджет"))}
-                  {line("Прогноз по дням", "", () => open("Прогноз по дням"))}
-
-                  {line(
-                    "Сверка месяца",
-                    plan.closed ? "Закрыт" : "Открыт",
-                    () => open("Сверка месяца"),
-                  )}
-                </div>
-              </section>
-              <section className="agenda">
-                <h2>
-                  {day ? fmt(day) : "Предстоит"}
-                  {day && (
-                    <button onClick={() => selectDay("")}>Весь месяц</button>
-                  )}
-                </h2>
-                {!pending.some((i) => i.date && (!day || i.date === day)) && (
-                  <small>На эти даты нет платежей</small>
-                )}
-                <div className="mobile">{fieldCalendar()}</div>
-                {pending
-                  .filter((i) => i.date && (!day || i.date === day))
-                  .map(item)}
-                {pending.some((i) => !i.date) && <h2>Без даты</h2>}
-                {pending.filter((i) => !i.date).map(item)}
-                {items.some((i) => i.kind === "income") && <h2>Поступления</h2>}
-                {items.filter((i) => i.kind === "income").map(item)}
-                {items.some((i) => !i.left && i.kind !== "income") && (
-                  <h2>Завершено</h2>
-                )}
-                {items.filter((i) => !i.left && i.kind !== "income").map(item)}
-              </section>
-            </div>
+            <Planning
+              {...{
+                calendar,
+                items,
+                today,
+                day,
+                selectDay,
+                offset,
+                setDay,
+                hidden,
+                d,
+                event,
+                defaultDate,
+                routeLine,
+                editPlan,
+                plan,
+                pending,
+                fieldCalendar,
+                item,
+                controls,
+              }}
+            />
           )}
           {tab === 3 && (
-            <div className="grid">
-              <section>
-                <div className="cover">
-                  <div>
-                    Всего накоплено<em>{cash(d.capital)}</em>
-                    <small>Через полгода · {cash(d.projection[6])}</small>
-                  </div>
-                  {artwork(5)}
-                </div>
-                {buttons(
-                  { "3": "3 мес.", "6": "6 мес.", "12": "Год" },
-                  range,
-                  setRange,
-                )}
-                {!hidden && (
-                  <svg
-                    className="chart"
-                    viewBox="0 0 360 148"
-                    role="img"
-                    aria-label="Прогноз накоплений"
-                  >
-                    {[20, 55, 90, 120].map((y) => (
-                      <path
-                        key={y}
-                        d={"M10 " + y + "h340"}
-                        stroke="currentColor"
-                        opacity=".25"
-                        strokeDasharray="4"
-                      />
-                    ))}
-                    <polygon
-                      points={
-                        "10,120 " +
-                        points.map((p) => p.join(",")).join(" ") +
-                        " 350,120"
-                      }
-                      fill="currentColor"
-                      opacity=".12"
-                    />
-                    <polyline
-                      points={points.map((p) => p.join(",")).join(" ")}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                    />
-                    {points.map(([x, y], i) => (
-                      <g key={i}>
-                        <circle
-                          cx={x}
-                          cy={y}
-                          r={4}
-                          fill="var(--bg)"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <title>{cash(timeline[i])}</title>
-                        </circle>
-                        {(Number(range) < 12 || i % 2 === 0) && (
-                          <text
-                            x={x}
-                            y="140"
-                            fontSize="10"
-                            textAnchor={
-                              i === 0
-                                ? "start"
-                                : i === timeline.length - 1
-                                  ? "end"
-                                  : "middle"
-                            }
-                            fill="currentColor"
-                          >
-                            {i === 0
-                              ? "Сейчас"
-                              : fmt(d.timeline[i - 1].month + "-01", {
-                                  month: "short",
-                                }).slice(0, 3)}
-                          </text>
-                        )}
-                      </g>
-                    ))}
-                  </svg>
-                )}
-                {line("Прогноз на год", d.projection[12], () =>
-                  open("Прогноз капитала"),
-                )}
-                {line("Автокредит", b.loan_end || "Ещё 2–3 платежа", () =>
-                  open("Автокредит", {
-                    ...b,
-                    payments: b.loan_payments.map((p: Obj) => ({
-                      ...p,
-                      amount: amount(p.amount),
-                    })),
-                    debt: amount(b.debt),
-                    last_payment: amount(b.last_payment),
-                  }),
-                )}
-              </section>
-              <section>
-                <h2>Мои цели</h2>
-                {d.goals.map((g: Obj) =>
-                  row(
-                    g.id,
-                    ShieldCheck,
-                    g.name,
-                    "Из " + cash(g.amount),
-                    g.balance,
-                    () => goal(g),
-                    g.balance / (g.amount || 1),
-                  ),
-                )}
-                {line("Не распределено", d.unassigned)}
-                {primary("Добавить цель", () => goal())}
-                {savings}
-              </section>
-            </div>
+            <Goals
+              {...{
+                d,
+                range,
+                setRange,
+                hidden,
+                points,
+                timeline,
+                b,
+                goal,
+                savings,
+                controls,
+              }}
+            />
           )}
           {tab === 4 && (
-            <div className="grid">
-              <section>
-                <div className="cover slim">
-                  <h2>Настройки</h2>
-                  {artwork(3)}
-                </div>
-                <details className="appearance-panel">
-                  <summary>Внешний вид</summary>
-                  <h3>Стиль приложения</h3>
-                  {styleSwitch}
-                  <h3>Тема</h3>
-                  {buttons({ light: "Светлая", dark: "Тёмная" }, theme, paint)}
-                  <h3>Маскот</h3>
-                  {buttons(
-                    {
-                      animate: "С движением",
-                      static: "Статично",
-                      hide: "Скрыть",
-                    },
-                    motion,
-                    move,
-                  )}
-                  {line("Галерея реакций", "", gallery)}
-                </details>
-                {row("r", ChartColumn, "Отчёты", "", "", () => open("Отчёты"))}
-                {row("s", Settings, "Шаблон месяца", "", "", () =>
-                  editPlan(b.schedules, "Шаблон месяца"),
-                )}
-                {row(
-                  "c",
-                  SlidersHorizontal,
-                  "Правила",
-                  "",
-                  b.rules.length + "",
-                  () => open("Правила"),
-                )}
-                {line("Категории и уведомления", "", () =>
-                  open("Настройки бюджета", {
-                    ...prefs,
-                    freshness: d.freshness,
-                  }),
-                )}
-                {line("Сверка месяца", "", () => open("Сверка месяца"))}
-                {line("Журнал изменений", "", () => open("Журнал изменений"))}
-              </section>
-              <section>
-                <h2>Счета</h2>
-                {accounts.map((a, i) =>
-                  row(
-                    a.id,
-                    Wallet,
-                    a.name,
-                    a.checked ? "Сверка · " + fmt(a.checked) : "Нет сверки",
-                    cash(d.balances[i].balance),
-                    () =>
-                      open("Счёт", {
-                        ...a,
-                        opening: amount(a.opening),
-                        bank_balance: amount(a.bank_balance),
-                      }),
-                  ),
-                )}
-                {line("Добавить счёт", "", () =>
-                  open("Счёт", { kind: "cash", date: today }),
-                )}
-                <h2>Данные</h2>
-                {line("История импорта", "", () => open("История импорта"))}
-                <div className="pair">
-                  {["csv", "json"].map((x) => (
-                    <a
-                      key={x}
-                      href={"/api/v1/export?format=" + x}
-                      download={"catyq." + x}
-                    >
-                      <FileDown />
-                      {x.toUpperCase()}
-                    </a>
-                  ))}
-                </div>
-                {line("Выйти", "", () => logout())}
-                {line("Выйти на всех устройствах", "", () => logout(true))}
-              </section>
-            </div>
+            <More
+              {...{
+                styleSwitch,
+                theme,
+                paint,
+                motion,
+                move,
+                gallery,
+                editPlan,
+                b,
+                prefs,
+                d,
+                accounts,
+                today,
+                logout,
+                controls,
+              }}
+            />
           )}
         </main>
       </div>
@@ -1970,38 +1347,7 @@ function App() {
               action(async () => {
                 switch (modal) {
                   case "Операция": {
-                    const original =
-                      f.kind === "refund"
-                        ? rows.find((t) => t.id === f.original)
-                        : null;
-                    const data = {
-                      ...f,
-                      id: f.id || undefined,
-                      name: f.name || f.category,
-                      amount:
-                        cents(f.amount) *
-                        (f.kind === "expense" ||
-                        (f.kind === "transfer" && !f.incoming)
-                          ? -1
-                          : 1),
-                      category: original?.category || f.category,
-                      item: f.itemId || "",
-                      peer: f.kind === "transfer" ? f.peer || "" : "",
-                      funded: cents(f.funded),
-                      parts: f.split
-                        ? [
-                            {
-                              amount: cents(f.first),
-                              category: f.category,
-                              item: f.itemId,
-                            },
-                            {
-                              amount: cents(f.amount) - cents(f.first),
-                              category: f.second,
-                            },
-                          ]
-                        : f.parts || [],
-                    };
+                    const data = expenseData(f, rows);
                     return write(
                       "transactions" + (f.id ? "/" + f.id : ""),
                       data,
@@ -2032,7 +1378,7 @@ function App() {
                       "goals" + (f.id ? "/" + f.id : ""),
                       {
                         ...f,
-                        priority: +f.priority || 0,
+                        priority: Number(f.priority) || 0,
                         amount: cents(f.amount),
                         allocated: cents(f.allocated),
                         deadline: f.deadline || null,
@@ -2047,7 +1393,7 @@ function App() {
                         ? cents(f.last_payment)
                         : null,
                       raised: f.raised,
-                      payments: f.payments.map((p: Obj) => ({
+                      payments: (f.payments ?? []).map((p) => ({
                         ...p,
                         amount: cents(p.amount),
                       })),
@@ -2061,10 +1407,10 @@ function App() {
                   case "Настройки бюджета":
                     return write("preferences", {
                       ...f,
-                      freshness: +f.freshness,
+                      freshness: Number(f.freshness),
                       categories: [
                         ...new Set([
-                          ...f.categories,
+                          ...(f.categories ?? []),
                           ...(f.extra || "")
                             .split(",")
                             .map((x: string) => x.trim())
@@ -2078,11 +1424,13 @@ function App() {
                     return write("schedules", {
                       ...b.schedules,
                       items: [
-                        ...b.schedules.items.filter((i: Obj) => i.id !== f.id),
+                        ...b.schedules.items.filter((i) => i.id !== f.id),
                         {
                           ...f,
                           id: f.id || uid(),
                           amount: cents(f.amount),
+                          funded: cents(f.funded),
+                          cover: cents(f.cover),
                           interval: Number(f.interval || 1),
                           date: f.date || null,
                           dates: (f.list || "")
@@ -2124,30 +1472,7 @@ function App() {
                       nav(1);
                       return;
                     }
-                    const { account, file, total_in, total_out, ...settings } =
-                      f;
-                    const profile = pdfImport
-                      ? {}
-                      : {
-                          ...settings,
-                          header: +f.header || 0,
-                          sheet: +f.sheet || 0,
-                          total_in: total_in ? cents(total_in) : null,
-                          total_out: total_out ? cents(total_out) : null,
-                        };
-                    let res = await api(
-                      "imports?async=1&account=" +
-                        encodeURIComponent(account) +
-                        "&profile=" +
-                        encodeURIComponent(JSON.stringify(profile)),
-                      file,
-                    );
-                    while (res.status === "processing") {
-                      await new Promise((resolve) => setTimeout(resolve, 500));
-                      res = await api("imports/" + res.id);
-                    }
-                    if (res.status === "error") throw Error(res.message);
-                    setBatch(res);
+                    setBatch(await upload(f, pdfImport));
                     return;
                   }
                 }
@@ -2207,183 +1532,26 @@ function App() {
               </>
             )}
             {modal === "Операция" && (
-              <>
-                {buttons(
-                  {
-                    expense: "Расход",
-                    income: "Доход",
-                    transfer: "Перевод",
-                    refund: "Возврат",
-                  },
-                  f.kind,
-                  (kind) => {
-                    if (kind === f.kind) return;
-                    setManualCategory(false);
-                    form({
-                      ...f,
-                      kind,
-                      category: kind === "expense" ? "Продукты" : types[kind],
-                      itemId: "",
-                      split: false,
-                      parts: [],
-                      funded: "",
-                      goal: "",
-                    });
-                  },
-                )}
-                <div className="amount">
-                  {field("amount", "Сумма ₽", "text", true, "0,00")}
-                </div>
-                {f.kind === "expense" && (
-                  <>
-                    {quickCategories ? (
-                      <div className="category-title">Категория</div>
-                    ) : (
-                      field("category", "Категория", "text", true)
-                    )}
-                    <div
-                      className="chips"
-                      role="group"
-                      aria-label="Быстрый выбор категории"
-                    >
-                      {recentCategories.map((k) => (
-                        <button
-                          aria-pressed={k === f.category && !manualCategory}
-                          key={k}
-                          type="button"
-                          onClick={() => {
-                            setManualCategory(false);
-                            put("category", k);
-                          }}
-                        >
-                          {k}
-                        </button>
-                      ))}
-                      {quickCategories && (
-                        <button
-                          type="button"
-                          aria-pressed={customCategory}
-                          onClick={() => {
-                            if (!customCategory) {
-                              setManualCategory(true);
-                              put("category", "");
-                            }
-                          }}
-                        >
-                          Другая
-                        </button>
-                      )}
-                    </div>
-                    {quickCategories &&
-                      customCategory &&
-                      field("category", "Название категории", "text", true)}
-                  </>
-                )}
-                {compactExpense ? (
-                  <details className="purchase-options" key={f.kind}>
-                    <summary>
-                      <span>
-                        {f.date === today ? "Сегодня" : fmt(f.date)} ·{" "}
-                        {acc(f.account)}
-                        <small>
-                          {f.itemId
-                            ? items.find((i) => i.id === f.itemId)?.name
-                            : f.name || "Дата, счёт и комментарий"}
-                        </small>
-                      </span>
-                    </summary>
-                    {dateAndAccount}
-                    {planLink}
-                    {notes}
-                  </details>
-                ) : (
-                  dateAndAccount
-                )}
-                {f.kind === "transfer" && (
-                  <>
-                    {select("peer", "Другой счёт", {
-                      "": "Одна сторона",
-                      ...accountOptions,
-                    })}
-                    {toggle("incoming", "Входящий перевод")}
-                  </>
-                )}
-                {f.kind === "refund" && (
-                  <>
-                    {select("original", "Покупка", {
-                      "": "Выберите покупку",
-                      ...Object.fromEntries(
-                        rows
-                          .filter((t) => t.kind === "expense")
-                          .map((t) => [t.id, t.name + " " + cash(t.amount)]),
-                      ),
-                    })}
-                    {field("original", "ID покупки в другом месяце")}
-                  </>
-                )}
-                {!compactExpense && planLink}
-                {f.id && transferOptions.length > 0 && (
-                  <details>
-                    <summary>Возможные переводы между счетами</summary>
-                    {transferOptions.map((t) =>
-                      line(
-                        acc(t.account) + " · " + fmt(t.date) + " · " + t.name,
-                        t.amount,
-                        () =>
-                          action(() =>
-                            write("transfers/link", {
-                              first: f.id,
-                              second: t.id,
-                            }),
-                          ),
-                      ),
-                    )}
-                  </details>
-                )}
-                {!compactExpense && (
-                  <details open={!!f.id}>
-                    <summary>Описание и комментарий</summary>
-                    {notes}
-                  </details>
-                )}
-                {f.kind === "expense" && (
-                  <>
-                    <details>
-                      <summary>Чек и накопления</summary>
-                      {toggle("split", "Разделить чек")}
-                      {f.split ? (
-                        <>
-                          {field("first", "Первая часть ₽", "text", true)}
-                          {field("second", "Категория остатка", "text", true)}
-                        </>
-                      ) : (
-                        <>
-                          {select("goal", "Источник", {
-                            "": "Текущий бюджет",
-                            ...Object.fromEntries(
-                              d.goals.map((g: Obj) => [g.id, g.name]),
-                            ),
-                          })}
-                          {field("funded", "Из ранее накопленного ₽")}
-                        </>
-                      )}
-                    </details>
-                  </>
-                )}
-                {f.id && (
-                  <details>
-                    <summary>Сведения и удаление</summary>
-                    <p className="identifier">ID · {f.id}</p>
-                    {line("Удалить операцию", "", () => {
-                      if (confirm("Удалить операцию?"))
-                        action(() =>
-                          write("transactions/" + f.id, { id: f.id }, "DELETE"),
-                        );
-                    })}
-                  </details>
-                )}
-                {submit(compactExpense ? "Добавить расход" : "Сохранить")}
-              </>
+              <ExpenseForm
+                {...{
+                  setManualCategory,
+                  types,
+                  manualCategory,
+                  today,
+                  items,
+                  accountOptions,
+                  rows,
+                  transferOptions,
+                  action,
+                  write,
+                  d,
+                  cats,
+                  recent,
+                  names,
+                  fields,
+                  controls,
+                }}
+              />
             )}
             {modal === "Планирование" && (
               <>
@@ -2403,23 +1571,26 @@ function App() {
                     ))}
                   </div>
                 )}
-                {f.id && (f.left > 0 || missingIncome(f)) && (
-                  <button
-                    type="button"
-                    className="notice"
-                    onClick={() => recordItem(f)}
-                  >
-                    <Check size={18} />
-                    {f.kind === "income"
-                      ? "Подтвердить поступление"
-                      : "Записать оплату"}{" "}
-                    ·{" "}
-                    {cash(
-                      (items.find((i) => i.id === f.id)?.amount || 0) - f.fact,
-                    )}
-                    <ChevronRight size={17} />
-                  </button>
-                )}
+                {f.id &&
+                  currentItem &&
+                  (currentItem.left > 0 || missingIncome(currentItem)) && (
+                    <button
+                      type="button"
+                      className="notice"
+                      onClick={() => recordItem(currentItem)}
+                    >
+                      <Check size={18} />
+                      {f.kind === "income"
+                        ? "Подтвердить поступление"
+                        : "Записать оплату"}{" "}
+                      ·{" "}
+                      {cash(
+                        (items.find((i) => i.id === f.id)?.amount || 0) -
+                          currentItem.fact,
+                      )}
+                      <ChevronRight size={17} />
+                    </button>
+                  )}
                 {field("name", "Название", "text", true)}
                 <details>
                   <summary>Автоподбор для выписки</summary>
@@ -2462,9 +1633,7 @@ function App() {
                     )}
                     {select("goal", "Покрытие из ранее накопленного", {
                       "": "Без цели",
-                      ...Object.fromEntries(
-                        d.goals.map((g: Obj) => [g.id, g.name]),
-                      ),
+                      ...Object.fromEntries(d.goals.map((g) => [g.id, g.name])),
                     })}
                     {f.goal && field("funded", "Из цели ₽")}
                     {field("cover", "Из лимита ₽")}{" "}
@@ -2475,8 +1644,8 @@ function App() {
                           put(
                             "cover",
                             amount(
-                              preview.items.find(
-                                (i: Obj) => i.id === (f.id || "preview"),
+                              preview.items?.find(
+                                (i) => i.id === (f.id || "preview"),
                               )?.suggested,
                             ),
                           )
@@ -2501,48 +1670,49 @@ function App() {
                   <div className="result">
                     {line(
                       "Сумма",
-                      preview.items.find(
-                        (i: Obj) => i.id === (f.id || "preview"),
-                      )?.amount,
+                      preview.items?.find((i) => i.id === (f.id || "preview"))
+                        ?.amount,
                     )}
                     {line("Сейчас свободно", d.free)}
                     {line("После изменения", preview.free)}
                   </div>
                 )}
-                {f.id && (f.left > 0 || missingIncome(f)) && (
-                  <>
-                    <details>
-                      <summary>Перенести остаток в другой месяц</summary>
-                      {field("newDate", "Новая дата", "date")}
-                      {primary("Перенести", () =>
-                        action(() =>
-                          write("plan-items/" + f.id + "/move", {
-                            date: f.newDate,
-                          }),
-                        ),
-                      )}
-                    </details>
-                    <details>
-                      <summary>Связать с операцией</summary>
-                      {rows
-                        .filter(
-                          (t) =>
-                            !t.item &&
-                            t.kind ===
-                              (f.kind === "income" ? "income" : "expense"),
-                        )
-                        .map((t) =>
-                          line(t.name + " " + fmt(t.date), t.amount, () =>
-                            action(() =>
-                              write("plan-items/" + f.id + "/match", {
-                                transaction: t.id,
-                              }),
-                            ),
+                {f.id &&
+                  currentItem &&
+                  (currentItem.left > 0 || missingIncome(currentItem)) && (
+                    <>
+                      <details>
+                        <summary>Перенести остаток в другой месяц</summary>
+                        {field("newDate", "Новая дата", "date")}
+                        {primary("Перенести", () =>
+                          action(() =>
+                            write("plan-items/" + f.id + "/move", {
+                              date: f.newDate,
+                            }),
                           ),
                         )}
-                    </details>
-                  </>
-                )}
+                      </details>
+                      <details>
+                        <summary>Связать с операцией</summary>
+                        {rows
+                          .filter(
+                            (t) =>
+                              !t.item &&
+                              t.kind ===
+                                (f.kind === "income" ? "income" : "expense"),
+                          )
+                          .map((t) =>
+                            line(t.name + " " + fmt(t.date), t.amount, () =>
+                              action(() =>
+                                write("plan-items/" + f.id + "/match", {
+                                  transaction: t.id,
+                                }),
+                              ),
+                            ),
+                          )}
+                      </details>
+                    </>
+                  )}
                 {submit("Сохранить")}
               </>
             )}
@@ -2562,7 +1732,7 @@ function App() {
                 </div>
                 {line(
                   "Разница последней сверки",
-                  cash(d.balances.find((a: Obj) => a.id === f.id)?.difference),
+                  cash(d.balances.find((a) => a.id === f.id)?.difference),
                 )}
                 {submit("Сохранить")}
               </>
@@ -2598,9 +1768,9 @@ function App() {
                     Укажите все оставшиеся платежи. Последняя дата определит
                     месяц завершения кредита.
                   </p>
-                  {f.payments.map((p: Obj, k: number) => (
+                  {(f.payments ?? []).map((p, k: number) => (
                     <div className="installment" key={k}>
-                      {["date", "amount"].map((x) => (
+                      {(["date", "amount"] as const).map((x) => (
                         <label key={x}>
                           {x === "date" ? "Дата" : "Взнос ₽"}
                           <input
@@ -2612,7 +1782,7 @@ function App() {
                             onChange={(e) =>
                               put(
                                 "payments",
-                                f.payments.map((r: Obj, j: number) =>
+                                (f.payments ?? []).map((r, j: number) =>
                                   k === j ? { ...r, [x]: e.target.value } : r,
                                 ),
                               )
@@ -2627,7 +1797,9 @@ function App() {
                         onClick={() =>
                           put(
                             "payments",
-                            f.payments.filter((_: Obj, j: number) => k !== j),
+                            (f.payments ?? []).filter(
+                              (_, j: number) => k !== j,
+                            ),
                           )
                         }
                       >
@@ -2637,7 +1809,7 @@ function App() {
                   ))}
                   {line("Добавить взнос", "+", () =>
                     put("payments", [
-                      ...f.payments,
+                      ...(f.payments ?? []),
                       { date: "", amount: "30000" },
                     ]),
                   )}
@@ -2652,7 +1824,7 @@ function App() {
                 )}
                 {line("Ранее накоплено", d.previous_capital)}
                 <div className="timeline">
-                  {d.timeline.map((r: Obj, i: number) => (
+                  {d.timeline.map((r, i: number) => (
                     <div className="history" key={r.month}>
                       <b>
                         {monthName(r.month)}{" "}
@@ -2691,12 +1863,14 @@ function App() {
                 </p>
                 <details>
                   <summary>Настроить повторения</summary>
-                  {b.schedules.items.map((i: Obj) =>
+                  {b.schedules.items.map((i) =>
                     line(i.name, i.amount, () =>
                       open("Повторение", {
                         ...i,
                         amount: amount(i.amount),
-                        list: i.dates.join(", "),
+                        funded: amount(i.funded),
+                        cover: amount(i.cover),
+                        list: i.dates?.join(", "),
                         interval: i.interval || 1,
                         frequency: i.frequency || "monthly",
                       }),
@@ -2780,19 +1954,34 @@ function App() {
                 }).map(([k, label]) => (
                   <details key={k}>
                     <summary>
-                      {label} · {f[k].length}
+                      {label} ·{" "}
+                      {
+                        (k === "warn" ? (f.warn ?? []) : (f.archived ?? []))
+                          .length
+                      }
                     </summary>
                     {d.category_names.map((n: string) => (
                       <label className="toggle" key={n}>
                         <input
                           type="checkbox"
-                          checked={f[k].includes(n)}
+                          checked={(k === "warn"
+                            ? (f.warn ?? [])
+                            : (f.archived ?? [])
+                          ).includes(n)}
                           onChange={(e) =>
                             put(
                               k,
                               e.target.checked
-                                ? [...f[k], n]
-                                : f[k].filter((x: string) => x !== n),
+                                ? [
+                                    ...(k === "warn"
+                                      ? (f.warn ?? [])
+                                      : (f.archived ?? [])),
+                                    n,
+                                  ]
+                                : (k === "warn"
+                                    ? (f.warn ?? [])
+                                    : (f.archived ?? [])
+                                  ).filter((x: string) => x !== n),
                             )
                           }
                         />
@@ -2811,7 +2000,7 @@ function App() {
                   : journal.isError
                     ? "Не удалось получить журнал"
                     : journal.data?.length
-                      ? journal.data.map((r: Obj, i: number) => {
+                      ? journal.data.map((r, i: number) => {
                           const a = r.previous,
                             c = r.current_data;
                           return (
@@ -2828,7 +2017,7 @@ function App() {
                                       limits: "Лимит",
                                       loans: "Кредит",
                                       profiles: "Профиль",
-                                    } as Obj
+                                    } as Record<string, string>
                                   )[r.section] ||
                                   r.section}{" "}
                                 ·{" "}
@@ -2854,7 +2043,9 @@ function App() {
                       : "Записей пока нет"}
                 <div className="pair">
                   {!!f.offset &&
-                    line("Новее", "", () => put("offset", f.offset - 100))}
+                    line("Новее", "", () =>
+                      put("offset", (f.offset ?? 0) - 100),
+                    )}
                   {journal.data?.length === 100 &&
                     line("Старее", "", () =>
                       put("offset", (f.offset || 0) + 100),
@@ -2900,7 +2091,7 @@ function App() {
             {modal === "Маршрут" && (
               <>
                 <div className="stages">
-                  {f.lines.map((l: Obj, i: number) => (
+                  {(f.lines ?? []).map((l, i: number) => (
                     <div key={i}>
                       <h3>Этап {i + 1}</h3>
                       {Object.entries({
@@ -2915,13 +2106,13 @@ function App() {
                           <input
                             type={k === "date" ? "date" : "text"}
                             list={k === "category" ? "categories" : undefined}
-                            value={l[k]}
+                            value={l[k as keyof typeof l]}
                             required
                             onChange={(e) => {
                               show(undefined);
                               put(
                                 "lines",
-                                f.lines.map((r: Obj, j: number) =>
+                                (f.lines ?? []).map((r, j: number) =>
                                   j === i ? { ...r, [k]: e.target.value } : r,
                                 ),
                               );
@@ -2929,12 +2120,12 @@ function App() {
                           />
                         </label>
                       ))}
-                      {f.lines.length > 1 &&
+                      {(f.lines ?? []).length > 1 &&
                         line("Убрать этап", "", () => {
                           show(undefined);
                           put(
                             "lines",
-                            f.lines.filter((_: Obj, j: number) => i !== j),
+                            (f.lines ?? []).filter((_, j: number) => i !== j),
                           );
                         })}
                     </div>
@@ -2942,9 +2133,9 @@ function App() {
                 </div>
                 {line("Добавить этап", "+", () => {
                   show(undefined);
-                  put("lines", [...f.lines, routeLine()]);
+                  put("lines", [...(f.lines ?? []), routeLine()]);
                 })}
-                {preview?.months?.map((x: Obj) =>
+                {preview?.months?.map((x) =>
                   line(
                     monthName(x.month),
                     cash(x.before) + " → " + cash(x.after),
@@ -2959,7 +2150,7 @@ function App() {
             )}
             {modal === "Правила" && (
               <>
-                {b.rules.map((r: Obj) =>
+                {b.rules.map((r) =>
                   line(
                     (r.disabled ? "Отключено · " : "") + r.name,
                     r.category,
@@ -2973,16 +2164,20 @@ function App() {
                 {preview?.changes &&
                   (preview.changes.length ? (
                     <>
-                      {preview.changes.map((r: Obj) =>
-                        line(
-                          r.name + " · " + fmt(r.date),
-                          r.before + " → " + r.category,
-                        ),
-                      )}
+                      {preview.changes
+                        .filter((r) => "category" in r)
+                        .map((r) =>
+                          line(
+                            r.name + " · " + fmt(r.date),
+                            r.before + " → " + r.category,
+                          ),
+                        )}
                       {primary("Применить изменения", () =>
                         action(() =>
                           write("rules/apply", {
-                            ids: preview.changes.map((r: Obj) => r.id),
+                            ids: preview.changes
+                              ?.filter((r) => "category" in r)
+                              .map((r) => r.id),
                           }),
                         ),
                       )}
@@ -3001,267 +2196,21 @@ function App() {
               </>
             )}
 
-            {modal === "Выписка" &&
-              (!batch ? (
-                <>
-                  <label>
-                    Счёт
-                    <select
-                      value={f.account}
-                      onChange={(e) =>
-                        form({
-                          account: e.target.value,
-                          file: f.file,
-                          ...b.profiles[e.target.value + ":Основной"],
-                        })
-                      }
-                    >
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {!pdfImport && (
-                    <div className="chips">
-                      {Object.keys(b.profiles)
-                        .filter((k) => k.startsWith(f.account + ":"))
-                        .map((k) => (
-                          <button
-                            type="button"
-                            key={k}
-                            onClick={() =>
-                              form({
-                                ...f,
-                                ...b.profiles[k],
-                                profile_name: k.slice(f.account.length + 1),
-                              })
-                            }
-                          >
-                            {k.slice(f.account.length + 1)}
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                  <label className="file-picker">
-                    Выписка или справка Т-Банка (PDF), CSV, XLSX
-                    <span>
-                      <Upload size={19} />
-                      {f.file?.name || "Выбрать файл"}
-                    </span>
-                    <input
-                      required
-                      type="file"
-                      accept=".csv,.xlsx,.pdf"
-                      onChange={(e) => put("file", e.target.files?.[0])}
-                    />
-                  </label>
-                  <small>Итоги в PDF Т-Банка сверим автоматически.</small>
-                  {!pdfImport && (
-                    <details>
-                      <summary>Настройки CSV и XLSX</summary>
-                      <div className="pair">
-                        {field("total_in", "Поступления ₽")}
-                        {field("total_out", "Списания ₽")}
-                      </div>
-                      <h3>Сопоставление колонок</h3>
-                      <div className="fields">
-                        {field(
-                          "profile_name",
-                          "Сохранить профиль под именем",
-                          "text",
-                          false,
-                          "Основной",
-                        )}
-                        {select("encoding", "Кодировка", {
-                          "": "UTF-8",
-                          "1251": "Windows-1251",
-                        })}
-                        {field("separator", "Разделитель")}
-                        {field("sheet", "Лист с нуля", "number")}
-                        {field("header", "Строка заголовков с нуля", "number")}
-                        {Object.entries({
-                          date: "Дата",
-                          amount: "Сумма",
-                          description: "Описание",
-                          debit: "Расход",
-                          credit: "Приход",
-                          currency: "Валюта",
-                          external: "ID",
-                          time: "Время",
-                          posted: "Дата проводки",
-                        }).map(([k, v]) => field(k, v))}
-                      </div>
-                      {toggle("invert", "Обратный знак списания")}
-                    </details>
-                  )}
-                  {submit(busy ? "Обрабатываю…" : "Проверить")}
-                </>
-              ) : (
-                <>
-                  {batch.applied ? (
-                    <p>Файл уже применён</p>
-                  ) : (
-                    !batch.verified && (
-                      <p>
-                        Итоги не сверены. Проверьте суммы перед применением.
-                      </p>
-                    )
-                  )}
-                  {batch.period && (
-                    <h3>
-                      {batch.period
-                        .map((day: string) =>
-                          day.split("-").reverse().join("."),
-                        )
-                        .join(" — ")}{" "}
-                      · {acc(batch.account)}
-                    </h3>
-                  )}
-                  {batch.verified && (
-                    <p className="verified">
-                      <Check size={18} /> Контрольные суммы совпали
-                    </p>
-                  )}
-                  <div className="pair">
-                    {line("Строк", String(batch.rows.length))}
-                    {line(
-                      "Новых",
-                      String(
-                        batch.rows.filter(
-                          (r: Obj) => !r.duplicate && !r.candidate,
-                        ).length,
-                      ),
-                    )}
-                  </div>
-                  {line("Приход", batch.income)}
-                  {line("Расход", batch.out)}
-                  {line(
-                    "Повторы",
-                    String(batch.rows.filter((r: Obj) => r.duplicate).length),
-                  )}
-                  {conflicts.length > 0 &&
-                    line("Возможные повторы", String(conflicts.length))}
-                  {remainingMatches.length > 1 && (
-                    <button
-                      type="button"
-                      className="outline"
-                      onClick={() => {
-                        show(undefined);
-                        put("reopen", false);
-                        put("decisions", {
-                          ...f.decisions,
-                          ...Object.fromEntries(
-                            remainingMatches.map((r) => [r.id, "skip"]),
-                          ),
-                        });
-                      }}
-                    >
-                      Оставить ранее загруженные · {remainingMatches.length}
-                    </button>
-                  )}
-                  {conflicts.filter((r) => !r.same_import).map(matchChoice)}
-                  {sameImports.length > 1 && !remainingMatches.length ? (
-                    <details>
-                      <summary>
-                        Совпадения из прошлых загрузок · {sameImports.length}
-                      </summary>
-                      {sameImports.map(matchChoice)}
-                    </details>
-                  ) : (
-                    sameImports.map(matchChoice)
-                  )}
-                  <details>
-                    <summary>Строки документа</summary>
-                    <div className="statement">
-                      {batch.rows.slice(0, f.take || 100).map((r: Obj) => (
-                        <div key={r.id}>
-                          <small>
-                            {r.page ? "стр. " + r.page : "№ " + r.line} ·{" "}
-                            {fmt(r.date)} {r.time}
-                          </small>
-                          <span>
-                            {r.name}
-                            <small>{r.duplicate ? "Повтор" : r.category}</small>
-                          </span>
-                          <b>{cash(r.amount)}</b>
-                        </div>
-                      ))}
-                    </div>
-                    {(f.take || 100) < batch.rows.length &&
-                      line("Ещё 100", "", () =>
-                        put("take", (f.take || 100) + 100),
-                      )}
-                  </details>
-                  {!batch.applied &&
-                    batch.rows
-                      .filter((r: Obj) => r.matches || r.transfers)
-                      .map((r: Obj) => (
-                        <label key={r.id}>
-                          {r.name} · {cash(r.amount)} · {fmt(r.date)}
-                          <select
-                            value={f.links?.[r.id] || ""}
-                            onChange={(e) => {
-                              show(undefined);
-                              put("reopen", false);
-                              put("links", {
-                                ...f.links,
-                                [r.id]: e.target.value,
-                              });
-                            }}
-                          >
-                            <option value="">Не связывать</option>
-                            {r.matches?.map((t: Obj) => (
-                              <option key={t.id} value={t.id}>
-                                План · {t.name}
-                              </option>
-                            ))}
-                            {r.transfers?.map((t: Obj) => (
-                              <option key={t.id} value={t.id}>
-                                Перевод · {acc(t.account)} · {t.name} ·{" "}
-                                {fmt(t.date)}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ))}
-                  {!batch.applied && !!batch.closed?.length && (
-                    <>
-                      <p>
-                        Затронуты закрытые месяцы ·{" "}
-                        {batch.closed.map(monthName).join(", ")}
-                      </p>
-                      {preview?.changes?.map((r: Obj) => (
-                        <div key={r.month}>
-                          <b>
-                            {monthName(r.month)} · +{r.count}
-                          </b>
-                          {line(
-                            "Расходы",
-                            cash(r.before) + " → " + cash(r.after),
-                          )}
-                          {line(
-                            "Сверх плана",
-                            cash(r.old_free) + " → " + cash(r.free),
-                          )}
-                        </div>
-                      ))}
-                      {preview &&
-                        toggle(
-                          "reopen",
-                          "Открыть затронутые месяцы и применить выписку",
-                        )}
-                    </>
-                  )}
-                  {!batch.applied &&
-                    submit(
-                      batch.closed?.length && !preview
-                        ? "Проверить изменения"
-                        : "Применить",
-                    )}
-                </>
-              ))}
+            {modal === "Выписка" && (
+              <ImportForm
+                {...{
+                  batch,
+                  b,
+                  accounts,
+                  pdfImport,
+                  busy,
+                  show,
+                  preview,
+                  fields,
+                  controls,
+                }}
+              />
+            )}
             {modal === "История импорта" && (
               <>
                 {!d.imports.length && <p>Пока нет загруженных выписок</p>}
@@ -3269,7 +2218,7 @@ function App() {
                   "keep_edited",
                   "При отмене сохранить изменённые вручную операции",
                 )}
-                {d.imports.map((r: Obj) => (
+                {d.imports.map((r) => (
                   <div key={r.id}>
                     {line(
                       acc(r.account) + " · " + fmt(r.created.slice(0, 10)),
@@ -3304,7 +2253,7 @@ function App() {
                     {line("Списания", r.out)}
                     {line("Приход", r.income)}
                     {line("Минимум", cash(r.low))}
-                    {r.warnings.map((w: Obj) =>
+                    {r.warnings.map((w) =>
                       line(acc(w.account) + " · нехватка", w.missing),
                     )}
                   </details>
@@ -3346,7 +2295,7 @@ function App() {
                         category: "Накопления",
                       }),
                   )}
-                {d.balances.map((a: Obj) =>
+                {d.balances.map((a) =>
                   line(acc(a.id) + " · расхождение", cash(a.difference)),
                 )}
                 {primary(
@@ -3394,14 +2343,18 @@ function App() {
                       average: "Средний чек",
                       result: "Итог",
                       saved: "Накопления",
-                    }).map(([k, v]) => (
-                      <div key={k}>
-                        <span>{v}</span>
-                        <b>{cash(d[k])}</b>
-                        <span>{cash(other.data[k])}</span>
-                        <span>{cash(d[k] - other.data[k])}</span>
-                      </div>
-                    ))}
+                    }).map(([name, v]) => {
+                      const k = name as
+                        "received" | "gross" | "average" | "result" | "saved";
+                      return (
+                        <div key={k}>
+                          <span>{v}</span>
+                          <b>{cash(d[k])}</b>
+                          <span>{cash(other.data[k])}</span>
+                          <span>{cash(d[k] - other.data[k])}</span>
+                        </div>
+                      );
+                    })}
                     {[
                       ...new Set([
                         ...Object.keys(d.spent),
@@ -3453,7 +2406,10 @@ function App() {
                 <div className="gallery">
                   {moods.map((s, i) => (
                     <div key={s}>
-                      <img alt="" src={src(i, f.season, f.time)} />
+                      <img
+                        alt=""
+                        src={src(i, Number(f.season), Number(f.time))}
+                      />
                       {s}
                     </div>
                   ))}

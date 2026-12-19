@@ -5,8 +5,8 @@ export function testConfig(env = process.env) {
   assert.ok(env.CATYQ_TEST_PASSWORD, "CATYQ_TEST_PASSWORD is required");
   const url = new URL(env.CATYQ_TEST_API);
   assert.ok(
-    url.protocol === "http:" &&
-      url.hostname === "127.0.0.1" &&
+    ((url.protocol === "http:" && url.hostname === "127.0.0.1") ||
+      (url.protocol === "https:" && url.hostname === "localhost" && env.NODE_EXTRA_CA_CERTS)) &&
       url.port &&
       url.port !== "8787" &&
       url.pathname === "/api/v1/" &&

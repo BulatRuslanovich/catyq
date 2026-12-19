@@ -28,7 +28,7 @@ This excerpt shows a configured budget on December 19 with no transactions.
 
 The budget variables I, F, P, S and V correspond to `income`, `actual`, `pending`, `target` and `variable`. Net spending in `gross` includes the `funded` portion. The `items` array holds expected payments and reserves, `flow` contains daily balances, and `rows` contains transactions for the selected month.
 
-`GET /transactions` accepts `month`, `account`, `search` and `offset`. Each page contains up to 500 records.
+`GET /transactions` accepts `month`, `account`, `search` and `offset`. A page contains up to 500 records ordered by date and then insertion order, newest first. Search matches a literal substring of the description, ignoring case. Offset counts records from zero.
 
 ### Save and retry
 
@@ -105,6 +105,10 @@ Send `POST /plans/{month}/close` with the current `version` and an empty `data` 
 | `POST /preferences` | Set `freshness` in days, lists `categories`, `archived` and `warn`, and a `favorite` account ID. |
 | `POST /loans` | Supply an optional `payments` array with `date` and `amount` for each payment. |
 
-## Backup status
+## Readiness
 
-`GET /dashboard` and `GET /reports` return `backup_stale: true` if backups are disabled or the latest copy is missing, unreadable, at least 24 hours old or an unexpected size. `backup_verified_at` holds the UTC time of the last successful [trial restore](operations.md) or null. It may refer to a previous file.
+Use `GET /health/ready` at the site root, outside the API prefix. It returns HTTP 200 when the server can read the owner in SQLite and 503 when that check fails. The response includes the application version and the result of the last maintenance cycle. It contains no budget data.
+
+```json
+{"ready":true,"version":"0.3.0","maintenance_failed":false}
+```

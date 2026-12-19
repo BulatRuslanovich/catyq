@@ -7,7 +7,7 @@ const guides = readdirSync("docs")
   .filter((name) => name.endsWith(".md"))
   .map((name) => join("docs", name));
 
-for (const path of ["README.md", "ROADMAP.md", ...guides]) {
+for (const path of ["README.md", "CONTRIBUTING.md", "ROADMAP.md", ...guides]) {
   test(`Links and JSON examples in ${path}`, () => {
     const source = readFileSync(path, "utf8");
     for (const [, target] of source.matchAll(/\]\(([^)]+)\)/g)) {

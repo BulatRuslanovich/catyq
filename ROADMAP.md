@@ -1,100 +1,120 @@
-# Catyq release roadmap
+# Catyq roadmap
 
-The goal is to install Catyq on a clean machine, upgrade an existing budget and recover the same financial totals after a rollback. A successful release should let an owner restore a budget on another machine using the [recovery guide](docs/operations.md).
+## Следующий этап. Бюджет от текущих остатков
 
-This plan started with the December 19, 2026 comparison of Catyq `d920e52` and Caimack `d2977392` in the neighboring `music-streaming` repository. The numbered changes describe implementation order. They are independent of GitHub pull request numbers.
+**Статус — план.** Пользователь может начать учёт в любой день и сразу увидеть, сколько денег доступно сейчас, сколько останется до конца месяца и хватит ли их до следующей зарплаты. Восстанавливать покупки с первого числа для этого не требуется.
 
-## Design choices
+Сейчас [расчёт бюджета](backend/crates/domain/src/lib.rs) берёт доходы за месяц, расходы, неоплаченные обязательства и цель пополнения. При старте в середине месяца часть зарплаты уже лежит на счетах, прошедшие платежи остаются в плане, а дневная сумма может упасть до нуля. Остатки и история операций отвечают на разные вопросы. Для прогноза используем остатки, для отчёта о прошлом — записанные операции.
 
-Keep one Rust server serving the static web client, PostgreSQL, Caddy and a native Android app. Preserve integer kopecks, explicit calculation dates, the existing `domain`, `import` and `app` boundaries, owner revisions and idempotent retries. Keep Catyq's database, storage, credentials and signing identity independent of other applications.
+### 1. Начать с сегодняшних сумм
 
-| Goal | Caimack reference | Catyq approach |
-|---|---|---|
-| Repeatable checks | `Makefile` and `.github/workflows/*-ci.yml` | Run the same targets locally and in CI with disposable databases. |
-| Module boundaries | `docs/architecture.md`, `backend/crates/api`, `frontend/src/app`, Android packages for API, session and UI | Extract one user workflow at a time within the existing components. |
-| Server upgrades | `caimack.sh`, `docker-compose.yml`, `db/README.md` | Pin images, separate migrations, check readiness and provide diagnostics. |
-| Releases | `scripts/release/`, `docs/releases.md`, `tests/test_caimack_cli.py` | Produce a signed APK, Windows package and server image from one commit. |
-| Documentation | `README.md`, `docs/README.md` and `CONTRIBUTING.md` | Keep the quick start short and separate owner, operator and developer instructions. |
+- [ ] В первом запуске и в «Ещё → Счета» дать выбрать дату сверки и ввести фактическую сумму на каждой карте, накопительном счёте и в наличных. Различать известный ноль и неизвестный остаток.
+- [ ] Для операций в день сверки уточнять, какие уже входят в указанную сумму. Перед сохранением показывать итог по каждому счёту и расхождение с банком. Для действующего бюджета предложить сверку без удаления истории.
+- [ ] Учитывать после сверки только изменения, ещё не вошедшие в остаток. Поздний импорт прошлых операций уточняет отчёт. Он не должен повторно менять подтверждённый баланс.
+- [ ] Отмечать неполный месяц в отчётах. Не подставлять вымышленные доходы, расходы и стартовый капитал при пустых полях.
 
-## Phase 1. Data protection and repeatable checks
+**Проверка.** На карте после покупки на 42,75 ₽ осталось 502 ₽. Сверка на 502 ₽ и последующий импорт этой покупки оставляют на карте 502 ₽. Новая покупка на 100 ₽ уменьшает остаток до 402 ₽.
 
-### 1. First backup and recovery — implemented locally
+### 2. Разделить деньги на счетах и резерв
 
-The original server could start its backup loop before creating the owner. An empty owner table could pass the write path and later fail restoration. The original freshness check only read a database timestamp.
+- [ ] Включить накопительный счёт в общую сумму. Отдельно показывать, сколько доступно на карте для оплаты без перевода.
+- [ ] Дать задать одну сумму «Оставить в резерве» на весь бюджет. Предлагаемое правило — резерв сохраняется при смене месяца, пока владелец его не изменит. Не прибавлять к нему автоматически месячную цель пополнения.
+- [ ] Показывать, какая часть резерва распределена по целям. Одни и те же деньги вычитать один раз. При расхождении резерва и назначений предложить сверить суммы.
+- [ ] Перевод между своими счетами меняет остатки счетов. Общая сумма, траты и резерв остаются прежними. Связанные строки из двух выписок учитывать как один перевод.
 
-- [Server startup](backend/crates/app/src/main.rs) creates the owner before launching the scheduler. Saving initial account setup wakes it after commit.
-- [Backup handling](backend/crates/app/src/backup.rs) validates required snapshot data, records the filename and size, checks readability and supports a trial restore with `verify-backup`. The dashboard exposes the last successful verification time separately.
-- [Migration 005](backend/crates/app/migrations/005_backup_status.sql) preserves old status rows. An existing configured budget receives a fresh copy because the previous row has no filename.
+**Проверка.** Перевод 10 000 ₽ с накопительного счёта на карту увеличивает доступную на карте сумму на 10 000 ₽. Дневной бюджет остаётся прежним.
 
-**Acceptance.** Restore the first automatic copy into an empty database. After importing rows and closing a month, restore a second copy and compare the seven backed-up tables. Test unreadable or missing files, write failure, a wrong key, corrupted content and a nonempty destination.
+### 3. Сверить декабрьские платежи и поступления
 
-### 2. Disposable test environments — implemented locally
+- [ ] При старте показать прошедшие пункты плана. Для кредита и интернета добавить «Уже оплачено до начала учёта». Убирать их из ожидаемых списаний без создания повторного расхода. Следующий платёж за интернет остаётся 13 января.
+- [ ] Для неоплаченной квартплаты разрешить примерную сумму и дату. При частичной оплате оставить в плане разницу. При окончательной оплате заменить оценку фактом и снять остаток обязательства.
+- [ ] Поддержать две части зарплаты с ориентировочными датами 4-го и 18-го числа. Задавать суммы отдельно. Перенос одной выплаты из-за праздников не меняет шаблон следующих месяцев.
+- [ ] Отдельно учитывать стипендию. Полученную до сверки зарплату отмечать как вошедшую в остаток. Будущее поступление включать только в прогноз. Просроченное неподтверждённое поступление исключать до уточнения.
+- [ ] Связывать ручную запись и импорт с одним пунктом плана. При отмене восстанавливать остаток платежа или ожидание дохода.
 
-The old SQLx command selected an optional test requiring two private PDFs. The documented HTTP command skipped the monthly statement branch. The smoke test defaulted to the normal local port and could write to an existing budget.
+**Проверка.** При поступлении ожидаемых 8 000 ₽ остатки растут на 8 000 ₽, ожидаемые доходы уменьшаются на ту же сумму. Прогноз на конец месяца сохраняется. Если квартплата составила 5 700 ₽ вместо 6 000 ₽, прогноз увеличивается на 300 ₽.
 
-- [The runner](tests/run.py) creates a disposable PostgreSQL 17 container, loopback ports and temporary credentials for each scenario. The database group excludes the optional private-document check.
-- [The HTTP suite](tests/advanced.mjs) requires both valid and mismatched versions of the certificate and the monthly statement. [The generator](tests/statement.py) supports DejaVu Sans on Linux and Arial on Windows.
-- [Configuration guards](tests/test-api.mjs) require an explicit local server address and password. Each writing scenario checks for a fresh budget before setup.
+### 4. Рассчитать три суммы в Rust
 
-**Acceptance.** Run `make test-db smoke` twice without private documents. Missing configuration must stop the HTTP scripts before any request.
+Все суммы считать в целых копейках на дату в часовом поясе владельца. Использовать один расчёт для веба и Android, включая предварительный просмотр изменений.
 
-### 3. Shared checks and CI — implemented locally
-
-[Make targets](Makefile) and the [workflow](.github/workflows/checks.yml) cover the following groups. See [development checks](docs/testing.md) for prerequisites and PowerShell commands.
-
-| Group | Checks |
+| Показатель | Правило |
 |---|---|
-| Backend | Rustfmt, Clippy, locked tests, SQLx, document limits, synthetic imports, retry, undo and recovery |
-| Web | Locked npm install, ESLint, Prettier, TypeScript, Vitest, static export, Playwright and expense recovery against Rust |
-| Server | Installer syntax, Compose configuration, Docker image build, packaged web files and CLI |
-| Android | Unit tests, lint, debug app and instrumentation APK builds |
+| Доступно сейчас | Сумма подтверждённых остатков с последующими операциями минус резерв и оставшиеся обязательства месяца. Будущие доходы сюда не входят. |
+| До конца месяца | Доступно сейчас плюс ожидаемые поступления по последнее число включительно. Дневной ориентир делить на оставшиеся дни вместе с сегодняшним и округлять вниз до копейки. |
+| Сверх плана | Из прогноза до конца месяца вычесть оставшиеся лимиты категорий. Покупки внутри лимита уже входят в дневной ориентир. |
 
-**Release checks still required.** Confirm the workflow on a hosted runner, repeat Android instrumentation and run physical device checks, exercise a fresh Windows install, upgrade from the previous release, roll back and repeat the performance tests under the documented resource limits.
+- [ ] Для неполного месяца предложить установить остатки лимитов на продукты, топливо и другие категории. Показать суммы до подтверждения. Не считать весь месячный лимит уже потраченным.
+- [ ] Отдельно построить прогноз по дням до дня перед следующей зарплатой, включая переход через Новый год. Учесть счета следующего месяца, попадающие в интервал. Саму будущую зарплату в него не включать.
+- [ ] Проверять остаток на каждый день. Списания проводить перед ожидаемыми поступлениями того же дня. При нехватке показывать первую дату и сумму, даже если итог за месяц положительный. Пока дату зарплаты не задали, показывать только известный горизонт.
+- [ ] Если денег на карте мало, а в общем бюджете хватает, предложить перевод между счетами. Различать нехватку на обязательные платежи и превышение желаемых лимитов.
 
-## Phase 2. Follow one expense through the system
+### 5. Показать расчёт в приложении
 
-### 4. Dashboard, expense and retry contract — implemented locally
+- [ ] Обновить [API](backend/crates/app/openapi.json), [общие примеры](fixtures/api/), [схемы веба](frontend/app/schema.ts) и [модели Android](android/app/src/main/java/ru/catyq/app/ApiContract.kt). Заменить прежнюю формулу без параллельного режима расчёта.
+- [ ] На [главной веба](frontend/app/Today.tsx) и [экране Android](android/app/src/main/java/ru/catyq/app/Screens.kt) вывести дневной ориентир, остаток на карте и дату следующей зарплаты. Подписывать суммы, которые зависят от будущих поступлений.
+- [ ] В «Как посчитано» раскрыть счета, резерв, оставшиеся счета к оплате, поступления и лимиты. Каждая строка ведёт к соответствующей настройке или операции.
+- [ ] В [плане](frontend/app/Planning.tsx) дать менять дату отдельной выплаты, отмечать уже оплаченные счета и видеть результат до сохранения. Обновить [инструкцию владельца](docs/user-guide.md).
 
-- [OpenAPI](backend/crates/app/openapi.json) describes the two dashboard states, transactions, request status, imports and month closing. [Server errors](backend/crates/app/src/contract.rs) identify invalid fields and conflicting revisions or keys.
-- [Shared examples](fixtures/api/) cover a single expense before and after commit. [TypeScript](frontend/app/api.ts) and [Kotlin](android/app/src/main/java/ru/catyq/app/ApiContract.kt) validate dashboard data and distinguish an unconfirmed write from an invalid response.
-- [HTTP tests](tests/smoke.mjs) drop the response after commit and race two sessions editing the same expense. They check replay and changed input for an expense and an import. [Month closing](tests/advanced.mjs) has the same retry checks.
+### Контрольный пример и критерии готовности
 
-**Acceptance.** [Contract tests](docs/testing.md#api-contract-checks) reject missing required fields. Chromium checks recovery by receipt and Android checks resubmission with the original key and body. Both show a single expense. Run `make test-expense` to check the browser against the Rust server before and after commit.
+Вымышленные данные для тестов на 19 декабря 2026 года. На карте 502 ₽, на второй карте 0 ₽, на накопительном счёте 100 500 ₽. Резерв 80 000 ₽. Кредит и интернет оплачены, обе части зарплаты уже поступили. Ожидаются 8 000 ₽ стипендии 23 декабря и примерно 6 000 ₽ квартплаты 30 декабря. На категории оставлено 17 600 ₽.
 
-### 5–7. Refactor one platform at a time
+| Проверка | Ожидаемый результат |
+|---|---:|
+| Всего на счетах | 101 002 ₽ |
+| Доступно сейчас после резерва и квартплаты | 15 002 ₽ |
+| До конца декабря с учётом стипендии | 23 002 ₽ |
+| На день с 19 по 31 декабря включительно, 13 дней | 1 769,38 ₽ |
+| Сверх оставшихся лимитов | 5 402 ₽ |
+| До зарплаты 4 января без дополнительных платежей, 16 дней | 1 437,62 ₽ в день |
+| При переносе зарплаты на 6 января без дополнительных платежей, 18 дней | 1 277,88 ₽ в день |
 
-| Change | Baseline | Work |
+- [ ] Зафиксировать пример в тестах [доменной логики](backend/crates/domain/src/lib.rs). Проверить перенос зарплаты, задержку стипендии, новый счёт 2 января, нехватку до поступления и неизвестный баланс.
+- [ ] Проверить через API сверку, повторный импорт, отмену и повтор запроса после обрыва связи. Перезапуск приложения сохраняет результат. Закрытые месяцы не пересчитываются без явного открытия.
+- [ ] Пройти один сценарий в браузере и на Android. Все суммы совпадают до копейки. После изменения резерва на одном устройстве второе показывает тот же результат после обновления.
+- [ ] Прогнать `make check test-db smoke`, `make layout test-expense`, `make android-check` и `make container-check` по [инструкции](docs/testing.md).
+
+---
+
+## Catyq 0.3.0
+
+Catyq 0.3.0 targets one owner, one SQLite file and a local web address. The current scope starts with a fresh budget. [Installation](docs/installation.md) and [operations](docs/operations.md) cover Docker, optional HTTPS and Windows.
+
+## Implemented and checked locally
+
+| Task | Result |
+|---|---|
+| 1. Storage | [SQLite schema](backend/crates/app/schema.sql) and one connection. The application opens the database and creates the tables at startup. |
+| 2. Disposable tests | [The runner](tests/run.py) creates a temporary database and credentials per scenario. Repeated runs passed without private documents. |
+| 3. Shared checks | [Make targets](Makefile) and [CI](.github/workflows/checks.yml) cover the server, web, Compose and Android. See [test commands](docs/testing.md). |
+| 4. Expense contract | [OpenAPI](backend/crates/app/openapi.json) and [shared examples](fixtures/api/) cover dashboard revisions, receipts and retries. Browser and API tests passed with lost responses and concurrent edits. |
+| 5. Rust | [Startup](backend/crates/app/src/startup.rs), authentication, persistence, transactions and dashboard handlers are separate. One transaction writes the change, history and receipt. |
+| 6. Web | [Strict TypeScript](frontend/tsconfig.json), [schemas](frontend/app/schema.ts), [queries](frontend/app/queries.ts), expense and import forms, and five tab components. All six Playwright cases passed. |
+| 7. Android | [Model](android/app/src/main/java/ru/catyq/app/Model.kt) delegates API, protected storage, sessions and repositories. Typed dashboard, transaction, import and plan data drive the main screens. Editing retains the full JSON record. |
+| 8. Local launch | [One launcher](catyq.sh), independent [frontend](frontend/Dockerfile) and [backend](backend/Dockerfile) builds, one published loopback port, optional Caddy. Fresh start, password reset and restart preserved the expense, total and closed month. |
+| 9. Release tooling | [One version](backend/Cargo.toml), [packaging](deploy/package.py) and [tag workflow](.github/workflows/release.yml). Verified version agreement, a clean launch from the extracted source ZIP and an Android APK upgrade with a disposable signing key. See [release checks](docs/releases.md). |
+
+## Scenario results
+
+The IDs follow the [historical acceptance report](docs/acceptance.md). Results below describe the current local checks.
+
+| Scenarios | Evidence and result | Remaining |
 |---|---|---|
-| 5. Rust | [main.rs](backend/crates/app/src/main.rs) mixes CLI, sessions, SQL, routing and budget changes. | Extract startup, authentication, persistence and explicit Axum handlers for the dashboard and transactions. Keep the write, revision history and retry receipt in one transaction. |
-| 6. Web | [page.tsx](frontend/app/page.tsx) originally held 3,490 lines for networking, forms and tabs. [Strict TypeScript](frontend/tsconfig.json) is disabled. | Extract the API client, Zod schemas, queries and expense form. Split tabs and imports. Replace generic records with typed models and enable strict mode. Keep the layout checks. |
-| 7. Android | [Model.kt](android/app/src/main/java/ru/catyq/app/Model.kt) combines network access, storage, sessions, imports and UI state. Screens read JSON directly. | Extract the API, session manager, protected storage and repositories. Introduce typed state for the dashboard and expense flow, then imports and planning. |
+| I01–I07 | [Synthetic imports](tests/advanced.mjs) and [HTTP tests](tests/smoke.mjs) passed for both PDF formats, CSV, totals, overlap, duplicates and undo. XLSX and reader limits passed. | Repeat private-document comparisons only with owner-supplied files. |
+| B01–B06, E01–E04, G01–G02 | [Rust domain tests](backend/crates/domain/src/lib.rs) and HTTP checks passed for spending, funding, planning, loan and goal calculations. | Repeat the complete monthly workflow on a device. |
+| M01–M06 | Rust event tests and [browser checks](tests/responsive.mjs) passed, including 210 width, style and tab combinations. | Check appearance and accessibility on hardware. |
+| S01–S02 | Login, revocation, conflict handling and SQLite restart passed. The storage scope covers local persistence. | Verify mobile and web sign-in on a shared external host. |
+| A01–A04 | [Instrumentation](android/app/src/androidTest/java/ru/catyq/app/WorkflowTest.kt) passed on an API 37 emulator with a simulated server. Covered privacy, CSV sharing, saved state and expense retry. | Physical device checks below. |
+| A05 | Individual plan and payment operations have API coverage. | Full scenario pending. |
 
-Compare the same financial examples before and after each extraction. Make changes to formulas in separate reviews.
+## Performance
 
-## Phase 3. Installation, upgrade and rollback
+`make benchmark-release` used SQLite and local HTTPS with 2 CPUs and 3,880 MiB total. The backend received 1.2 CPUs and 3,328 MiB. On 20,000 entries, the first dashboard after import took 336 ms. After three warm-ups, 50 reads including JSON parsing gave a p95 of 57 ms against a 1,000 ms target. The 1,000-row PDF preview took 193 ms against a 30 s target. Backend peak memory was 291 MiB. The import write held the connection for 705 ms and the first dashboard read for 105 ms, excluding queue time.
 
-### 8. Server lifecycle
+## Remaining field checks
 
-[init.sh](deploy/init.sh) handles first installation. [Compose](compose.yaml) currently checks PostgreSQL readiness. The server applies migrations before executing database commands. Running a new binary for the initial backup can therefore change the schema first.
-
-1. Add `catyq migrate` and check schema compatibility on startup and backup. Update [the Windows launcher](Start-Catyq.ps1), Compose and empty-database recovery together.
-2. Check API readiness, database access and schema compatibility before routing traffic. Report version, background failures and backup health without personal information.
-3. Add `catyq.sh` with install, status, doctor, logs, backup, verify-backup and update commands. Check ports, free space and directories. Resume an interrupted installation while preserving keys.
-4. Document shared proxy deployment. The default Caimack and Catyq stacks both publish ports 80 and 443. Serve Catyq on a separate hostname through the existing proxy while keeping database networks, volumes and secrets separate.
-5. Pause writes, verify a backup using the current release, migrate, start the new version and compare totals. If the schema is incompatible, restore the original snapshot to another database with the previous image. Keep both databases until verification succeeds.
-
-**Acceptance.** Exercise first install, restart, upgrade, interrupted upgrade and rollback on a test host. Confirm sign-in, transaction count, sums and a closed month.
-
-### 9. Tagged releases
-
-At baseline, all three Rust packages declared `0.1.0` while [Android](android/app/build.gradle.kts) and [the packager](deploy/package.py) declared `0.2.0`. Choose one application version source. Check Cargo.lock, an increasing Android versionCode and agreement with the release tag. Keep API versioning independent.
-
-Build a pinned image, signed APK, Windows ZIP, source archive and SHA256SUMS from one commit. Keep source builds available. Check signatures, archive contents, a clean launch after extraction and an APK upgrade over the previous version. Include migrations, compatibility and rollback in the release notes.
-
-## Documentation and field testing
-
-Update each guide with the change it describes. The [documentation index](docs/README.md) links to setup, the owner guide, recovery, API, tests and the [historical acceptance report](docs/acceptance.md). Add architecture, configuration, troubleshooting, password recovery, contribution and release guides as those workflows stabilize. For future releases, map each specification scenario to a test, its result and any manual checks left.
-
-Before everyday use, verify PDF sharing on a physical phone, next-day unlock, process death during a write, notifications and the complete A05 flow. Exercise Android and web together over external HTTPS.
-
-Repeat the benchmark with 20,000 entries. Target a dashboard p95 under one second over 50 warm reads and a preview under 30 seconds for a 1,000-row PDF. Separately measure the first read after a write, memory and lock duration. [The loader](backend/crates/app/src/main.rs#L103) reads the entire history. If measurements show a bottleneck, start with SQL filtering and pagination for the transaction list and preserve complete history where calculations require it.
+- [ ] Run the checks and release workflow on hosted runners, including a clean Windows x64 extraction and login.
+- [ ] Verify the actual release certificate and APK upgrade. The emulator test used a temporary key for versions 0.2.0 and 0.3.0.
+- [ ] On a physical phone, share a bank PDF, unlock the next day, terminate the process during a write and verify notifications.
+- [ ] Complete A05 by recreating the month and recording the payment. Check totals from Android and the browser over external HTTPS.

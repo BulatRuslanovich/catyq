@@ -68,11 +68,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -f deploy/Dockerfile -t catyq-ci .
-      - name: Check packaged CLI and web files
-        run: |
-          docker run --rm --network none --entrypoint test catyq-ci -s /app/web/index.html
-          printf '%s\n' 'ci-only-password' | docker run --rm --network none -i catyq-ci hash | grep -q '^\$argon2id\$'
+      - run: make container-check
 
   android:
     runs-on: ubuntu-latest

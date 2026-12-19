@@ -1,6 +1,4 @@
 {
-  "backup_stale": true,
-  "backup_verified_at": null,
   "book": {
     "accounts": [],
     "debt": null,

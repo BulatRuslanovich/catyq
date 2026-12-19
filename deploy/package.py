@@ -1,54 +1,109 @@
-"""Package only allow-listed build outputs and source files."""
-from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
-from hashlib import sha256
-from shutil import copyfile
+"""Build release archives with Python 3.11+ from the repository root."""
+import argparse
+from hashlib import file_digest
 import os
+from pathlib import Path
+import re
+import subprocess as sp
+import tomllib
+from zipfile import ZipFile, ZIP_DEFLATED
 
-root = Path(__file__).resolve().parents[1]
-os.chdir(root)
+os.chdir(Path(__file__).resolve().parents[1])
 release = Path("release")
-release.mkdir(exist_ok=True)
-version = "0.2.0"
-apk = release / f"Catyq-{version}.apk"
-copyfile("android/app/build/outputs/apk/release/app-release.apk", apk)
+version = tomllib.loads(Path("backend/Cargo.toml").read_text())["workspace"]["package"]["version"]
+prefix = release / f"Catyq-{version}"
+windows = Path(f"{prefix}-windows-x64.zip")
+source = Path(f"{prefix}-source.zip")
+apk = Path(f"{prefix}.apk")
+image = Path(f"{prefix}-server.tar.gz")
 
-common = ["README.md", "Start-Catyq.ps1", "docs/*.md", "fixtures/example.csv",
-          "deploy/windows/package*.json","docs/Onest-LICENSE.txt"]
-source = common + [
-    "Makefile", "ROADMAP.md", ".github/workflows/checks.yml", "tests/requirements.txt", "tests/package*.json", "fixtures/api/*.json",
-    ".env.example", ".dockerignore", ".gitignore", "personal-finance-spec.md",
-    "Catyq*.png", "Catyq.html", "compose.yaml", "deploy/init.sh", "deploy/Dockerfile",
-    "deploy/Caddyfile", "deploy/package.py", "tests/*.mjs", "tests/*.py",
-    "backend/Cargo.lock", "backend/Cargo.toml", "backend/crates/**/*.toml",
-    "backend/crates/**/*.rs","backend/crates/**/*.cjs", "backend/crates/**/*.sql", "backend/crates/app/openapi.json",
-    "frontend/package*.json", "frontend/*.mjs", "frontend/tsconfig.json",
-    "frontend/app/**/*.ts", "frontend/app/**/*.tsx", "frontend/app/**/*.css", "frontend/public/*.webp", "frontend/public/favicon.ico",
-    "android/gradlew*", "android/gradle/wrapper/*", "android/gradle/gradle-daemon-jvm.properties", "android/gradle.properties",
-    "android/settings.gradle.kts", "android/app/build.gradle.kts", "android/app/src/**/*.kt",
-    "android/app/src/**/*.xml", "android/app/src/**/*.webp",
-]
-windows = common + ["frontend/out-v2/**/*", "backend/target/v2/release/catyq-app.exe","backend/target/wasm32-wasip1/release/statement-reader.wasm"]
-outputs = [apk]
-for label, patterns in [("source", source), ("windows-x64", windows)]:
-    path = release / f"Catyq-{version}-{label}.zip"
-    files = sorted({f for pattern in patterns for f in Path(".").glob(pattern) if f.is_file()})
-    with ZipFile(path, "w", ZIP_DEFLATED, compresslevel=6) as z:
-        for f in files:
-            assert f.suffix not in {".key", ".enc", ".jks", ".pdf", ".log", ".xlsx", ".hash"}
-            assert f.name not in {".env", "local.properties", "password"}
-            z.write(f, "Catyq/" + f.as_posix())
-    with ZipFile(path) as z:
-        assert not z.testzip()
-        assert "Catyq/Start-Catyq.ps1" in z.namelist()
-        if label == "windows-x64":
-            assert "Catyq/backend/target/v2/release/catyq-app.exe" in z.namelist()
-            assert "Catyq/backend/target/wasm32-wasip1/release/statement-reader.wasm" in z.namelist()
-            assert "Catyq/frontend/out-v2/index.html" in z.namelist()
-        else:
-            assert "Catyq/android/gradle/wrapper/gradle-wrapper.jar" in z.namelist()
-    print(path, len(files))
-    outputs.append(path)
-(release/"SHA256SUMS.txt").write_text("".join(
-    sha256(f.read_bytes()).hexdigest()+"  "+f.name+"\n" for f in outputs
-), encoding="utf-8")
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def code(v):
+    require(re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d?)\.(0|[1-9]\d?)", v), "Invalid release version")
+    major, minor, patch = map(int, v.split("."))
+    return major * 10000 + minor * 100 + patch
+
+
+def check_version(tag):
+    lock = tomllib.loads(Path("backend/Cargo.lock").read_text())
+    for name in ("catyq-app", "catyq-domain", "catyq-import"):
+        require([p["version"] for p in lock["package"] if p["name"] == name] == [version],
+                f"Cargo.lock mismatch for {name}")
+    require(2 < code(version) <= 2100000000, "Invalid Android versionCode")
+    if tag:
+        require(tag == f"v{version}", "Release tag differs from Cargo.toml")
+        tags = sp.check_output(["git", "tag", "--merged", "HEAD", "-l", "v*"], text=True)
+        for previous in tags.splitlines():
+            if previous != tag and re.fullmatch(r"v\d+\.\d+\.\d+", previous):
+                require(code(previous[1:]) < code(version), "Android versionCode must increase")
+
+
+def check_zip(path, required):
+    with ZipFile(path) as archive:
+        require(archive.testzip() is None, f"Corrupt archive {path}")
+        for item in required:
+            require(archive.getinfo("Catyq/" + item).file_size > 0, f"Empty file {item}")
+        for name in archive.namelist():
+            file = Path(name)
+            require(name.startswith("Catyq/") and ".." not in file.parts and
+                    file.suffix.lower() not in {".key", ".enc", ".jks", ".keystore", ".pdf", ".log", ".xlsx", ".hash"} and
+                    ".sqlite" not in file.name.lower() and file.name not in {".env", "local.properties", "password"}, f"Unexpected file {file}")
+
+
+exe = "backend/target/release/catyq-app.exe"
+wasm = "backend/target/wasm32-wasip1/release/statement-reader.wasm"
+windows_files = [exe, wasm, "Start-Catyq.ps1", "frontend/out/index.html"]
+
+
+def package_windows():
+    require(sp.check_output([exe, "--version"], text=True).strip() == f"catyq {version}",
+            "Windows server version mismatch")
+    patterns = [exe, wasm, "frontend/out/**/*", "README.md", "Start-Catyq.ps1",
+                "docs/*.md", "docs/Onest-LICENSE.txt", "fixtures/example.csv"]
+    with ZipFile(windows, "w", ZIP_DEFLATED) as archive:
+        for pattern in patterns:
+            for file in sorted(Path(".").glob(pattern)):
+                if file.is_file():
+                    archive.write(file, "Catyq/" + file.as_posix())
+    check_zip(windows, windows_files)
+
+
+def package_source():
+    sp.run(["git", "archive", "--prefix=Catyq/", "--format=zip", "-o", source, "HEAD"], check=True)
+    check_zip(source, ["catyq.sh", "compose.yaml", "backend/Cargo.lock", "frontend/package-lock.json",
+                       "android/gradle/wrapper/gradle-wrapper.jar", "backend/crates/app/schema.sql", "backend/Dockerfile", "frontend/Dockerfile", "frontend/nginx.conf"])
+
+
+def bundle():
+    check_zip(windows, windows_files)
+    package_source()
+    tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+    certs = sp.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
+    fingerprint = os.environ["CATYQ_CERT_SHA256"].replace(":", "").lower()
+    require(re.fullmatch("[0-9a-f]{64}", fingerprint) and
+            "signer #1 certificate sha-256 digest: " + fingerprint in certs.lower(), "APK signer mismatch")
+    manifest = sp.check_output([tools / "aapt", "dump", "badging", apk], text=True)
+    expected = f"name='ru.catyq.app' versionCode='{code(version)}' versionName='{version}'"
+    require(expected in manifest, "APK version or application ID mismatch")
+    with (release / "SHA256SUMS").open("w", encoding="utf-8") as sums:
+        for file in [apk, windows, image, source]:
+            with file.open("rb") as stream:
+                sums.write(f"{file_digest(stream, 'sha256').hexdigest()}  {file.name}\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task", choices=["version", "source", "windows", "bundle"])
+    parser.add_argument("--tag")
+    args = parser.parse_args()
+    check_version(args.tag)
+    if args.task == "version":
+        print(version)
+    else:
+        release.mkdir(exist_ok=True)
+        {"source": package_source, "windows": package_windows, "bundle": bundle}[args.task]()

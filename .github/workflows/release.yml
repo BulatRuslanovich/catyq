@@ -1,0 +1,87 @@
+name: Catyq release artifacts
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python deploy/package.py version --tag "$env:GITHUB_REF_NAME"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --prefix frontend
+      - run: npm --prefix frontend run build
+      - run: cargo build --manifest-path backend/Cargo.toml --release --locked -p catyq-app
+      - run: cargo rustc --manifest-path backend/Cargo.toml --target wasm32-wasip1 --locked --release -p catyq-import --bin statement-reader -- -C link-arg=--max-memory=805306368
+      - run: python deploy/package.py windows
+      - shell: powershell
+        run: ./tests/windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release/*-windows-x64.zip
+
+  bundle:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: release
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-37.0 build-tools;36.0.0"
+      - run: |
+          version=$(python deploy/package.py version --tag "$GITHUB_REF_NAME")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          for service in backend frontend; do
+            docker build --label org.opencontainers.image.revision="$GITHUB_SHA" -t "catyq-$service:$version" "$service"
+          done
+          test "$(docker run --rm catyq-backend:$version --version)" = "catyq $version"
+          python tests/compose.py "$version"
+          docker save "catyq-backend:$version" "catyq-frontend:$version" | gzip > "release/Catyq-$version-server.tar.gz"
+      - name: Sign Android release
+        env:
+          KEYSTORE: ${{ secrets.CATYQ_KEYSTORE_BASE64 }}
+          CATYQ_KEY_PASSWORD: ${{ secrets.CATYQ_KEY_PASSWORD }}
+        run: |
+          umask 077
+          export CATYQ_KEYSTORE="$RUNNER_TEMP/catyq.jks"
+          printf '%s' "$KEYSTORE" | base64 --decode > "$CATYQ_KEYSTORE"
+          unset KEYSTORE
+          sh android/gradlew -p android :app:testReleaseUnitTest :app:assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk "release/Catyq-$VERSION.apk"
+      - name: Verify and package
+        env:
+          CATYQ_CERT_SHA256: ${{ vars.CATYQ_CERT_SHA256 }}
+        run: |
+          python deploy/package.py bundle --tag "$GITHUB_REF_NAME"
+          cd release && sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Catyq-${{ github.ref_name }}
+          path: release/

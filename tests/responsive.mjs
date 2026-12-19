@@ -394,8 +394,6 @@ export default async function checkLayout(root) {
         month: "2026-12",
         today: "2026-12-19",
         server_date: "2026-12-19",
-        backup_stale: false,
-        backup_verified_at: null,
         hour: 14,
         free: -2184750,
         cash: 123456,
@@ -922,7 +920,13 @@ export default async function checkLayout(root) {
       await shot("bill-end", true, true);
       await close();
       await open(text("Запланировать поездку"), "trip");
+      // Wait for this calculation, not the result of the previous form state.
+      const calculated = page.waitForResponse((response) =>
+        response.url().includes("/scenarios/preview") &&
+        !!response.request().postDataJSON().data.trip,
+      );
       await click(text("Рассчитать поездку"));
+      await calculated;
       await shot("trip-cost");
       await close();
       await open(text("Маршрут на несколько дней"), "route");

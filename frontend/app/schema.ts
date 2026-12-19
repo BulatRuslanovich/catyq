@@ -1,0 +1,227 @@
+import { z } from "zod";
+
+const version = z.int().nonnegative();
+export const receipt = z.object({ version });
+export const requestStatus = z.object({ version: version.nullable() });
+export const errorBody = z.object({
+  code: z.int(),
+  field: z.string(),
+  message: z.string(),
+});
+
+const transaction = z.looseObject({
+  date: z.iso.date(),
+  account: z.string().min(1),
+  amount: z
+    .int()
+    .min(-10000000000)
+    .max(10000000000)
+    .refine((n) => n !== 0),
+  kind: z.enum(["expense", "income", "transfer", "refund", "unknown"]),
+});
+export const transactionRequest = z.object({
+  version,
+  data: transaction.refine(
+    (t) =>
+      t.kind === "transfer" ||
+      (t.kind === "expense" ? t.amount < 0 : t.amount > 0),
+  ),
+});
+const row = transaction.extend({
+  id: z.string().min(1),
+  name: z.string(),
+  category: z.string(),
+  note: z.string().optional(),
+  item: z.string().optional(),
+  funded: z.int().optional(),
+  goal: z.string().optional(),
+  original: z.string().optional(),
+  peer: z.string().optional(),
+  parts: z
+    .array(
+      z.looseObject({
+        amount: z.int(),
+        category: z.string(),
+        item: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+const text = z.string(),
+  money = z.int(),
+  flag = z.boolean();
+const account = z.looseObject({
+  id: text.min(1),
+  name: text,
+  kind: text,
+  opening: money.nullish(),
+  bank_balance: money.nullish(),
+  checked: text.nullish(),
+  date: text.nullish(),
+});
+const planned = z.looseObject({
+  id: text,
+  name: text,
+  kind: text,
+  amount: money,
+  date: text.nullish(),
+  dates: z.array(text).optional(),
+  frequency: text.optional(),
+  interval: money.optional(),
+  status: text.optional(),
+  category: text.optional(),
+  account: text.optional(),
+  route: text.optional(),
+  cover: money.optional(),
+  funded: money.optional(),
+  trip: z
+    .looseObject({
+      both: flag,
+      km100: money,
+      liters100: money,
+      price: money,
+      extra: money,
+    })
+    .nullish(),
+});
+const item = planned.extend({
+  left: money,
+  fact: money,
+  overdue: flag.optional(),
+});
+const plan = z.looseObject({
+  items: z.array(planned),
+  limits: z.record(text, money),
+  target: money,
+  save_date: text.nullish(),
+  closed: flag.optional(),
+});
+const category = z.looseObject({
+  name: text,
+  left: money,
+  limit: money,
+  spent: money,
+  used: money,
+  over: money.default(0),
+});
+const goal = z.looseObject({
+  id: text,
+  name: text,
+  amount: money,
+  allocated: money.optional(),
+  balance: money,
+});
+const common = z.looseObject({
+  version,
+  month: text.regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  today: z.iso.date(),
+  plan,
+  book: z.looseObject({
+    accounts: z.array(account),
+    partial: flag,
+    schedules: plan,
+    profiles: z.record(text, z.record(text, z.unknown())),
+    preferences: z.looseObject({
+      favorite: text.optional(),
+      archived: z.array(text),
+      warn: z.array(text),
+      categories: z.array(text).optional(),
+    }),
+    loan_end: text.optional(),
+    debt: money.nullish(),
+    last_payment: money.nullish(),
+    loan_payments: z.array(z.object({ date: text, amount: money })),
+    rules: z.array(
+      z.looseObject({ name: text, category: text, disabled: flag.optional() }),
+    ),
+  }),
+  imports: z.array(
+    z.looseObject({
+      id: text,
+      created: text,
+      count: money,
+      account: text,
+      applied: flag,
+    }),
+  ),
+});
+export const report = common.extend({
+  setup: z.literal(false).optional(),
+  server_date: z.iso.date(),
+  days: money.min(1).max(31),
+  daily: money,
+  available: money,
+  free: money,
+  gross: money,
+  actual: money,
+  rows: z.array(row),
+  items: z.array(item),
+  categories: z.array(category),
+  balances: z.array(
+    z.looseObject({
+      id: text,
+      balance: money.nullable(),
+      difference: money.nullable(),
+    }),
+  ),
+  alerts: z.array(text),
+  projection: z.array(money),
+  flow: z.array(
+    z.object({
+      date: text,
+      balance: money.nullable(),
+      income: money,
+      out: money,
+      low: money.nullable(),
+      warnings: z.array(z.object({ account: text, missing: money })),
+    }),
+  ),
+  timeline: z.array(
+    z.object({
+      month: text,
+      deposit: money,
+      purchases: money,
+      final_loan: flag.optional(),
+    }),
+  ),
+  goals: z.array(goal),
+  category_names: z.array(text),
+  spent: z.record(text, money),
+  cash: money.nullish(),
+  low: money.nullish(),
+  shortage: z.object({ date: text, amount: money }).nullish(),
+  as_of: text.optional(),
+  last_import: text.nullish(),
+  next: text.nullish(),
+  stale: flag.optional(),
+  two: z.array(money),
+  three: z.array(money),
+  average: money,
+  capital: money,
+  expected: money,
+  forecast: money,
+  freshness: money,
+  funded: money,
+  hour: money,
+  mood: money,
+  pending: money,
+  previous_capital: money,
+  received: money,
+  result: money,
+  saved: money,
+  target: money,
+  unassigned: money,
+  variable: money,
+});
+export const dashboard = z.union([
+  common.extend({ setup: z.literal(true) }),
+  report,
+]);
+export type Report = z.infer<typeof report>;
+export type Plan = z.infer<typeof plan>;
+export type Item = z.infer<typeof item>;
+export type Row = z.infer<typeof row>;
+export type Account = z.infer<typeof account>;
+export type Goal = z.infer<typeof goal>;
+export type Category = z.infer<typeof category>;

@@ -18,21 +18,22 @@ import org.json.*
 typealias Open = (String, JSONObject) -> Unit
 
 @Composable
-fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: () -> Unit) {
+internal fun Screen(page: Int, state: DashboardState, vm: Model, art: Boolean, open: Open, pick: () -> Unit) {
     val settings by vm.settings.collectAsState()
     fun flag(k: String) = settings[booleanPreferencesKey(k)] == true
-    val book = d.getJSONObject("book")
-    val items = d.list("items")
-    val rows = d.list("rows")
-    val accounts = book.list("accounts")
+    val d = requireNotNull(state.dashboard)
+    val book = d.book
+    val items = d.items.orEmpty()
+    val rows = d.rows.orEmpty()
+    val accounts = book.accounts
     val hidden = LocalPrivacy.current
     val manga = LocalManga.current
-    val current = d.text("server_date").take(7)
-    val period = YearMonth.parse(d.text("month"))
-    fun missing(i: JSONObject) =
-        i.text("kind") == "income" &&
-            i.optBoolean("overdue") &&
-            i.text("status") !in listOf("closed", "cancelled", "draft")
+    val current = d.serverDate.orEmpty().take(7)
+    val period = YearMonth.parse(d.month)
+    fun missing(i: ApiContract.Item) =
+        i.kind == "income" &&
+            i.overdue &&
+            i.status !in listOf("closed", "cancelled", "draft")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (page != 0 || period.toString() != current) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -47,13 +48,13 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Heading(dateLabel(d.text("today")))
+                Heading(dateLabel(d.today))
                 TextButton(pick) { Text("↑ Выписка") }
             }
         }
         if (page == 2) {
             val today =
-                if (current == period.toString()) LocalDate.parse(d.text("today"))
+                if (current == period.toString()) LocalDate.parse(d.today)
                 else period.atDay(2)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 for (k in -1L..5L) {
@@ -85,13 +86,13 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
             Spacer(Modifier.height(12.dp))
         }
         val reaction by vm.celebration.collectAsState()
-        LaunchedEffect(page, d.optLong("version"), hidden, d.optInt("hour")) {
+        LaunchedEffect(page, d.version, hidden, d.hour) {
             if (
                 page == 0 &&
                     !hidden &&
                     !flag("hide") &&
-                    d.optInt("hour") in 6..21 &&
-                    !d.optBoolean("stale") &&
+                    d.hour in 6..21 &&
+                    !d.stale &&
                     period.toString() == current
             )
                 vm.claim()
@@ -103,7 +104,7 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 !flag("hide"),
                 art,
                 reaction,
-                !flag("static") && !d.optBoolean("stale"),
+                !flag("static") && !d.stale,
                 { open("Расчёт", obj()) },
                 { open("Маскот", obj()) },
             )
@@ -112,56 +113,56 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Caption("До конца месяца")
-                        Heading(amount(d.optLong("available")))
+                        Heading(amount(requireNotNull(d.available)))
                     }
                     Column(Modifier.weight(1f)) {
                         Caption("Сверх плана")
-                        Heading(amount(d.optLong("free")))
+                        Heading(amount(requireNotNull(d.free)))
                     }
                 }
                 HorizontalDivider(thickness = 2.dp)
                 Caption(
                     accounts.joinToString(" · ") {
-                        it.text("name") +
+                        it.name +
                             " " +
-                            if (it.isNull("checked")) "без сверки"
-                            else dateLabel(it.text("checked"))
+                            if (it.checked == null) "без сверки"
+                            else dateLabel(it.checked)
                     }
                 )
-                if (book.optBoolean("partial")) Caption("Неполное покрытие счетов")
+                if (book.partial) Caption("Неполное покрытие счетов")
                 items.filter(::missing).forEach { i ->
-                    Line(i.text("name"), "Проверить", "Поступление исключено из прогноза") {
-                        open("Событие", i)
+                    Line(i.name, "Проверить", "Поступление исключено из прогноза") {
+                        open("Событие", state.edit("items", i.id.orEmpty()))
                     }
                 }
                 Section("Ближайшее")
                 val payments =
-                    items.filter { it.text("kind") != "income" && it.optLong("left") > 0 }
+                    items.filter { it.kind != "income" && it.left > 0 }
                 if (payments.isEmpty()) Caption("Платежей нет")
                 payments.take(2).forEach { r ->
-                    Line(r.text("name"), amount(r.optLong("left")), dateLabel(r.text("date"))) {
-                        open("Событие", r)
+                    Line(r.name, amount(r.left), dateLabel(r.date.orEmpty())) {
+                        open("Событие", state.edit("items", r.id.orEmpty()))
                     }
                 }
                 Action("Запланировать") { open("Событие", obj()) }
                 Section("Расходы")
-                d.list("categories").forEach { r ->
+                d.categories.orEmpty().forEach { r ->
                     Line(
-                        r.text("name"),
-                        amount(r.optLong("spent")),
-                        if (r.optLong("over") > 0 && !hidden)
-                            "! Превышение " + amount(r.optLong("over"))
-                        else "из " + amount(r.optLong("limit")),
+                        r.name,
+                        amount(r.spent),
+                        if (r.over > 0 && !hidden)
+                            "! Превышение " + amount(r.over)
+                        else "из " + amount(r.limit),
                     ) {
-                        open("Категория", r)
+                        open("Категория", state.category(r.name))
                     }
                     if (!hidden) {
                         val c = LocalContentColor.current
                         Canvas(Modifier.fillMaxWidth().height(6.dp).border(1.dp, c)) {
                             val width =
                                 size.width *
-                                    (r.optLong("used").toFloat() /
-                                            r.optLong("limit").coerceAtLeast(1))
+                                    (r.used.toFloat() /
+                                            r.limit.coerceAtLeast(1))
                                         .coerceIn(0f, 1f)
                             drawRect(
                                 c,
@@ -184,18 +185,18 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 }
                 Line(
                     "На счетах",
-                    if (d.isNull("cash")) "Нет данных" else amount(d.optLong("cash")),
-                    if (d.optBoolean("incomplete")) "Остаток не подтверждён" else "",
+                    if (d.cash == null) "Нет данных" else amount(d.cash),
+                    if (d.incomplete) "Остаток не подтверждён" else "",
                 ) {
                     open("По дням", obj())
                 }
-                d.optJSONObject("shortage")?.let {
-                    Line("Нехватка " + dateLabel(it.text("date")), amount(it.optLong("amount")))
+                d.shortage?.let {
+                    Line("Нехватка " + dateLabel(it.date), amount(it.amount))
                 }
                 Line(
                     "Накопления",
-                    amount(d.optLong("saved")),
-                    "Цель " + amount(d.optLong("target")),
+                    amount(d.saved),
+                    "Цель " + amount(d.target),
                 )
             }
             1 -> {
@@ -204,42 +205,42 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 var bank by rememberSaveable { mutableStateOf("Все счета") }
                 if (!hidden) Field("Поиск", search) { search = it }
                 Choices(listOf("Все", "Бюджет", "Проверить"), scope) { scope = it }
-                Choices(listOf("Все счета") + accounts.map { it.text("name") }, bank) { bank = it }
+                Choices(listOf("Все счета") + accounts.map { it.name }, bank) { bank = it }
                 TextButton(pick) { Text("Загрузить выписку") }
                 var limit by rememberSaveable { mutableIntStateOf(100) }
                 val matches =
                     remember(search, d, scope, bank) {
                         rows.filter { t ->
-                            val a = accounts.firstOrNull { it.text("id") == t.text("account") }
+                            val a = accounts.firstOrNull { it.id == t.account }
                             val check =
-                                t.text("kind") == "unknown" || t.text("category") == "Без категории"
+                                t.kind == "unknown" || t.category == "Без категории"
                             val type =
                                 mapOf(
                                     "transfer" to "Перевод",
                                     "expense" to "Расход",
                                     "income" to "Доход",
                                     "refund" to "Возврат",
-                                )[t.text("kind")]
-                            (bank == "Все счета" || a?.text("name") == bank) &&
+                                )[t.kind]
+                            (bank == "Все счета" || a?.name == bank) &&
                                 (scope == "Все" ||
-                                    scope == "Бюджет" && t.text("kind") != "transfer" ||
+                                    scope == "Бюджет" && t.kind != "transfer" ||
                                     scope == "Проверить" && check) &&
-                                (t.text("category") +
+                                (t.category +
                                         " " +
-                                        t.text("date") +
+                                        t.date +
                                         " " +
-                                        t.text("note") +
+                                        t.note +
                                         " " +
-                                        t.text("name") +
+                                        t.name +
                                         " " +
                                         type +
                                         " " +
-                                        t.optJSONArray("parts") +
+                                        t.parts +
                                         " " +
                                         " " +
-                                        money(t.optLong("amount")) +
+                                        money(t.amount) +
                                         " " +
-                                        a?.text("name"))
+                                        a?.name)
                                     .contains(search, true)
                         }
                     }
@@ -247,13 +248,13 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                     Line("Показано $limit из " + matches.size, "Ещё 100") { limit += 100 }
                 matches.take(limit).forEach { r ->
                     val review =
-                        r.text("kind") == "unknown" || r.text("category") == "Без категории"
+                        r.kind == "unknown" || r.category == "Без категории"
                     Line(
-                        (if (review) "! " else "") + r.text("name"),
-                        amount(r.optLong("amount")),
-                        dateLabel(r.text("date")) + " · " + r.text("category"),
+                        (if (review) "! " else "") + r.name,
+                        amount(r.amount),
+                        dateLabel(r.date.orEmpty()) + " · " + r.category,
                     ) {
-                        open("Операция", r)
+                        open("Операция", state.edit("rows", r.id.orEmpty()))
                     }
                 }
                 if (rows.isEmpty()) Caption("Пока нет операций")
@@ -266,33 +267,33 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                 for (done in listOf(false, true)) {
                     Section(if (done) "Завершено" else "Предстоит")
                     items
-                        .filter { (it.optLong("left") == 0L && !missing(it)) == done }
+                        .filter { (it.left == 0L && !missing(it)) == done }
                         .forEach { r ->
                             Line(
-                                r.text("name"),
+                                r.name,
                                 amount(
-                                    if (missing(r)) r.optLong("amount") - r.optLong("fact")
-                                    else r.optLong(if (done) "fact" else "left")
+                                    if (missing(r)) r.amount - r.fact
+                                    else if (done) r.fact else r.left
                                 ),
-                                dateLabel(r.text("date")),
+                                dateLabel(r.date.orEmpty()),
                             ) {
-                                open("Событие", r)
+                                open("Событие", state.edit("items", r.id.orEmpty()))
                             }
                         }
                 }
-                Line("Изменить бюджет") { open("Бюджет", d.getJSONObject("plan")) }
+                Line("Изменить бюджет") { open("Бюджет", state.plan) }
                 Line("Прогноз по дням") { open("По дням", obj()) }
             }
             3 -> {
-                val series = d.getJSONArray("projection")
+                val series = requireNotNull(d.projection)
                 if (!hidden) {
                     val c = LocalContentColor.current
                     Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-                        val max = series.getLong(12).coerceAtLeast(1)
+                        val max = series.get(12).coerceAtLeast(1)
                         fun point(k: Int) =
                             androidx.compose.ui.geometry.Offset(
                                 8 + (size.width - 16) * k / 12,
-                                size.height - 10 - (size.height - 24) * series.getLong(k) / max,
+                                size.height - 10 - (size.height - 24) * series.get(k) / max,
                             )
                         for (i in 0..12) {
                             drawCircle(c, 7f, point(i))
@@ -300,25 +301,25 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                         }
                     }
                 }
-                Line("Через полгода", amount(series.getLong(6)))
-                Line("Через год", amount(series.getLong(12)))
-                Line("Автокредит", book.text("loan_end").ifEmpty { "Ещё 2–3 платежа" }) {
-                    open("Автокредит", book)
+                Line("Через полгода", amount(series.get(6)))
+                Line("Через год", amount(series.get(12)))
+                Line("Автокредит", book.loan_end.ifEmpty { "Ещё 2–3 платежа" }) {
+                    open("Автокредит", state.book)
                 }
                 Section("Мои цели")
-                d.list("goals").forEach { r ->
+                d.goals.forEach { r ->
                     Line(
-                        r.text("name"),
-                        amount(r.optLong("balance")),
-                        "из " + amount(r.optLong("amount")),
+                        r.name,
+                        amount(r.balance),
+                        "из " + amount(r.amount),
                     ) {
-                        open("Цель", r)
+                        open("Цель", state.edit("goals", r.id.orEmpty()))
                     }
                 }
-                Line("Не распределено", amount(d.optLong("unassigned")))
+                Line("Не распределено", amount(d.unassigned))
                 Action("Добавить цель") { open("Цель", obj()) }
-                Line("Цель месяца", amount(d.optLong("target")))
-                Line("По текущему плану", amount(d.optLong("forecast")))
+                Line("Цель месяца", amount(d.target))
+                Line("По текущему плану", amount(d.forecast))
             }
             4 -> {
                 if (manga && !flag("hide")) Pic(R.drawable.m3, null, Modifier.fillMaxWidth().height(70.dp))
@@ -365,28 +366,21 @@ fun Screen(page: Int, d: JSONObject, vm: Model, art: Boolean, open: Open, pick: 
                         else cancelReminder(vm.app, key)
                     }
                 }
-                if (d.optBoolean("backup_stale")) Caption("Нет доступной резервной копии за последние сутки")
-                val verified = runCatching {
-                    java.time.Instant.parse(d.text("backup_verified_at"))
-                        .atZone(java.time.ZoneId.systemDefault())
-                        .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-                }.getOrDefault("нет данных")
-                Caption("Последнее пробное восстановление — $verified")
                 Section("Счета")
                 accounts.forEachIndexed { i, r ->
-                    val a = d.list("balances")[i]
+                    val balance = d.balances.orEmpty().getOrNull(i)?.balance
                     Line(
-                        r.text("name"),
-                        if (a.isNull("balance")) "Неизвестно" else amount(a.optLong("balance")),
+                        r.name,
+                        if (balance == null) "Неизвестно" else amount(balance),
                     ) {
-                        open("Счёт", r)
+                        open("Счёт", state.edit("accounts", r.id.orEmpty()))
                     }
                 }
                 Line("Добавить счёт") { open("Счёт", obj()) }
                 Line("Отчёты") { open("Отчёты", obj()) }
-                Line("Шаблон месяца") { open("Шаблон", book.getJSONObject("schedules")) }
+                Line("Шаблон месяца") { open("Шаблон", state.schedules) }
                 Line("Правила") { open("Правила", obj()) }
-                Line("Сверка месяца") { open("Сверка месяца", d.getJSONObject("plan")) }
+                Line("Сверка месяца") { open("Сверка месяца", state.plan) }
                 Line("История импорта") { open("История импорта", obj()) }
                 val csv =
                     androidx.activity.compose.rememberLauncherForActivityResult(
@@ -1026,31 +1020,31 @@ fun Sheet(
                         .onFailure { vm.error.value = "Проверьте суммы" }
                 }
             } else {
-                val rows = result.list("rows")
-                Line("Счёт", names[result.text("account")] ?: account)
+                val rows = result.rows
+                Line("Счёт", names[result.account] ?: account)
                 val profileName =
                     v(
                         "profile_name",
                         v("profile")
-                            .takeIf { it.startsWith(result.text("account") + ":") }
+                            .takeIf { it.startsWith(result.account + ":") }
                             ?.substringAfter(":")
                             .orEmpty(),
                     )
-                if (result.optBoolean("pdf")) Line("Документ", "Справка Т-Банка")
+                if (result.pdf) Line("Документ", "Справка Т-Банка")
                 else if (profileName.isNotBlank()) Line("Профиль", profileName)
-                result.optJSONArray("period")?.let {
-                    if (it.length() == 2) Caption(it.optString(0) + " — " + it.optString(1))
+                result.period?.let {
+                    if (it.size == 2) Caption(it[0] + " — " + it[1])
                 }
                 Line("Строк", rows.size.toString())
-                Line("Повторы", rows.count { it.optBoolean("duplicate") }.toString())
+                Line("Повторы", rows.count { it.duplicate }.toString())
                 Line(
                     "Новые",
-                    rows.count { !it.optBoolean("duplicate") && it.isNull("candidate") }.toString(),
+                    rows.count { !it.duplicate && (it.candidate == null) }.toString(),
                 )
-                Line("Приход", amount(result.optLong("income")))
-                Line("Списания", amount(result.optLong("out")))
+                Line("Приход", amount(result.income))
+                Line("Списания", amount(result.out))
                 Caption(
-                    if (result.optBoolean("verified")) "Контрольные суммы совпали"
+                    if (result.verified) "Контрольные суммы совпали"
                     else "Контрольные суммы не сверены"
                 )
                 var take by remember { mutableIntStateOf(0) }
@@ -1060,32 +1054,32 @@ fun Sheet(
                     }
                 rows.take(take).forEach { t ->
                     val source =
-                        if (t.optInt("page") > 0) "стр. " + t.text("page")
-                        else "№ " + t.text("line")
+                        if (t.page > 0) "стр. " + t.page
+                        else "№ " + t.line
                     Line(
-                        t.text("name"),
-                        amount(t.optLong("amount")),
-                        source + " · " + t.text("date") + " " + t.text("time"),
+                        t.name,
+                        amount(t.amount),
+                        source + " · " + t.date + " " + t.time,
                     )
                 }
                 if (take in 1 until rows.size) Line("Ещё строки") { take += 30 }
                 val candidates =
-                    rows.filter { !it.isNull("candidate") && !it.optBoolean("duplicate") }
+                    rows.filter { it.candidate != null && !it.duplicate }
                 candidates.forEach { t ->
-                    Caption(t.text("name") + " " + amount(t.optLong("amount")))
-                    options(t.text("id"), mapOf("skip" to "Повтор", "new" to "Новая"), "")
+                    Caption(t.name + " " + amount(t.amount))
+                    options(t.id, mapOf("skip" to "Повтор", "new" to "Новая"), "")
                 }
                 rows
-                    .filter { it.has("matches") || it.has("transfers") }
+                    .filter { it.matches.isNotEmpty() || it.transfers.isNotEmpty() }
                     .forEach { t ->
-                        Caption(t.text("name") + " · " + amount(t.optLong("amount")))
+                        Caption(t.name + " · " + amount(t.amount))
                         options(
-                            "link" + t.text("id"),
+                            "link" + t.id,
                             mapOf("" to "Не связывать") +
-                                t.list("matches").associate { it.text("id") to it.text("name") } +
-                                t.list("transfers").associate {
-                                    it.text("id") to
-                                        ("Перевод " + it.text("name") + " " + it.text("date"))
+                                t.matches.associate { it.id to it.name } +
+                                t.transfers.associate {
+                                    it.id to
+                                        ("Перевод " + it.name + " " + it.date)
                                 },
                             "",
                         )
@@ -1096,7 +1090,7 @@ fun Sheet(
                             JSONObject(
                                 candidates
                                     .mapNotNull { t ->
-                                        val key = t.text("id")
+                                        val key = t.id
                                         values[key]?.let { key to it }
                                     }
                                     .toMap()
@@ -1109,14 +1103,14 @@ fun Sheet(
                             ),
                         "profile_name" to profileName,
                     )
-                val closed = (result.optJSONArray("closed")?.length() ?: 0) > 0
+                val closed = result.closed.isNotEmpty()
                 var diff by remember(choices.toString()) { mutableStateOf<JSONObject?>(null) }
                 val scope = rememberCoroutineScope()
-                if (result.optBoolean("applied")) Caption("Уже применено")
+                if (result.applied) Caption("Уже применено")
                 else if (closed && diff == null)
                     Action("Проверить закрытые месяцы") {
                         scope.launch {
-                            runCatching { vm.importDiff(result.text("id"), choices) }
+                            runCatching { vm.importDiff(result.id, choices) }
                                 .onSuccess { diff = it }
                                 .onFailure { vm.error.value = "Проверьте совпадения и повторите" }
                         }
@@ -1131,7 +1125,7 @@ fun Sheet(
                     }
                     Action(if (closed) "Открыть месяцы и применить" else "Применить") {
                         vm.save(
-                            "imports/" + result.text("id") + "/apply",
+                            "imports/" + result.id + "/apply",
                             choices.put("reopen", closed),
                             close,
                         )

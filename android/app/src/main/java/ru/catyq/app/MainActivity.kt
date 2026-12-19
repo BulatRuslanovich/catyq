@@ -273,8 +273,8 @@ fun Choices(options: List<String>, chosen: String, set: (String) -> Unit) {
 }
 
 @Composable
-fun Hero(
-    d: JSONObject,
+internal fun Hero(
+    d: ApiContract.Dashboard,
     index: Int,
     show: Boolean,
     art: Boolean,
@@ -284,21 +284,21 @@ fun Hero(
     gallery: () -> Unit,
 ) {
     val isHome = index == 0
-    val free = d.optLong("free")
+    val free = requireNotNull(d.free)
     val deficit = free < 0 && !LocalPrivacy.current
     val price =
         amount(
             when (index) {
-                1 -> d.optLong("gross")
+                1 -> requireNotNull(d.gross)
                 2 -> free
-                3 -> d.optLong("capital")
-                else -> if (deficit) -free else d.optLong("daily")
+                3 -> d.capital
+                else -> if (deficit) -free else requireNotNull(d.daily)
             }
         )
-    val date = LocalDate.parse(d.getString("today"))
+    val date = LocalDate.parse(d.today)
     val scene =
-        if (LocalPrivacy.current || d.optBoolean("stale")) 0 else (reaction ?: d.optInt("mood")).takeIf { it in moods.indices } ?: 0
-    val h = d.optInt("hour")
+        if (LocalPrivacy.current || d.stale) 0 else (reaction ?: d.mood).takeIf { it in moods.indices } ?: 0
+    val h = d.hour
     val time =
         when (h) {
             in 6..9 -> 0
@@ -393,8 +393,8 @@ fun Hero(
                     3 -> "Всего накоплено"
                     else ->
                         if (deficit) "Дефицит"
-                        else if (d.text("month") != d.text("server_date").take(7))
-                            "План · " + d.text("month")
+                        else if (d.month != d.serverDate.orEmpty().take(7))
+                            "План · " + d.month
                         else "Сегодня · " + dateLabel(date.toString())
                 }
             )
@@ -402,7 +402,7 @@ fun Hero(
             if (isHome) {
                 Caption(
                     if (deficit) "Расходы и резервы выше бюджета"
-                    else "Осталось дней · " + d.optInt("days")
+                    else "Осталось дней · " + requireNotNull(d.days)
                 )
                 Text(
                     "Как посчитано ›",
@@ -445,7 +445,8 @@ fun Catyq(vm: Model) {
     val ready by vm.ready.collectAsState()
     val uri by vm.file.collectAsState()
     val previewBatch by vm.batch.collectAsState()
-    val d = data
+    val current = data
+    val d = current?.raw
     CompositionLocalProvider(LocalManga provides manga, LocalPrivacy provides private) {
         MaterialTheme(colorScheme = palette) {
             Surface(Modifier.fillMaxSize()) {
@@ -689,7 +690,7 @@ fun Catyq(vm: Model) {
                             if (error.isNotBlank()) Text(error)
                             NavHost(nav, "0") {
                                 for (i in titles.indices) composable(i.toString()) {
-                                    Screen(i, d, vm, art, ::open) {
+                                    Screen(i, current, vm, art, ::open) {
                                         pick.launch(
                                             arrayOf(
                                                 "application/pdf",

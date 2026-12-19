@@ -94,7 +94,7 @@ class WorkflowTest {
             assertEquals(req.headers["Idempotency-Key"], retry.headers["Idempotency-Key"])
             val original = req.body!!.utf8()
             assertEquals(expense, ApiContract.change(original))
-            assertEquals(1, model.state.value!!.getJSONArray("rows").length())
+            assertEquals(1, model.state.value!!.dashboard!!.rows!!.size)
             ui.onNodeWithText("Операции").performClick()
             shown(expense.data.name)
             ui.onAllNodesWithText(expense.data.name).assertCountEquals(1)

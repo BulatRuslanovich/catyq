@@ -19,13 +19,15 @@ make smoke
 | Target | Coverage |
 |---|---|
 | `make rust-check` | Formatting, Clippy with warnings treated as errors, and Rust tests |
-| `make web-check` | ESLint, Prettier, TypeScript, Vitest and the static Next.js export under `frontend/out-v2` |
+| `make web-check` | ESLint, Prettier, TypeScript, Vitest and the static Next.js export under `frontend/out` |
 | `make deploy-check` | Installer syntax, Compose configuration with dummy settings, HTTP test configuration guards, OpenAPI schemas, documentation links and JSON examples |
 | `make check` | All three groups above |
-| `make test-db` | SQLx recovery and concurrent event tests |
-| `make smoke` | Parser limits, XLSX, CSV, both T-Bank PDF layouts, mismatched totals, conflicts, retries, undo and recovery |
+| `make test-db` | Concurrent claim of a single event using in-memory SQLite |
+| `make smoke` | Parser limits, XLSX, CSV, both T-Bank PDF layouts, mismatched totals, conflicts, retries, undo, closing a month and SQLite integrity |
 | `make test-expense` | Chromium with the actual Rust server and a disposable database. Run after building the web app and installing Chromium. |
 | `make benchmark` | A separate 20,000-entry development benchmark. The local debug build differs from the release environment in the [acceptance report](acceptance.md) |
+| `make container-check` | Separate backend and frontend builds, local UI, login, reset, revocation and restart on a disposable volume |
+| `make benchmark-release` | Release builds, SQLite and local HTTPS with 2 CPUs and 3,880 MiB total. Requires Linux cgroup v2 and Compose 2.24.4+ |
 | `make android-check` | JUnit, Android Lint and debug builds of the app and instrumentation APKs |
 | `make layout` | Chromium checks across five tabs, dialogs, screen widths, interaction states and a lost expense response |
 
@@ -41,11 +43,9 @@ When changing the API, capture examples only from synthetic data, update the sch
 
 ## Database isolation
 
-For `test-db`, `smoke`, `test-expense` and `benchmark`, [tests/run.py](../tests/run.py) starts a separate PostgreSQL 17 container for each scenario with temporary storage and a random port on 127.0.0.1. The runner generates credentials, starts a loopback-only test server when required and stops the container after each test. The HTTP tests write data. Never point them at a personal installation.
+[The runner](../tests/run.py) starts each HTTP scenario with a new temporary SQLite file, random credentials and a loopback port. The advanced test checks saved batches, revisions and closed months and runs `PRAGMA integrity_check` after the server exits. The Compose checks use independent random project names and remove their own volumes. Never point writing tests at a personal installation.
 
-The recovery scenario restores the first automatic backup into an empty database. It tests rejection of a wrong key, runs a trial restore and compares all seven tables after restoring a later backup to another fresh database.
-
-The SQLx group skips `check_local_statement_overlap`. To run that optional check locally, set `CATYQ_TEST_CERTIFICATE` and `CATYQ_TEST_MONTHLY` to two PDFs for the same account where the certificate covers the full monthly statement. Keep these documents out of CI.
+The standard suite skips `check_local_statement_overlap`. To run that optional check locally, set `CATYQ_TEST_CERTIFICATE` and `CATYQ_TEST_MONTHLY` to two PDFs for the same account where the certificate covers the full monthly statement. Keep these documents out of CI.
 
 ```bash
 cargo test --manifest-path backend/Cargo.toml -p catyq-app check_local_statement_overlap -- --ignored
@@ -84,7 +84,7 @@ node --test tests/contract.test.mjs tests/config.test.mjs tests/docs.test.mjs
 .\android\gradlew.bat -p android testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
 ```
 
-Use Linux or WSL with Docker for the isolated HTTP runner. It uses the native Linux executable. [Start-Catyq.ps1](../Start-Catyq.ps1) also builds a WASI reader for Windows and starts local PostgreSQL. Pass a new `-DataDirectory` for manual testing.
+Use Linux or WSL for the isolated HTTP runner. It uses the native Linux executable. [Start-Catyq.ps1](../Start-Catyq.ps1) also builds a WASI reader for Windows and opens the local SQLite file. Pass a new `-DataDirectory` for manual testing.
 
 ## Windows reader checks
 
@@ -99,8 +99,8 @@ python tests/statement.py output/fiction.pdf C:/Windows/Fonts/arial.ttf
 python tests/statement.py output/mismatch.pdf C:/Windows/Fonts/arial.ttf --mismatch
 python tests/statement.py output/monthly.pdf C:/Windows/Fonts/arial.ttf --monthly
 python tests/statement.py output/monthly-bad.pdf C:/Windows/Fonts/arial.ttf --monthly --mismatch
-python tests/parse.py backend/target/v2/release/catyq-app.exe output/table.xlsx output/bench.pdf
-python tests/limits.py backend/target/v2/release/catyq-app.exe
+python tests/parse.py backend/target/release/catyq-app.exe output/table.xlsx output/bench.pdf
+python tests/limits.py backend/target/release/catyq-app.exe
 python tests/check_statement.py output/fiction.pdf --expect 2 12300 41235
 ```
 

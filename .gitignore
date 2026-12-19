@@ -3,7 +3,7 @@ output/
 *.log
 node_modules/
 .next/
-frontend/out/
+frontend/out*/
 .env
 *.jks
 *.keystore
@@ -27,7 +27,5 @@ frontend/next-env.d.ts
 *.hash
 *.key
 *.enc
-
-
-frontend/out-v2/
-frontend/out-staging/
+*.sqlite
+*.sqlite-*

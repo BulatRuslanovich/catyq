@@ -1,0 +1,123 @@
+import {
+  ChartColumn,
+  Settings,
+  SlidersHorizontal,
+  Wallet,
+  FileDown,
+} from "lucide-react";
+import type { Report, Plan, Account } from "./schema";
+import type { Controls } from "./controls";
+type Props = {
+  styleSwitch: React.ReactNode;
+  theme: string;
+  paint: (v: string) => void;
+  motion: string;
+  move: (v: string) => void;
+  gallery: () => void;
+  editPlan: (p: Plan, title: string) => void;
+  b: Report["book"];
+  prefs: Report["book"]["preferences"] | undefined;
+  d: Report;
+  accounts: Account[];
+  today: string;
+  logout: (all?: boolean) => Promise<void>;
+  controls: Controls;
+};
+export function More({
+  styleSwitch,
+  theme,
+  paint,
+  motion,
+  move,
+  gallery,
+  editPlan,
+  b,
+  prefs,
+  d,
+  accounts,
+  today,
+  logout,
+  controls,
+}: Props) {
+  const { artwork, buttons, line, row, open, fmt, cash, amount } = controls;
+  return (
+    <div className="grid">
+      <section>
+        <div className="cover slim">
+          <h2>Настройки</h2>
+          {artwork(3)}
+        </div>
+        <details className="appearance-panel">
+          <summary>Внешний вид</summary>
+          <h3>Стиль приложения</h3>
+          {styleSwitch}
+          <h3>Тема</h3>
+          {buttons({ light: "Светлая", dark: "Тёмная" }, theme, paint)}
+          <h3>Маскот</h3>
+          {buttons(
+            {
+              animate: "С движением",
+              static: "Статично",
+              hide: "Скрыть",
+            },
+            motion,
+            move,
+          )}
+          {line("Галерея реакций", "", gallery)}
+        </details>
+        {row("r", ChartColumn, "Отчёты", "", "", () => open("Отчёты"))}
+        {row("s", Settings, "Шаблон месяца", "", "", () =>
+          editPlan(b.schedules, "Шаблон месяца"),
+        )}
+        {row("c", SlidersHorizontal, "Правила", "", b.rules.length + "", () =>
+          open("Правила"),
+        )}
+        {line("Категории и уведомления", "", () =>
+          open("Настройки бюджета", {
+            ...prefs,
+            freshness: d.freshness,
+          }),
+        )}
+        {line("Сверка месяца", "", () => open("Сверка месяца"))}
+        {line("Журнал изменений", "", () => open("Журнал изменений"))}
+      </section>
+      <section>
+        <h2>Счета</h2>
+        {accounts.map((a, i) =>
+          row(
+            a.id,
+            Wallet,
+            a.name,
+            a.checked ? "Сверка · " + fmt(a.checked) : "Нет сверки",
+            cash(d.balances[i].balance),
+            () =>
+              open("Счёт", {
+                ...a,
+                opening: amount(a.opening),
+                bank_balance: amount(a.bank_balance),
+              }),
+          ),
+        )}
+        {line("Добавить счёт", "", () =>
+          open("Счёт", { kind: "cash", date: today }),
+        )}
+        <h2>Данные</h2>
+        {line("История импорта", "", () => open("История импорта"))}
+        <div className="pair">
+          {["csv", "json"].map((x) => (
+            <a
+              key={x}
+              href={"/api/v1/export?format=" + x}
+              download={"catyq." + x}
+            >
+              <FileDown />
+              {x.toUpperCase()}
+            </a>
+          ))}
+        </div>
+        {line("Выйти", "", () => logout())}
+        {line("Выйти на всех устройствах", "", () => logout(true))}
+      </section>
+    </div>
+  );
+}
