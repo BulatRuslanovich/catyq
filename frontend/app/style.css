@@ -307,6 +307,26 @@ em {
 .panel {
   clip-path: polygon(15% 0, 100% 0, 100% 100%, 0 100%);
 }
+/* Keep faces in view when the square art fills a landscape banner. */
+:is(.picture[data-scene="0"] img, .panel[data-scene="0"]) {
+  object-position: 40% 25%;
+}
+.picture[data-scene="1"] img,
+.picture[data-scene="2"] img,
+.panel[data-scene="2"] {
+  object-position: 65% 12%;
+}
+.picture[data-scene="3"] img,
+.panel[data-scene="3"] {
+  object-position: 35% 12%;
+}
+.picture[data-scene="4"] img {
+  object-position: 70% 45%;
+}
+.picture[data-scene="5"] img,
+.panel[data-scene="5"] {
+  object-position: 50% 5%;
+}
 .ink:before,
 .cover:has(img):before {
   content: "";

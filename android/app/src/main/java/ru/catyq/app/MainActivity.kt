@@ -333,8 +333,9 @@ internal fun Hero(
     ) {
         if (visible)
             Box(Modifier.matchParentSize()) {
+                val animate = isHome && motion && android.animation.ValueAnimator.areAnimatorsEnabled()
                 val scale =
-                    if (isHome && motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    if (animate) {
                         rememberInfiniteTransition(label = "Маскот")
                             .animateFloat(
                                 1f,
@@ -342,6 +343,12 @@ internal fun Hero(
                                 infiniteRepeatable(tween(2100), RepeatMode.Reverse),
                                 label = "Дыхание",
                             )
+                    } else rememberUpdatedState(1f)
+                val fade =
+                    if (animate && art) {
+                        val opacity = remember(image) { Animatable(.55f) }
+                        LaunchedEffect(opacity) { opacity.animateTo(1f, tween(320)) }
+                        opacity.asState()
                     } else rememberUpdatedState(1f)
                 val edge = GenericShape { size, _ ->
                     moveTo(size.width * .16f, 0f)
@@ -358,6 +365,7 @@ internal fun Hero(
                         .fillMaxWidth(if (isHome) .48f else .38f)
                         .clip(edge)
                         .graphicsLayer {
+                            alpha = fade.value
                             scaleX = scale.value
                             scaleY = scale.value
                         }

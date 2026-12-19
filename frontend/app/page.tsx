@@ -358,7 +358,14 @@ function App() {
   );
   const artwork = (index: number) =>
     motion !== "hide" &&
-    manga && <img className="panel" alt="" src={"/m" + index + ".webp"} />;
+    manga && (
+      <img
+        className="panel"
+        data-scene={index}
+        alt=""
+        src={"/m" + index + ".webp"}
+      />
+    );
   const icon = (name: string) =>
     name === "Продукты"
       ? ShoppingBasket

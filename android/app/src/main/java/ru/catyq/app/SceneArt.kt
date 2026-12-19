@@ -3,6 +3,8 @@ package ru.catyq.app
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -64,5 +66,14 @@ internal fun sceneDrawable(manga: Boolean, mood: Int, season: Int, time: Int): I
 
 @Composable
 internal fun Pic(@DrawableRes resource: Int, desc: String?, modifier: Modifier) {
-    Image(painterResource(resource), desc, modifier, contentScale = ContentScale.Crop)
+    // Keep the face visible in wide banners. Square gallery cells show the whole scene.
+    val focus = when (resource) {
+        R.drawable.m0 -> BiasAlignment(-.2f, -.5f)
+        R.drawable.m1, R.drawable.m2 -> BiasAlignment(.3f, -.76f)
+        R.drawable.m3 -> BiasAlignment(-.3f, -.76f)
+        R.drawable.m4 -> BiasAlignment(.4f, -.1f)
+        R.drawable.m5 -> BiasAlignment(0f, -.9f)
+        else -> Alignment.Center
+    }
+    Image(painterResource(resource), desc, modifier, alignment = focus, contentScale = ContentScale.Crop)
 }
