@@ -22,6 +22,7 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export class InvalidResponseError extends Error {}
 
 export async function api<T = unknown>(
   path: string,
@@ -52,7 +53,8 @@ export async function api<T = unknown>(
 
 function decode<T>(schema: z.ZodType<T>, value: unknown) {
   const result = schema.safeParse(value);
-  if (!result.success) throw Error("Некорректный ответ сервера");
+  if (!result.success)
+    throw new InvalidResponseError("Некорректный ответ сервера");
   return result.data;
 }
 

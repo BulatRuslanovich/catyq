@@ -93,7 +93,7 @@ export default async function checkLayout(root) {
                   document.querySelector("nav").getBoundingClientRect().top
               )
                 errors.push("first payment below fold");
-              if (grid.querySelector("details[open]"))
+              if (grid.querySelector(".monthly details[open], .forecast-panel[open]"))
                 errors.push("unexpected expanded section");
               if (box(".figures em").right > box(".figures").right + 1)
                 errors.push("amount");
@@ -123,7 +123,13 @@ export default async function checkLayout(root) {
         const bounds = await card.boundingBox();
         const fill = (el) => getComputedStyle(el).backgroundColor;
         await row.hover();
-        if ((await card.evaluate(fill)) === (await row.evaluate(fill)))
+        const highlight = await row.evaluate(
+          (el) => getComputedStyle(el, "::after").backgroundColor,
+        );
+        if (
+          highlight === "rgba(0, 0, 0, 0)" ||
+          (await card.evaluate(fill)) === highlight
+        )
           issues.push([mode, selector, "hover merges with summary"]);
         await page.mouse.move(0, 0);
         await (
@@ -238,6 +244,11 @@ export default async function checkLayout(root) {
                 c.transform,
               ];
             });
+            for (const pseudo of ["::before", "::after"]) {
+              const style = getComputedStyle(el, pseudo);
+              if (style.content !== "none")
+                appearance.push([style.backgroundColor]);
+            }
             return {
               appearance: JSON.stringify(appearance),
               box: JSON.stringify([b.x, b.y, b.width, b.height]),
@@ -768,7 +779,7 @@ export default async function checkLayout(root) {
         issues.push([width, "wrong daily amount"]);
       if (!(await page.locator(".shortfall").isVisible()))
         issues.push([width, "missing shortfall"]);
-      if (await page.locator(".home details[open]").count())
+      if (await page.locator(".monthly details[open], .forecast-panel[open]").count())
         issues.push([width, "monthly details expanded"]);
       for (const section of ["expenses", "accounts", "savings"]) {
         await click(page.locator("." + section + " summary"));

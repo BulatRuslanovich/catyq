@@ -17,6 +17,29 @@ for (const mode of [
   });
 }
 
+test("incompatible dashboard, connection loss and recovery", async ({ page }) => {
+  const report = JSON.parse(
+    readFileSync(new URL("../fixtures/api/before.json", import.meta.url), "utf8"),
+  );
+  let state = "old";
+  await page.route("**/api/v1/dashboard*", (route) => {
+    if (state === "offline") return route.abort("connectionreset");
+    const json = { ...report };
+    if (state === "old") delete json.day_budget;
+    return route.fulfill({ json });
+  });
+  await page.goto("/");
+  const retry = page.getByRole("button", { name: "Повторить" });
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Не удалось прочитать данные бюджета");
+  state = "offline";
+  await retry.click();
+  await expect(alert).toHaveText("Нет подключения к серверу");
+  state = "current";
+  await retry.click();
+  await expect(page.locator(".home")).toBeVisible();
+});
+
 test("one expense after a lost response", async ({ page }) => {
   const example = (name) =>
     JSON.parse(
@@ -62,4 +85,34 @@ test("one expense after a lost response", async ({ page }) => {
   await expect(page.locator(".record")).toContainText(expense.data.name);
   expect(writes).toMatchObject([{ body: expense, key: expect.any(String) }]);
   expect(lookups).toEqual(["requests/" + writes[0].key]);
+});
+
+test("today adapts balances, forecast, privacy and the month menu", async ({
+  page,
+}) => {
+  const budget = JSON.parse(
+    readFileSync(new URL("../fixtures/api/before.json", import.meta.url)),
+  );
+  await page.route("**/api/v1/**", (route) => route.fulfill({ json: budget }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const balances = page.locator(".balance-panel");
+  await expect(balances.locator("summary")).toBeVisible();
+  await expect(page.locator(".budget-strip")).toBeHidden();
+  await balances.locator("summary").click();
+  await expect(page.locator(".budget-strip")).toBeVisible();
+  await page.locator(".forecast-panel summary").click();
+  await expect(page.locator(".forecast-panel .line").first()).toBeVisible();
+  await page.getByTitle("Приватность").click();
+  await expect(page.locator(".home")).not.toContainText("₽");
+  await expect(page.locator(".day-track")).toHaveCount(0);
+  await page.getByTitle("Приватность").click();
+  await page.getByRole("button", { name: /Выбрать месяц/ }).click();
+  await expect(page.locator("#pick-month .month")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await balances.locator("summary").click();
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await expect(page.locator(".budget-strip")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".budget-strip")).toBeHidden();
 });

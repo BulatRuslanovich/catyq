@@ -24,6 +24,7 @@ internal fun Screen(
     vm: Model,
     art: Boolean,
     open: Open,
+    navigate: (Int) -> Unit,
     pick: () -> Unit,
 ) {
     val settings by vm.settings.collectAsState()
@@ -40,21 +41,11 @@ internal fun Screen(
     fun missing(i: ApiContract.Item) =
         i.kind == "income" && i.overdue && i.status !in listOf("closed", "cancelled", "draft")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        if (page != 0 || period.toString() != current) {
+        if (page != 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton({ vm.selectMonth(period.minusMonths(1).toString()) }) { Text("‹ Назад") }
                 TextButton({ vm.selectMonth("") }) { Text(period.toString()) }
                 TextButton({ vm.selectMonth(period.plusMonths(1).toString()) }) { Text("Далее ›") }
-            }
-        }
-        if (page == 0) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Heading(dateLabel(d.today))
-                TextButton(pick) { Text("↑ Выписка") }
             }
         }
         if (page == 2) {
@@ -101,60 +92,38 @@ internal fun Screen(
             )
                 vm.claim()
         }
-        if (page < 4)
-            Hero(
-                d,
-                page,
-                !flag("hide"),
-                art,
-                reaction,
-                !flag("static") && !d.stale,
-                { open("Расчёт", obj()) },
-                { open("Маскот", obj()) },
-            )
+        if (page < 4) {
+            @Composable
+            fun scene() =
+                Hero(
+                    d,
+                    page,
+                    !flag("hide"),
+                    art,
+                    reaction,
+                    !flag("static") && !d.stale,
+                    { open("Расчёт", obj()) },
+                    { open("Маскот", obj()) },
+                )
+            if (page == 0) {
+                if (d.stale) Line("Данные устарели", "Обновить", click = pick)
+                DashboardCard(hero = true) {
+                    scene()
+                    d.dayBudget?.let { DayMeter(it, open) }
+                }
+            } else scene()
+        }
         when (page) {
             0 -> {
-                DaySummary(d, vm, open)
-                if (book.partial) Caption("Неполное покрытие счетов")
-                Action("Запланировать") { open("Событие", obj()) }
-                Section("За месяц")
-                Line("Сверх плана", amount(requireNotNull(d.free))) { open("Расчёт", obj()) }
-                Section("Расходы")
-                d.categories.orEmpty().forEach { r ->
-                    Line(
-                        r.name,
-                        amount(r.spent),
-                        if (r.over > 0 && !hidden) "! Превышение " + amount(r.over)
-                        else "из " + amount(r.limit),
-                    ) {
-                        open("Категория", state.category(r.name))
-                    }
-                    if (!hidden) {
-                        val c = LocalContentColor.current
-                        Canvas(Modifier.fillMaxWidth().height(6.dp).border(1.dp, c)) {
-                            val width =
-                                size.width *
-                                    (r.used.toFloat() / r.limit.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            drawRect(
-                                c,
-                                size = androidx.compose.ui.geometry.Size(width, size.height),
-                            )
-                            if (manga) {
-                                var x = 0f
-                                while (x < width) {
-                                    drawLine(
-                                        Color.Gray,
-                                        androidx.compose.ui.geometry.Offset(x, size.height),
-                                        androidx.compose.ui.geometry.Offset(x + 6, 0f),
-                                        2f,
-                                    )
-                                    x += 10
-                                }
-                            }
-                        }
-                    }
+                DaySummary(d, vm, open, navigate)
+                MonthlySummary(state, open)
+                TextButton(pick, Modifier.fillMaxWidth()) {
+                    Text(
+                        if (book.partial) "Выписка · неполное покрытие счетов"
+                        else "Загрузить выписку"
+                    )
                 }
-                Line("Накопления", amount(d.saved), "Цель " + amount(d.target))
+                Spacer(Modifier.height(16.dp))
             }
             1 -> {
                 var search by rememberSaveable { mutableStateOf("") }
@@ -428,6 +397,11 @@ fun Sheet(
         }
     }
     when (s) {
+        "Уведомления" -> {
+            val alerts = d.getJSONArray("alerts")
+            if (alerts.length() == 0) Caption("Нет уведомлений")
+            for (i in 0 until alerts.length()) Line(alerts.getString(i))
+        }
         "Сверка счетов" -> {
             val date = v("checkDate", d.text("server_date"))
             field("checkDate", "Дата сверки", date)
@@ -877,10 +851,14 @@ fun Sheet(
                         title = { Text("Удалить операцию?") },
                         text = { Text(r.text("name") + " · " + amount(r.optLong("amount"))) },
                         confirmButton = {
-                            TextButton(onClick = {
-                                confirmDelete = false
-                                vm.removeTransaction(id, close)
-                            }) { Text("Удалить") }
+                            TextButton(
+                                onClick = {
+                                    confirmDelete = false
+                                    vm.removeTransaction(id, close)
+                                }
+                            ) {
+                                Text("Удалить")
+                            }
                         },
                         dismissButton = {
                             TextButton(onClick = { confirmDelete = false }) { Text("Отмена") }

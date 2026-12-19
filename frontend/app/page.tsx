@@ -26,9 +26,9 @@ import {
   Check,
   X,
   ArrowDownLeft,
-  LogOut,
+  ChevronDown,
 } from "lucide-react";
-import { api, ApiError, saveChange } from "./api";
+import { api, ApiError, InvalidResponseError, saveChange } from "./api";
 import { rub, cents } from "./money";
 import type { Item, Row, Plan, Goal, Account, Category } from "./schema";
 import { Today } from "./Today";
@@ -60,6 +60,33 @@ const types: Record<string, string> = {
   refund: "Возврат",
   unknown: "На проверке",
 };
+function Logo() {
+  return (
+    <div className="logo">
+      <svg
+        width="26"
+        height="32"
+        viewBox="0 0 26 32"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d="M5 8V3h14v5l5 7v14H2V15z" fill="currentColor" />
+        <path d="M5 8h14l-4 7H2m13 0v14" stroke="var(--bg)" strokeWidth="1.6" />
+        <path
+          d="M7 21q1.6 2 3.2 0"
+          stroke="var(--bg)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <path d="M5 8V3h14v5l5 7v14H2V15z" />
+      </svg>
+      Catyq
+    </div>
+  );
+}
 const query = new QueryClient();
 const uid = () => crypto.randomUUID();
 const fmt = (
@@ -366,7 +393,7 @@ function App() {
         ? Fuel
         : name === "Парковки"
           ? CircleParking
-          : name === "net"
+          : name === "net" || /интернет|связь/i.test(name)
             ? Wifi
             : name === "home"
               ? Building2
@@ -596,7 +623,7 @@ function App() {
       <main className="welcome">
         <div className="login">
           <div className="cover">
-            <div className="logo">Catyq</div>
+            <Logo />
             {artwork(0)}
           </div>
           {dash.isLoading ? (
@@ -619,7 +646,16 @@ function App() {
             </form>
           ) : (
             <>
-              {fail || "Нет подключения к серверу"}
+              {fail || (
+                <p role="alert">
+                  {dash.error instanceof InvalidResponseError ||
+                  dash.error instanceof SyntaxError
+                    ? "Не удалось прочитать данные бюджета. Проверьте, что сервер и веб-приложение обновлены вместе."
+                    : dash.error instanceof ApiError
+                      ? dash.error.message
+                      : "Нет подключения к серверу"}
+                </p>
+              )}
               {primary("Повторить", () => dash.refetch())}
             </>
           )}
@@ -802,7 +838,7 @@ function App() {
           }}
         >
           <div className="cover">
-            <div className="logo">Catyq</div>
+            <Logo />
             {artwork(0)}
           </div>
           <div className="steps">
@@ -886,7 +922,7 @@ function App() {
     );
   const season = Math.floor((+today.slice(5, 7) % 12) / 3),
     time =
-      d.hour < 6 || d.hour >= 22 ? 3 : d.hour < 10 ? 0 : d.hour < 18 ? 2 : 1;
+      d.hour < 6 || d.hour >= 22 ? 3 : d.hour < 10 ? 0 : d.hour < 18 ? 1 : 2;
   const src = (k: number, s = season, t = time) =>
     "/" + (art ? "m" + k : "c" + k + s + t) + ".webp";
   const mood = hidden || d.stale ? 0 : (reaction ?? d.mood);
@@ -962,6 +998,15 @@ function App() {
       account: card,
       ...b.profiles?.[card + ":Основной"],
     });
+  const importStatus = [
+    b.partial && "Только основная карта",
+    d.last_import
+      ? "Импорт " +
+        fmt(d.last_import.slice(0, 10), { day: "numeric", month: "short" })
+      : "Выписка не загружена",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const calc = () => open("Как посчитано");
   const category = (c: Category) =>
     row(
@@ -1195,117 +1240,110 @@ function App() {
     <>
       <div className="layout">
         <aside>
-          <div className="logo">Catyq</div>
-          <nav>
-            {titles.map((s, i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={i}
-                  aria-current={tab === i ? "page" : undefined}
-                  onClick={() => nav(i)}
-                >
-                  <Icon />
-                  {s}
-                </button>
-              );
-            })}
-          </nav>
-          <div className="appearance">{styleSwitch}</div>
-          <button onClick={() => logout()}>
-            <LogOut /> Выйти
-          </button>
-        </aside>
-        <main>
-          <header>
-            <h1>
-              {tab === 0 ? (
-                <>
-                  <span className="mobile logo">Catyq</span>
-                  <span className="desktop">Сегодня</span>
-                </>
-              ) : (
-                titles[tab]
-              )}
-            </h1>
-            <div className="desktop">{monthPicker}</div>
-            <button className="import desktop" onClick={openImport}>
-              <Upload size={19} />
-              Выписка
-            </button>
+          <div className="topbar">
+            <Logo />
             <button
-              className="square desktop"
-              title="Тема"
-              onClick={() => paint(dark ? "light" : "dark")}
+              className="month-toggle mobile"
+              popoverTarget="pick-month"
+              aria-label={"Выбрать месяц · " + monthName(m)}
             >
-              {dark ? <Sun /> : <Moon />}
+              {currentMonth ? fmt(m + "-01", { month: "long" }) : monthName(m)}{" "}
+              <ChevronDown size={15} />
             </button>
-            <button
-              className="square"
-              title="Приватность"
-              onClick={() => hide(hidden ? "off" : "on")}
-            >
-              {hidden ? <EyeOff /> : <Eye />}
-            </button>
-            <button
-              disabled={plan.closed}
-              className="square add"
-              title={
-                plan.closed
-                  ? "Сначала откройте месяц для пересмотра"
-                  : "Новая операция"
-              }
-              onClick={() => tx()}
-            >
-              <Plus />
-              <span className="desktop">Операция</span>
-            </button>
-          </header>
-          <div className="mobile">
-            <div className="pair">
+            <div popover="auto" id="pick-month">
               {monthPicker}
-              <button onClick={openImport}>
-                <Upload size={17} /> Выписка
+              <button
+                className="line"
+                onClick={(e) => {
+                  e.currentTarget.parentElement?.hidePopover();
+                  openImport();
+                }}
+              >
+                <Upload size={18} /> Выписка
+              </button>
+            </div>
+            <nav aria-label="Разделы">
+              {titles.map((s, i) => {
+                const Icon = icons[i];
+                return (
+                  <button
+                    key={i}
+                    aria-current={tab === i ? "page" : undefined}
+                    onClick={() => nav(i)}
+                  >
+                    <Icon />
+                    {s}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="appearance">{styleSwitch}</div>
+            <div className="quick-actions">
+              <button
+                className="square desktop"
+                title="Тема"
+                onClick={() => paint(dark ? "light" : "dark")}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </button>
+              <button
+                className="square"
+                title="Приватность"
+                onClick={() => hide(hidden ? "off" : "on")}
+              >
+                {hidden ? <EyeOff /> : <Eye />}
+              </button>
+              {tab === 0 && (
+                <div className="bankstrip">
+                  <button
+                    className="square bell"
+                    aria-label={
+                      hidden || !d.alerts?.length
+                        ? "Уведомления"
+                        : "Уведомления · " + d.alerts.length
+                    }
+                    onClick={() => open("Уведомления")}
+                  >
+                    <Bell size={21} />
+                    {!hidden && !!d.alerts?.length && <i />}
+                  </button>
+                </div>
+              )}
+              <button
+                disabled={plan.closed}
+                className="square add"
+                title={
+                  plan.closed
+                    ? "Сначала откройте месяц для пересмотра"
+                    : "Новая операция"
+                }
+                onClick={() => tx()}
+              >
+                <Plus />
+                <span className="desktop">Операция</span>
               </button>
             </div>
           </div>
+        </aside>
+        <main>
+          <header className={tab === 0 ? "desktop" : ""}>
+            <h1>{titles[tab]}</h1>
+            <div className="desktop">{monthPicker}</div>
+            <button className="import desktop" onClick={openImport}>
+              <Upload size={18} /> Выписка
+              {tab === 0 && <span>{importStatus}</span>}
+            </button>
+          </header>
           {plan.closed && (
             <button className="notice" onClick={() => open("Сверка месяца")}>
               Месяц закрыт · {d.as_of && fmt(d.as_of)} · Пересмотреть{" "}
               <ChevronRight />
             </button>
           )}
-          {tab === 0 && (
-            <div className="bankstrip">
-              <button className="freshness" onClick={openImport}>
-                {b.partial && "Только основная карта · "}
-                {d.last_import
-                  ? "Импорт " +
-                    fmt(d.last_import.slice(0, 10), {
-                      day: "numeric",
-                      month: "short",
-                    })
-                  : "Выписка не загружена"}
-                {d.stale && " · Данные устарели"}
-              </button>
-              {accounts
-                .filter((a) => a.kind === "card" && a.checked)
-                .map((a) => (
-                  <button
-                    className="desktop"
-                    key={a.id}
-                    onClick={() => accountEdit(a)}
-                  >
-                    {a.name} · сверено {fmt(a.checked)}
-                  </button>
-                ))}
-              <button
-                aria-label="Уведомления"
-                onClick={() => open("Уведомления")}
-              >
-                <Bell size={17} /> {hidden ? "" : d.alerts?.length}
-              </button>
-            </div>
+          {tab === 0 && d.stale && (
+            <button className="notice stale-notice" onClick={openImport}>
+              Данные устарели · Обновить выписку <ChevronRight size={16} />
+            </button>
           )}
           {(tab === 1 || tab === 4) && partialNotice}
           {tab === 0 && (
@@ -1321,8 +1359,6 @@ function App() {
                 headline,
                 hidden,
 
-                time,
-                season,
                 gallery,
                 moods,
                 mood,
@@ -1436,6 +1472,13 @@ function App() {
               }}
             />
           )}
+          <div className="mobile">
+            <div className="pair">
+              <button onClick={openImport}>
+                <Upload size={17} /> Выписка · {importStatus}
+              </button>
+            </div>
+          </div>
         </main>
       </div>
       <datalist id="categories">

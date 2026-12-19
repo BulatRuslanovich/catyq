@@ -1,6 +1,7 @@
 import "@fontsource-variable/onest";
 import "./style.css";
 import "./desktop.css";
+import "./dashboard.css";
 import "./interaction.css";
 export const viewport = {
   width: "device-width",

@@ -18,7 +18,7 @@ Transfer between your own accounts by choosing **Перевод** and the destin
 
 ## Daily spending
 
-**Осталось на сегодня** shows how much you can still spend today. Tap **Как посчитано** to review each account, bill, expected deposit and purchase. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
+**Осталось на сегодня** shows how much you can still spend today. Tap the amount to review each account, bill, expected deposit and purchase. Expand **На счетах** to see how much is on cards, in savings and in reserve. Expand **До зарплаты** or **До конца месяца** for the forecast and **По дням**. On a phone, tap the month at the top of **Сегодня** to change months or import a statement. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
 
 1. Catyq totals known balances, including savings and cash. It sets aside the global reserve once and deducts unpaid bills through the day before the next salary or advance. Unpaid bills in earlier saved open months also count. **Доступно сейчас** excludes expected income.
 2. The forecast adds other dated receipts, including scholarships. The next salary itself stays out. If a salary is due today or late, confirm its receipt or move it. Overdue income stays out. Without a future payday Catyq temporarily uses the last day of the month.
