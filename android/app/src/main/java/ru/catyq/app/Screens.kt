@@ -134,6 +134,11 @@ internal fun Screen(
                 if (d.stale) Line("Данные устарели", "Обновить", click = pick)
                 DashboardCard(hero = true) {
                     scene()
+                    if (!hidden && !flag("hide") && !d.stale && d.month == current &&
+                        !state.plan.optBoolean("closed")
+                    ) {
+                        MascotStatus(d, reaction)
+                    }
                     d.dayBudget?.let {
                         BudgetOverview(d, it, d.month == current && !state.plan.optBoolean("closed"), open)
                         DayMeter(it, open)

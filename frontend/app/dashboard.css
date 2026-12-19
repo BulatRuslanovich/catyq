@@ -313,6 +313,7 @@ header .month {
   box-shadow: 0 3px 8px #2c436804;
 }
 .home .day-card {
+  position: relative;
   overflow: hidden;
   border: 0;
 }
@@ -333,7 +334,48 @@ header .month {
     var(--sky) 62%
   );
 }
-.manga .hero:has(+ .budget-strip) {
+.mascot-status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 9px;
+  padding: 11px clamp(16px, 5.4cqi, 32px);
+  background: var(--soft);
+  font-size: clamp(14px, 3.5cqi, 16px);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 331px) {
+  .mascot-status:not(:has(span)) {
+    position: absolute;
+    right: 7px;
+    transform: translateY(calc(-100% - 7px));
+    max-width: 42%;
+    padding: 5px 9px;
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--fg);
+    box-shadow: 0 1px 5px #0002;
+    font-size: clamp(12px, 3cqi, 14px);
+    pointer-events: none;
+  }
+  .mascot-status:not(:has(span)) svg {
+    display: none;
+  }
+  .mascot-status:not(:has(span)) strong {
+    grid-column: 1 / -1;
+  }
+}
+.mascot-status svg {
+  align-self: center;
+}
+.mascot-status :is(span, small) {
+  grid-column: 2;
+}
+.mascot-status small {
+  color: var(--dim);
+  font-size: 0.9em;
+}
+.manga .hero:has(+ .budget-strip, + .mascot-status) {
   border-bottom: 1.5px solid;
 }
 .manga .hero::after {

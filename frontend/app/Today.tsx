@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CircleAlert,
   Info,
+  MessageCircle,
   ChevronRight,
   Banknote,
   Plus,
@@ -48,6 +49,42 @@ type Props = {
   listing: (s: string) => void;
   controls: Controls;
 };
+
+export function MascotStatus({
+  d,
+  status,
+  hidden,
+  controls: { cash, fmt },
+}: {
+  d: Report;
+  status: string;
+  hidden: boolean;
+  controls: Pick<Controls, "cash" | "fmt">;
+}) {
+  if (hidden || d.stale || d.plan.closed || !status) return null;
+  const hint = d.category_hint;
+  return (
+    <div className="mascot-status" role="status" aria-label="Статус маскота">
+      <MessageCircle size={17} aria-hidden />
+      <strong>{status}</strong>
+      {hint && (
+        <>
+          <span>
+            «{hint.category}» — на {Math.abs(hint.percent)}%{" "}
+            {hint.percent > 0 ? "больше" : "меньше"} обычного
+          </span>
+          <small>
+            {hint.days > 1 && "1–"}
+            {fmt(d.month + "-" + String(hint.days).padStart(2, "0"))} ·{" "}
+            {cash(hint.amount)}. Среднее за те же дни ({hint.months} мес.) —{" "}
+            {cash(hint.average)}.
+          </small>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Today({
   d,
   visit,
@@ -179,6 +216,14 @@ export function Today({
               )}
             </button>
           </div>
+          {currentMonth && (
+            <MascotStatus
+              d={d}
+              status={moods[mood]}
+              hidden={hidden || motion === "hide"}
+              controls={controls}
+            />
+          )}
           {!pastMonth && q && (
             <>
               <div

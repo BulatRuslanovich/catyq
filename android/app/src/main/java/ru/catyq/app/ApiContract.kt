@@ -243,6 +243,21 @@ internal object ApiContract {
     }
 
     @Serializable
+    data class CategoryHint(
+        val category: String,
+        val days: Int,
+        val months: Int,
+        val amount: Long,
+        val average: Long,
+        val percent: Long,
+    ) {
+        init {
+            require(category.isNotBlank() && days in 1..31 && months in 1..3)
+            require(amount > 0 && average > 0 && percent >= -100 && percent != 0L)
+        }
+    }
+
+    @Serializable
     data class Dashboard(
         val version: Long,
         val month: String,
@@ -255,6 +270,7 @@ internal object ApiContract {
         val stale: Boolean = false,
         val hour: Int = 0,
         val mood: Int = 0,
+        @SerialName("category_hint") val categoryHint: CategoryHint? = null,
         val cash: Long? = null,
         val incomplete: Boolean = false,
         val shortage: Shortage? = null,

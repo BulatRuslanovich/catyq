@@ -296,6 +296,19 @@ export const report = common.extend({
   funded: money,
   hour: money,
   mood: money,
+  category_hint: z
+    .object({
+      category: text.trim().min(1),
+      days: z.int().min(1).max(31),
+      months: z.int().min(1).max(3),
+      amount: money.positive(),
+      average: money.positive(),
+      percent: z
+        .int()
+        .min(-100)
+        .refine((p) => p !== 0),
+    })
+    .optional(),
   pending: money,
   previous_capital: money,
   received: money,

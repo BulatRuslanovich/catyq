@@ -50,6 +50,33 @@ internal fun DashboardCard(hero: Boolean = false, content: @Composable ColumnSco
     }
 }
 
+internal fun ApiContract.CategoryHint.summary(): String {
+    val direction = if (percent > 0) "больше" else "меньше"
+    return "«$category» — на ${kotlin.math.abs(percent)}% $direction обычного"
+}
+
+@Composable
+internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
+    val status = moods.getOrNull(reaction ?: d.mood) ?: return
+    Column(
+        Modifier.fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(status, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        d.categoryHint?.let { hint ->
+            val days = if (hint.days == 1) "1" else "1–${hint.days}"
+            val month = YearMonth.parse(d.month).month.getDisplayName(TextStyle.FULL, ru)
+            Text(hint.summary(), fontSize = 15.sp)
+            Caption(
+                "$days $month · ${amount(hint.amount)}. " +
+                    "Среднее за те же дни (${hint.months} мес.) — ${amount(hint.average)}."
+            )
+        }
+    }
+}
+
 @Composable
 private fun Progress(fraction: Float) {
     val c = MaterialTheme.colorScheme

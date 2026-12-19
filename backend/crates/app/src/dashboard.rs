@@ -143,6 +143,23 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
         }
         return Ok(Json(report).into_response());
     }
+    let show_hint = path == "dashboard"
+        && m == ym(today)
+        && !b.partial
+        && !b.accounts.is_empty()
+        && !b.plans.get(&m).is_some_and(|p| p.closed);
+    let mut previous = HashMap::new();
+    if show_hint {
+        let start = first(&m)?;
+        for offset in 1..=3 {
+            let period = ym(start - chrono::Months::new(offset));
+            if b.plans.get(&period).is_some_and(|p| p.closed)
+                && let Some(snapshot) = history::frozen(&mut db, &period).await?
+            {
+                previous.insert(period, snapshot);
+            }
+        }
+    }
     let undo: Option<Value> = if path == "dashboard" {
         sqlx::query_scalar(
             "select preview from last_change where version=? and preview is not null",
@@ -199,6 +216,12 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
                         .push(json!("Выписка устарела"));
                     d["stale"] = json!(true)
                 }
+            }
+            if show_hint
+                && d["stale"] == false
+                && let Some(hint) = b.category_hint(today, &previous)
+            {
+                d["category_hint"] = hint;
             }
             d["imports"]=json!(sqlx::query_scalar::<_,Value>("select json_object('id',id,'account',account,'applied',json(case when applied then 'true' else 'false' end),'created',strftime('%FT%TZ',created),'count',json_array_length(data,'$.rows')) from batches where applied or created>datetime('now','-1 day') order by rowid desc limit 25").fetch_all(&pool).await?);
             d
@@ -257,5 +280,52 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
 pub fn invalidate() {
     if let Ok(mut cache) = DASHBOARD.lock() {
         *cache = None;
+    }
+}
+
+#[tokio::test]
+async fn category_hint_only_on_the_current_dashboard() {
+    let pool = persistence::open(sqlx::sqlite::SqliteConnectOptions::new().in_memory(true))
+        .await
+        .unwrap();
+    sqlx::query("insert into owner(id,password) values(1,'unused')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let today = owner_time(Utc::now(), "Europe/Moscow").date_naive();
+    let month = first(&ym(today)).unwrap();
+    let start = month - chrono::Months::new(1);
+    let mut b: Book = from_value(json!({
+        "start":start, "zone":"Europe/Moscow",
+        "accounts":[{"date":start,"name":"Карта","kind":"card","id":"card","opening":100000}]
+    }))
+    .unwrap();
+    for (date, amount) in [(start, -10000), (month, -11800)] {
+        b.tx.push(
+            from_value(
+                json!({"id":ym(date),"name":"Магазин","account":"card","date":date,
+            "amount":amount,"kind":"expense","category":"Продукты"}),
+            )
+            .unwrap(),
+        );
+    }
+    let mut db = pool.begin().await.unwrap();
+    persistence::save(&mut db, &Book::default(), &b, "setup", "", "")
+        .await
+        .ok()
+        .unwrap();
+    db.commit().await.unwrap();
+    for period in [month, start] {
+        let q = HashMap::from([("month".into(), ym(period)), ("days".into(), "31".into())]);
+        let res = read(pool.clone(), "dashboard", &q).await.ok().unwrap();
+        let body = axum::body::to_bytes(res.into_body(), 1024 * 1024)
+            .await
+            .unwrap();
+        let data: Value = serde_json::from_slice(&body).unwrap();
+        if period == month {
+            assert_eq!(data["category_hint"]["percent"], 18);
+        } else {
+            assert!(data.get("category_hint").is_none());
+        }
     }
 }

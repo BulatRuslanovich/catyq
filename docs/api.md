@@ -30,6 +30,14 @@ The budget variables I, F, P, S and V correspond to `income`, `actual`, `pending
 
 `GET /transactions` accepts `month`, `account`, `search` and `offset`. A page contains up to 500 records ordered by date and then insertion order, newest first. Search matches a literal substring of the description, ignoring case. Offset counts records from zero.
 
+### Mascot status and spending hint
+
+On the current open month's dashboard, the optional [`category_hint`](../fixtures/api/category-hint.json) describes one category with the largest absolute change in kopecks. The existing `mood` and temporary reactions still determine the mascot's status independently.
+
+`amount` covers the first `days` calendar days of the month, up to today and capped by the shortest month in the comparison. `average` is the rounded mean in kopecks for those days across `months` previous periods with purchases, drawn from the three preceding months. Closed months use their saved rows. The calculation uses net category spending including refunds and split purchases. A category missing from a period with other purchases counts as zero for that period.
+
+`percent` is the signed whole percentage change from the mean. Both spending amounts must be positive. Categories with no name, **Без категории** and changes that round to zero percent are excluded. Stale or partial budgets omit the hint.
+
 ### Compare spending
 
 `GET /reports/comparison?month=2026-12&compare=2026-11` returns the [two periods](../fixtures/api/comparison.json) in `selected` and `comparison`. When either month is current, both periods end on the same day number, capped at today in the owner's time zone and the last day of the shorter month. Otherwise each period covers the whole month. Closed months use their stored snapshots.

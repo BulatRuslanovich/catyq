@@ -3859,6 +3859,51 @@
           }
         ]
       },
+      "CategoryHint": {
+        "type": "object",
+        "required": [
+          "category",
+          "days",
+          "months",
+          "amount",
+          "average",
+          "percent"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "months": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Net spending in kopecks in the current period."
+          },
+          "average": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Mean net spending in kopecks for matching days in previous months."
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": -100,
+            "not": {
+              "const": 0
+            },
+            "description": "Signed percentage change from the mean."
+          }
+        }
+      },
       "BudgetDashboard": {
         "allOf": [
           {
@@ -3882,6 +3927,9 @@
               "alerts"
             ],
             "properties": {
+              "category_hint": {
+                "$ref": "#/components/schemas/CategoryHint"
+              },
               "server_date": {
                 "type": "string",
                 "format": "date"

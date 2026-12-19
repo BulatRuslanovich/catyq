@@ -123,3 +123,13 @@ test("Balance history groups adjustments by version and accepts unknown balances
   delete page.items[0].amounts[0].from;
   assert.throws(check);
 });
+
+test("The mascot compares positive amounts over matching days", () => {
+  const hint = fixture("category-hint");
+  const check = (category_hint) => dashboard({...fixture("after"), category_hint});
+  check(hint);
+  check({...hint, percent: -25});
+  for (const invalid of [{days: 32}, {months: 0}, {percent: 0}, {average: 0}]) {
+    assert.throws(() => check({...hint, ...invalid}));
+  }
+});

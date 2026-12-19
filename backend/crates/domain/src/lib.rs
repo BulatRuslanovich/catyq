@@ -9,6 +9,7 @@ mod comparison;
 mod daily;
 use daily::DayBudget;
 mod features;
+mod mascot;
 pub use budget::*;
 pub use features::*;
 pub type Result<T> = std::result::Result<T, &'static str>;

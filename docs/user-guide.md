@@ -8,6 +8,12 @@ For a quick start, enter the full balance on your main card and, optionally, the
 
 On **Сегодня**, the top card shows how much you can still spend today and the days until payday. Below that, check card and savings balances, the **На кредит** portion of the reserve, unpaid bills and the budget for the period. If no payday is set, the period ends on the last day of the month. Select **Как посчитано** to see all balances and the full reserve used in the calculation.
 
+## Read the mascot's status
+
+On **Сегодня** in the current month, the label next to the mascot shows its current reaction. When enough spending history is available, a second line shows which category changed most in rubles. For example, spending 11,800 ₽ on groceries against an average of 10,000 ₽ gives **«Продукты» — на 18% больше обычного**.
+
+Check the date range and the number of months below the hint. Catyq compares the same days in up to three previous months, skipping incomplete periods and periods without purchases. If a February with 28 days is included, the comparison ends on the 28th even in a longer month. Hiding amounts or the mascot also hides the status and the hint.
+
 ## Review balances and the reserve
 
 Open **Ещё → История остатков и резерва** in the browser or Android app. Each entry shows when you changed the budget in your device's local time, what caused the change and the amounts before and after it. A transfer shows both affected accounts together. Undoing a change adds a separate entry.

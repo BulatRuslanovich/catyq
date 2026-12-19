@@ -28,6 +28,17 @@ class ApiContractTest {
     }
 
     @Test
+    fun mascotComparesCategorySpendingInBothDirections() {
+        val raw = fixture("after")
+        assertNull(ApiContract.dashboard(raw).categoryHint)
+        val withHint = raw.replaceFirst("{", "{\"category_hint\":${fixture("category-hint")},")
+        val hint = requireNotNull(ApiContract.dashboard(withHint).categoryHint)
+        assertEquals("«Продукты» — на 18% больше обычного", hint.summary())
+        assertEquals("«Продукты» — на 25% меньше обычного", hint.copy(percent = -25).summary())
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(average = 0) }
+    }
+
+    @Test
     fun balanceHistoryPreservesBothSidesAndUnknownOpeningValues() {
         val history = ApiContract.balanceHistory(fixture("balance-history"))
         assertNull(history.next)
