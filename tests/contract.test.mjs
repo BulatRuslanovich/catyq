@@ -9,6 +9,16 @@ const fixture = (name) =>
   );
 const dashboard = (data) => checkResponse("GET", "dashboard", 200, data);
 
+test("Early loan payments accept either a new withdrawal or an existing expense", () => {
+  for (const path of ["loan-payment", "loan-payment/preview"]) {
+    const validate = (data) => checkRequest("POST", path, {version: 1, data});
+    validate({account: "save", date: "2026-12-19", amount: 50000});
+    validate({existing: "withdrawal", undo: true});
+    assert.throws(() => validate({existing: ""}));
+    assert.throws(() => validate({account: "save", date: "2026-12-19", amount: -1}));
+  }
+});
+
 test("OpenAPI accepts both dashboard states and requires the core financial fields", () => {
   for (const name of ["setup", "before", "after","payday"]) dashboard(fixture(name));
   for (const field of [

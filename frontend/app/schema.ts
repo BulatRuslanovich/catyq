@@ -32,6 +32,7 @@ const row = transaction.extend({
   name: z.string(),
   category: z.string(),
   final_payment: z.boolean().optional(),
+  from_reserve: z.boolean().optional(),
   after_check: z.boolean().nullish(),
   note: z.string().optional(),
   item: z.string().optional(),
@@ -125,6 +126,7 @@ const common = z.looseObject({
   book: z.looseObject({
     accounts: z.array(account),
     reserve: money.optional(),
+    reserve_account: text.optional(),
     partial: flag,
     schedules: plan,
     profiles: z.record(text, z.record(text, z.unknown())),

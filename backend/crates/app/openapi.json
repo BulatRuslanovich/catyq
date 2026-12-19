@@ -1352,7 +1352,8 @@
               }
             }
           }
-        }
+        },
+        "description": "For a one-off plan entry set data.quick_plan to salary or bill and supply date, positive amount in kopecks, and name for bills. The date determines the plan month."
       }
     },
     "/events": {
@@ -1401,7 +1402,8 @@
               }
             }
           }
-        }
+        },
+        "description": "For a one-off plan entry set data.quick_plan to salary or bill and supply date, positive amount in kopecks, and name for bills. The date determines the plan month."
       }
     },
     "/plan-items/{id}/match": {
@@ -2772,6 +2774,110 @@
         },
         "description": "Net spending by day. If either month is current, both series stop at the same elapsed day."
       }
+    },
+    "/loan-payment": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanPayment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loan-payment/preview": {
+      "post": {
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/month"
+          },
+          {
+            "$ref": "#/components/parameters/X-Catyq"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanPayment"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3355,6 +3461,10 @@
               "boolean",
               "null"
             ]
+          },
+          "from_reserve": {
+            "type": "boolean",
+            "description": "Confirmed early loan payment funded from the reserve."
           }
         },
         "allOf": [
@@ -3464,6 +3574,10 @@
               },
               "first_plan": {
                 "$ref": "#/components/schemas/Plan"
+              },
+              "reserve_account": {
+                "type": "string",
+                "description": "Savings account holding the reserve. An empty string leaves it unassigned."
               }
             }
           }
@@ -3797,6 +3911,13 @@
                 "account": {
                   "type": "string",
                   "minLength": 1
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Eligible savings account IDs for a card deposit."
                 }
               }
             }
@@ -3865,7 +3986,8 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
-            }
+            },
+            "description": "Select a plan item, a matching opposite row, or saving:<account ID> from the row sources for an own-account transfer."
           },
           "reopen": {
             "type": "boolean"
@@ -3993,6 +4115,10 @@
                   ]
                 },
                 "maxItems": 100
+              },
+              "reserve_account": {
+                "type": "string",
+                "description": "Savings account holding the reserve. An empty string leaves it unassigned."
               }
             },
             "required": [],
@@ -4396,6 +4522,63 @@
           "events",
           "late"
         ]
+      },
+      "LoanPayment": {
+        "type": "object",
+        "required": [
+          "version",
+          "data"
+        ],
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "existing"
+                ],
+                "properties": {
+                  "existing": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "undo": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "amount",
+                  "account",
+                  "date"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000000000
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "included": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     },
     "responses": {

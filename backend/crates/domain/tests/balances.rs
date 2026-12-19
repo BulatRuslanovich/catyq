@@ -182,6 +182,24 @@ fn today(b: &Book) -> Value {
     dash(b)["day_budget"].take()
 }
 #[test]
+fn transfer_suggestion_excludes_the_protected_part_of_savings() {
+    let mut b = control();
+    b.reserve_account = "save".into();
+    let savings = b.accounts.iter_mut().find(|a| a.id == "save").unwrap();
+    savings.opening = Some(b.reserve + 12345);
+    let mut cash = savings.clone();
+    cash.id = "wallet".into();
+    cash.kind = "cash".into();
+    cash.opening = Some(2_000_000);
+    b.accounts.push(cash);
+    assert_eq!(today(&b)["transfer"], 12345);
+    b.reserve += 12345;
+    assert_eq!(today(&b)["transfer"], 0);
+    b.reserve_account = "t".into();
+    assert!(b.validate().is_err());
+}
+
+#[test]
 fn payday_and_every_kopeck() {
     let mut b = control();
     let d = dash(&b);

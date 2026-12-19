@@ -53,7 +53,7 @@ impl Book {
                         funded += a.funded;
                         *spent.entry(a.category.clone()).or_insert(0) += a.amount;
                         if a.item.is_empty() {
-                            if t.before_limit(limits_since) {
+                            if t.from_reserve || t.before_limit(limits_since) {
                                 continue;
                             }
                             *counted.entry(a.category).or_insert(0) += a.amount - a.funded

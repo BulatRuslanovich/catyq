@@ -310,6 +310,16 @@ async fn preview(
         }
     }
     let mut closed = std::collections::BTreeSet::new();
+    let savings: Vec<_> = b
+        .accounts
+        .iter()
+        .filter(|a| a.kind == "saving" && &a.id != account)
+        .map(|a| &a.id)
+        .collect();
+    let card = b
+        .accounts
+        .iter()
+        .any(|a| &a.id == account && a.kind == "card");
     for r in rows {
         let duplicate = !r.external.is_empty() && !seen.insert(r.external.clone());
         let candidate = if duplicate {
@@ -369,6 +379,17 @@ async fn preview(
                     .take(10)
                     .map(|v| json!({"id":v.id,"account":v.account,"name":v.name,"date":v.date}))
                     .collect();
+                // A card-only statement can account for both sides. Prefer linking
+                // an actual counter-entry if the other statement is already here.
+                if card && r.amount > 0 && !savings.is_empty() {
+                    let sources: Vec<_> = savings
+                        .iter()
+                        .filter(|id| !transfers.iter().any(|t| t["account"] == id.as_str()))
+                        .collect();
+                    if !sources.is_empty() {
+                        t["sources"] = json!(sources);
+                    }
+                }
                 if !transfers.is_empty() {
                     t["transfers"] = json!(transfers)
                 }
@@ -514,6 +535,18 @@ pub async fn apply(
                     t.original = other.id.clone();
                     t.kind = "transfer".into();
                     merged.push(json!({"before":before,"after":other}));
+                } else if let Some(source) = choice.strip_prefix("saving:")
+                    && t.amount > 0
+                    && row["sources"]
+                        .as_array()
+                        .is_some_and(|ids| ids.iter().any(|id| id == source))
+                    && b.accounts
+                        .iter()
+                        .any(|a| a.id == source && a.kind == "saving")
+                {
+                    t.peer = source.to_owned();
+                    t.kind = "transfer".into();
+                    t.category = "Перевод".into();
                 } else {
                     return Err(CONFLICT);
                 }

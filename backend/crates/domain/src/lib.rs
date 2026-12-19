@@ -65,6 +65,8 @@ pub struct Tx {
     pub external: String,
     pub manual: bool,
     pub final_payment: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub from_reserve: bool,
     pub after_check: Option<bool>,
     pub note: String,
     pub goal: String,
@@ -242,6 +244,8 @@ pub struct Book {
     pub zone: String,
     pub partial: bool,
     pub reserve: i64,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub reserve_account: String,
     pub start: Date,
     pub loan_end: String,
     pub raised: bool,
@@ -287,6 +291,14 @@ impl Book {
             {
                 return Err("Проверьте счёт и начальный остаток");
             }
+        }
+        if !self.reserve_account.is_empty()
+            && !self
+                .accounts
+                .iter()
+                .any(|a| a.id == self.reserve_account && a.kind == "saving")
+        {
+            return Err("Для резерва выберите накопительный счёт");
         }
         if !self.loan_end.is_empty() {
             first(&self.loan_end)?;
@@ -352,6 +364,17 @@ impl Book {
                     if t.peer.is_empty() || (accounts.contains(&t.peer) && t.peer != t.account) => {
                 }
                 _ => return Err("Вид операции не соответствует сумме"),
+            }
+            if t.from_reserve
+                && (t.kind != "expense"
+                    || !t.item.is_empty()
+                    || !t.parts.is_empty()
+                    || t.funded != 0
+                    || !t.goal.is_empty())
+            {
+                return Err(
+                    "Досрочное погашение учитывается отдельно от платежей по графику и целей",
+                );
             }
             if t.kind != "expense" && (!t.parts.is_empty() || t.funded != 0) {
                 return Err("Разбивка доступна только для расходов");

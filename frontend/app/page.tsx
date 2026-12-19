@@ -32,6 +32,7 @@ import { api, ApiError, InvalidResponseError, saveChange } from "./api";
 import { rub, cents } from "./money";
 import type { Item, Row, Plan, Goal, Account, Category } from "./schema";
 import { PaymentAlerts, usePayments } from "./Reminders";
+import { BudgetBasics, guidedData, shortcuts } from "./BudgetBasics";
 import { Analytics } from "./Analytics";
 import { Today } from "./Today";
 import { Operations } from "./Operations";
@@ -204,12 +205,18 @@ function App() {
     if (version === draftVersion.current) show(result);
   };
   const put = (k: string, v: unknown) => {
-    if (data?.setup || modal === "Сверка счетов" || modal === "Бюджет")
+    if (
+      data?.setup ||
+      shortcuts.includes(modal) ||
+      modal === "Сверка счетов" ||
+      modal === "Бюджет"
+    )
       show(undefined);
     form((old) => ({
       ...old,
       [k]: v,
-      ...(modal === "Операция" && (k === "account" || k === "date")
+      ...((modal === "Операция" || modal === "Досрочное погашение") &&
+      (k === "account" || k === "date")
         ? { alreadyIncluded: false }
         : {}),
       ...(modal === "Сверка счетов" && k === "date" ? { included: {} } : {}),
@@ -851,9 +858,16 @@ function App() {
                 ["save", "Накопительный счёт", "saving"],
                 ["cash", "Наличные", "cash"],
               ]
-                .filter(([id]) => !quick || id === "t")
+                .filter(
+                  ([id]) =>
+                    !quick || id === "t" || (id === "save" && !!f.quickSavings),
+                )
                 .map(([id, name, kind]) => {
-                  const opening = f[id] ? cents(input(f, id)) : null;
+                  const value =
+                    quick && id === "save"
+                      ? input(f, "quickSavings")
+                      : input(f, id);
+                  const opening = value ? cents(value) : null;
                   return {
                     id,
                     name,
@@ -883,6 +897,8 @@ function App() {
                 accounts,
                 zone: quick ? "Europe/Moscow" : f.zone || "Europe/Moscow",
                 partial: !quick && !!f.partial,
+                reserve_account:
+                  quick && f.quickSavings && cents(f.reserve) > 0 ? "save" : "",
                 schedules,
                 first_plan,
                 reserve: cents(f.reserve),
@@ -900,12 +916,19 @@ function App() {
           {refreshNotice}
           {quick ? (
             <div className="quick-start">
-              <h2>Начнём с одной карты</h2>
+              <h2>Сколько денег сейчас?</h2>
               <p>
-                Введите остаток на сегодня, {fmt(today)} по Москве. Доходы и
-                платежи можно добавить позже в «Плане».
+                Введите полные остатки из банка на сегодня, {fmt(today)} по
+                Москве. Уже полученную зарплату повторно вносить не нужно.
               </p>
               {field("t", "Основная карта ₽", "text", true, "0,00")}
+              {field(
+                "quickSavings",
+                "Накопительный счёт ₽",
+                "text",
+                false,
+                "Если есть, вся сумма",
+              )}
               {field(
                 "reserve",
                 "Оставить в резерве ₽",
@@ -914,7 +937,9 @@ function App() {
                 "Необязательно",
               )}
               <small>
-                Резерв останется на карте, но не войдёт в лимит трат.
+                Из 80 000 ₽ на накопительном счёте отложено 50 000 ₽ на
+                досрочное погашение? Укажите 80 000 на счёте и 50 000 в резерве.
+                На траты останется 30 000 ₽ плюс деньги на карте.
               </small>
               {preview?.day_budget && (
                 <div className="start-preview" aria-live="polite">
@@ -925,7 +950,7 @@ function App() {
                     {cash(preview.day_budget.available)}
                   </span>
                   {preview.day_budget.available < 0 && (
-                    <strong>Резерв больше остатка на карте</strong>
+                    <strong>Резерв больше суммы на счетах</strong>
                   )}
                 </div>
               )}
@@ -1000,6 +1025,11 @@ function App() {
                   <p>
                     Проверьте прошедшие платежи и поступления. Галочки действуют
                     только в первом месяце. Пустая сумма не влияет на прогноз.
+                  </p>
+                  <p>
+                    Укажите ожидаемые выплаты по отдельности. Поля с нулевой
+                    суммой можно пропустить. Эти изменения касаются выбранного
+                    месяца.
                   </p>
                   {planFields(plan)}
                   {preview && (
@@ -1632,6 +1662,17 @@ function App() {
             onSubmit={(e) => {
               e.preventDefault();
               action(async () => {
+                if (shortcuts.includes(modal)) {
+                  const request = guidedData(modal, f);
+                  if (!preview)
+                    return previewData(
+                      request.path === "events"
+                        ? "scenarios/preview"
+                        : request.path + "/preview",
+                      request.data,
+                    );
+                  return write(request.path, request.data);
+                }
                 switch (modal) {
                   case "Операция": {
                     const data = expenseData(f, rows);
@@ -1780,6 +1821,29 @@ function App() {
               });
             }}
           >
+            <BudgetBasics
+              card={card}
+              modal={modal}
+              d={d}
+              fields={fields}
+              controls={controls}
+              preview={preview}
+              tx={tx}
+              visit={visit}
+              plan={() => editPlan(b.schedules, "Шаблон месяца")}
+              loan={() =>
+                open("Автокредит", {
+                  ...b,
+                  reserve: amount(b.reserve),
+                  payments: b.loan_payments.map((p) => ({
+                    ...p,
+                    amount: amount(p.amount),
+                  })),
+                  debt: amount(b.debt),
+                  last_payment: amount(b.last_payment),
+                })
+              }
+            />
             {modal === "Как посчитано" && (
               <>
                 <div className="calculation">
@@ -1834,10 +1898,10 @@ function App() {
                       close();
                       nav(3);
                     })}
-                    {d.unassigned !== 0 && (
+                    {d.unassigned < 0 && (
                       <small>
-                        Сверьте резерв и назначения. Разница{" "}
-                        {cash(d.unassigned)}.
+                        По целям распределено на {cash(-d.unassigned)} больше,
+                        чем в резерве.
                       </small>
                     )}
                     {q && (
@@ -1909,6 +1973,7 @@ function App() {
                           .filter(
                             (t) =>
                               t.date === today &&
+                              !t.from_reserve &&
                               ["expense", "refund"].includes(t.kind),
                           )
                           .map((t) => (
@@ -2175,7 +2240,12 @@ function App() {
                 })}
                 <div className="fields">
                   {field("date", "Начало", "date", true)}
-                  {field("opening", "Начальный остаток ₽")}
+                  {field(
+                    "opening",
+                    f.current_balance && f.date === today
+                      ? "Полный остаток сегодня ₽"
+                      : "Начальный остаток ₽",
+                  )}
                 </div>
                 {line(
                   "Разница последней сверки",
@@ -2298,6 +2368,11 @@ function App() {
             )}
             {modal === "Бюджет" && (
               <>
+                <p>
+                  Укажите ожидаемые выплаты по отдельности. Поля с нулевой
+                  суммой можно пропустить. Эти изменения касаются выбранного
+                  месяца.
+                </p>
                 {planFields(plan)}
                 {preview && resultLines(preview)}
                 {field("save_date", "Дата пополнения", "date")}
@@ -2347,11 +2422,15 @@ function App() {
               <>
                 {field("date", "Дата сверки", "date", true)}
                 <p>
-                  Введите фактические суммы. Пустые поля оставят счета без
-                  изменений.
+                  Перепишите полные остатки из банка, включая отложенные деньги.
+                  Пустые поля оставят счета без изменений.
                 </p>
                 {accounts.map((a) => field("sum." + a.id, a.name + " ₽"))}
                 {field("reserve", "Оставить в резерве ₽")}
+                <small>
+                  Это часть уже указанных денег. Не вычитайте резерв из остатка
+                  счёта вручную.
+                </small>
                 {line("Распределено по целям", d.allocated)}
                 {preview && (
                   <>

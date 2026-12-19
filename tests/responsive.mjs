@@ -761,7 +761,7 @@ export default async function checkLayout(root) {
       await shot("login", false);
       state = "setup";
       await page.reload();
-      await text("Начнём с одной карты").waitFor();
+      await text("Сколько денег сейчас?").waitFor();
       await shot("quick-start", false);
       await click(text("Подробная настройка"));
       await text("Остатки на дату сверки").waitFor();

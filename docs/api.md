@@ -100,6 +100,8 @@ The two T-Bank text PDF layouts, **Справка о движении средс
 
 For a possible duplicate, `candidate` and `existing_name` identify the prior transaction. `same_import` means the account, amount, purchase date, posting date and description match a prior import. In `data.decisions` map each disputed incoming row ID to `skip` to keep the prior record or `new` to add another. Exact external ID duplicates are skipped automatically. In `data.links` map a row ID to a chosen suggestion ID from `matches` or `transfers`.
 
+For a card deposit, the optional row field `sources` lists savings account IDs. To record a transfer using only the card statement, set `data.links[row.id]` to `saving:<source ID>`. The new transfer credits the card and debits its peer. When a matching opposite entry exists, choose its ID from `transfers` instead. A matched manual entry can be retained using `data.decisions[row.id] = "skip"`.
+
 If a month is closed, send your decisions to `POST /imports/{batch}/preview` first. The values `before`, `after`, `old_free` and `free` are in kopecks. Submit `POST /imports/{batch}/apply` with the original version and decisions. Only set `data.reopen` to true after confirming the change. Undo with the current version at `POST /imports/{batch}/undo`. Later edits cause a conflict unless `data.keep_edited` is true, which preserves the edited rows.
 
 ## Close or reopen a month
@@ -152,6 +154,10 @@ Use the same versioned body for preview and confirmation. Preview routes return 
 |---|---|---|
 | POST /setup/preview | POST /setup | Include optional `first_plan` for the start month, `reserve`, and accounts with `checked` and `bank_balance`. Use `status: "included"` on settled first-month items and `limits_since` on remaining allowances. |
 | POST /reconcile/preview | POST /reconcile | Send `reserve` and/or `date` with `accounts`. Each account supplies `id`, `amount` and an optional `included` map from transaction ID to boolean. The response includes same-day rows and differences in `reviews`. |
+| POST /scenarios/preview | POST /events | Provide `quick_plan` of `salary` or `bill`, positive `amount`, `date` and a bill `name`. The item belongs to the due month. Preview returns today's report. |
+| POST /loan-payment/preview | POST /loan-payment | Use a positive `amount`, `account`, `date` and optional `included` for a new early payment, or `existing` for a separate expense this month. Add `undo: true` to release the existing expense from the reserve. Confirmation requires an idempotency key. |
 | POST /budget/preview?month=YYYY-MM | PUT /plans/YYYY-MM | Supply a full plan. A month edit leaves the recurring template unchanged. |
+
+Setup and reconciliation accept `reserve_account` as a savings account ID or an empty string. The reserve is deducted once from total funds. `from_reserve` marks a confirmed early loan payment. The bank's repayment schedule remains unchanged.
 
 An earlier transaction has no effect on a confirmed balance. For new same-day rows, `after_check` defaults to true for manual entries and false for imports. Import decisions accept a map keyed by row ID. A linked transaction with `final_payment: true` settles the item at the actual total. Removing the transaction also removes that settlement.

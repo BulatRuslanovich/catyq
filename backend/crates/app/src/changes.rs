@@ -65,6 +65,7 @@ pub async fn execute(
             path.as_str(),
             "setup/preview"
                 | "reconcile/preview"
+                | "loan-payment/preview"
                 | "budget/preview"
                 | "scenarios/preview"
                 | "routes/preview"
@@ -115,7 +116,9 @@ pub async fn execute(
         timer.committed("changes");
         return imports::start(pool, b, q, body, version).await;
     }
-    if key.is_empty() && (path == "transactions" || path.ends_with("/apply")) {
+    if key.is_empty()
+        && (matches!(path.as_str(), "transactions" | "loan-payment") || path.ends_with("/apply"))
+    {
         return Err(Error::new(422, "Нужен ключ операции").at("Idempotency-Key"));
     }
     if !key.is_empty()
@@ -162,7 +165,28 @@ pub async fn execute(
         return Err(CONFLICT.at("version"));
     }
     let old = b.clone();
-    let m = if parts.first() == Some(&"plans") && parts.len() > 1 {
+    // The short forms start from Today, including when payday is next month.
+    // Preview the current daily allowance, but store the item in its due month.
+    let quick = matches!(path.as_str(), "events" | "scenarios/preview")
+        && v["data"]["quick_plan"].is_string();
+    let m = if quick {
+        let date: chrono::NaiveDate = from_value(v["data"]["date"].clone())
+            .map_err(|_| Error::new(422, "Укажите дату").at("date"))?;
+        let salary = v["data"]["quick_plan"] == "salary";
+        if date < today || (salary && date == today) {
+            return Err(if salary {
+                "Выберите будущую дату. Полученную зарплату запишите как доход."
+            } else {
+                "Для прошедшей оплаты выберите расход."
+            }
+            .into());
+        }
+        let limit = first(&ym(today))? + chrono::Months::new(13);
+        if date >= limit {
+            return Err("Выберите дату в пределах ближайших 12 месяцев".into());
+        }
+        ym(date)
+    } else if parts.first() == Some(&"plans") && parts.len() > 1 {
         parts[1].to_owned()
     } else {
         m
@@ -251,6 +275,9 @@ pub async fn execute(
             if let Some(reserve) = data.get("reserve") {
                 b.reserve = from_value(reserve.clone())?;
             }
+            if let Some(account) = data.get("reserve_account") {
+                b.reserve_account = from_value(account.clone())?;
+            }
             if let Some(accounts) = data.get("accounts") {
                 let date = from_value(data["date"].clone())?;
                 if date > today || b.plans.get(&ym(date)).is_some_and(|p| p.closed) {
@@ -277,6 +304,13 @@ pub async fn execute(
                 report["reviews"] = json!(reviews);
                 return Ok(Json(report).into_response());
             }
+        }
+        ["loan-payment"] | ["loan-payment", "preview"] => {
+            check(&p)?;
+            if m != ym(today) {
+                return Err("Погашение доступно в текущем месяце".into());
+            }
+            transactions::prepay(&mut b, &data, today)?;
         }
         ["transactions"] | ["transactions", _] => {
             transactions::apply(&mut b, method, &parts, data)?
@@ -352,6 +386,16 @@ pub async fn execute(
                 }
             } else {
                 data["checks"] = json!({});
+                if data["current_balance"] == true
+                    && data["date"] == json!(today)
+                    && data["opening"].is_i64()
+                {
+                    let amount = data["opening"].clone();
+                    data["bank_balance"] = amount.clone();
+                    data["checked"] = json!(today);
+                    data["checks"][today.to_string()] =
+                        json!({"amount":amount,"difference":null,"included":{}});
+                }
             }
             upsert!(b.accounts, Account)
         }
@@ -392,6 +436,44 @@ pub async fn execute(
         }
         ["events"] | ["events", _] | ["scenarios", "preview"] => {
             check(&p)?;
+            if quick {
+                let salary = match value(&data, "quick_plan") {
+                    "salary" => true,
+                    "bill" => false,
+                    _ => return Err("Выберите зарплату или платёж".into()),
+                };
+                let date: chrono::NaiveDate = from_value(data["date"].clone())?;
+                let amount = data["amount"]
+                    .as_i64()
+                    .filter(|n| *n > 0)
+                    .ok_or("Введите сумму больше нуля")?;
+                let name = if salary {
+                    "Зарплата"
+                } else {
+                    value(&data, "name").trim()
+                };
+                if name.is_empty() {
+                    return Err("Введите название платежа".into());
+                }
+                if p.items.iter().any(|i| {
+                    i.date == Some(date)
+                        && i.amount > 0
+                        && !i.inactive()
+                        && if salary {
+                            i.kind == "income" && is_salary(&i.id)
+                        } else {
+                            i.kind != "income"
+                                && i.amount == amount
+                                && i.name.trim().to_lowercase() == name.to_lowercase()
+                        }
+                }) {
+                    return Err(
+                        "Уже есть в плане на эту дату. Откройте запись в разделе «План».".into(),
+                    );
+                }
+                data = json!({"id":if salary {format!("salary@{}",id())} else {id()},
+                    "kind":if salary{"income"}else{"bill"},"date":date,"amount":amount,"name":name,"status":"open"});
+            }
             if !data["trip"].is_null() {
                 data["amount"] = json!(from_value::<Trip>(data["trip"].clone())?.cost()?)
             }
@@ -481,7 +563,8 @@ pub async fn execute(
     }
     b.apply_funding()?;
     if preview {
-        return Ok(Json(b.dashboard(&m, today, now.hour())?).into_response());
+        let view = if quick { ym(today) } else { m.clone() };
+        return Ok(Json(b.dashboard(&view, today, now.hour())?).into_response());
     }
     persistence::save(&mut db, &old, &b, &path, key, &digest).await?;
     if path.ends_with("/close") && path.starts_with("plans/") {

@@ -109,6 +109,20 @@ export function Planning({
         </div>
       </section>
       <section className="plan-actions">
+        <p>
+          Здесь укажите будущие платежи. Чтобы отметить оплату, откройте её в
+          плане и выберите «Записать оплату».
+        </p>
+        {today.startsWith(d.month) && !plan.closed && (
+          <>
+            {line("Обязательный платёж", "Добавить", () =>
+              open("Новый платёж", { date: today }),
+            )}
+            {line("Зарплата", d.salary ? fmt(d.salary) : "Указать", () =>
+              open(d.salary ? "Моя зарплата" : "Ближайшая зарплата"),
+            )}
+          </>
+        )}
         {primary("Добавить событие", () => event({ date: day || defaultDate }))}
         <div>
           {line("Запланировать поездку", "", () =>
@@ -149,12 +163,18 @@ export function Planning({
         {pending.filter((i) => i.date && (!day || i.date === day)).map(item)}
         {pending.some((i) => !i.date) && <h2>Без даты</h2>}
         {pending.filter((i) => !i.date).map(item)}
-        {items.some((i) => i.kind === "income") && <h2>Поступления</h2>}
-        {items.filter((i) => i.kind === "income").map(item)}
-        {items.some((i) => !i.left && i.kind !== "income") && (
-          <h2>Завершено</h2>
+        {items.some((i) => i.kind === "income" && (i.amount || i.fact)) && (
+          <h2>Поступления</h2>
         )}
-        {items.filter((i) => !i.left && i.kind !== "income").map(item)}
+        {items
+          .filter((i) => i.kind === "income" && (i.amount || i.fact))
+          .map(item)}
+        {items.some(
+          (i) => !i.left && i.kind !== "income" && (i.amount || i.fact),
+        ) && <h2>Завершено</h2>}
+        {items
+          .filter((i) => !i.left && i.kind !== "income" && (i.amount || i.fact))
+          .map(item)}
       </section>
     </div>
   );

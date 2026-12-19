@@ -113,7 +113,7 @@ impl Book {
         for t in self
             .tx
             .iter()
-            .filter(|t| t.kind == "expense" && t.date >= month && t.date <= day)
+            .filter(|t| t.kind == "expense" && !t.from_reserve && t.date >= month && t.date <= day)
         {
             let counted = t.date == day && self.in_day(t);
             let returned = refunds.get(t.id.as_str()).copied().unwrap_or_default();

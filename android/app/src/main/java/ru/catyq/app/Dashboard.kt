@@ -292,7 +292,9 @@ internal fun DaySummary(d: ApiContract.Dashboard, vm: Model, open: Open, navigat
     }
     if (d.salary == null)
         Line("Пока считаем до конца месяца", "Указать дату", "Введите дату и сумму зарплаты") {
-            open("Бюджет", requireNotNull(vm.state.value).plan)
+            if (d.month == d.serverDate?.take(7) && vm.state.value?.plan?.optBoolean("closed") == false)
+                open("Ближайшая зарплата", obj())
+            else open("Бюджет", requireNotNull(vm.state.value).plan)
         }
     if (!hidden && q.expected > 0) {
         q.events

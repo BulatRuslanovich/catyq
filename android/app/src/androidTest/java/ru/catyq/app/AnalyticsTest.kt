@@ -36,12 +36,19 @@ class AnalyticsTest {
                 .performTextReplacement("http://127.0.0.1:" + server.port)
             ui.onNodeWithText("Пароль").performTextInput("example")
             ui.onNodeWithText("Войти").performClick()
-            shown("Начнём с одной карты")
+            shown("Сколько денег сейчас?")
             ui.onNodeWithText("Основная карта ₽").performTextInput("1200,50")
+            ui.onNodeWithText("Накопительный счёт ₽").performTextInput("80000")
+            ui.onNodeWithText("Оставить в резерве ₽").performTextInput("50000")
             ui.onNodeWithText("Рассчитать лимит").performScrollTo().performClick()
             shown("Создать бюджет")
             ui.onNodeWithText("Создать бюджет").performScrollTo().performClick()
             shown("Ещё")
+            ui.onNodeWithText("Как вести бюджет").performScrollTo().performClick()
+            shown("Резерв на кредит")
+            ui.onNodeWithText("Как учесть покупки по карте?").performScrollTo().assertIsDisplayed()
+            androidx.test.espresso.Espresso.pressBack()
+            ui.waitForIdle()
             ui.onNodeWithText("Ещё").performClick()
             ui.onNodeWithText("Отчёты").performScrollTo().performClick()
             shown("Динамика расходов")
@@ -58,7 +65,10 @@ class AnalyticsTest {
             repeat(2) { server.takeRequest() }
             val preview = JSONObject(server.takeRequest().body!!.utf8()).getJSONObject("data")
             val created = JSONObject(server.takeRequest().body!!.utf8()).getJSONObject("data")
-            assertEquals(1, created.getJSONArray("accounts").length())
+            assertEquals(2, created.getJSONArray("accounts").length())
+            assertEquals("save", created.getString("reserve_account"))
+            assertEquals(5000000, created.getInt("reserve"))
+            assertEquals(8000000, created.getJSONArray("accounts").getJSONObject(1).getInt("opening"))
             assertEquals(
                 120050,
                 created.getJSONArray("accounts").getJSONObject(0).getInt("opening"),

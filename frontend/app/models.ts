@@ -105,6 +105,7 @@ export type ImportRow = {
   existing_name?: string;
   matches?: { id: string; name: string }[];
   transfers?: Row[];
+  sources?: string[];
 };
 export type Batch = {
   id: string;

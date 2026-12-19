@@ -179,8 +179,8 @@ export function ImportForm({
           String(batch.rows.filter((r) => !r.duplicate && !r.candidate).length),
         )}
       </div>
-      {line("Приход", batch.income)}
-      {line("Расход", batch.out)}
+      {line("Зачисления по выписке", batch.income)}
+      {line("Списания по выписке", batch.out)}
       {line("Повторы", String(batch.rows.filter((r) => r.duplicate).length))}
       {conflicts.length > 0 &&
         line("Возможные повторы", String(conflicts.length))}
@@ -202,6 +202,18 @@ export function ImportForm({
           Оставить ранее загруженные · {remainingMatches.length}
         </button>
       )}
+      {!batch.applied &&
+        accounts.some(
+          (a) =>
+            a.id === batch.account &&
+            a.checked &&
+            batch.rows.some((r) => !r.duplicate && r.date === a.checked),
+        ) && (
+          <p>
+            Оставьте галочки у операций, которые уже вошли в остаток при сверке.
+            Если покупка или перевод были позже, снимите галочку.
+          </p>
+        )}
       {!batch.applied &&
         batch.rows
           .filter(
@@ -256,9 +268,22 @@ export function ImportForm({
         {(f.take || 100) < batch.rows.length &&
           line("Ещё 100", "", () => put("take", (f.take || 100) + 100))}
       </details>
+      {!batch.applied && batch.rows.some((r) => r.sources?.length) && (
+        <div className="basics">
+          <h3>Откуда пришли деньги на карту?</h3>
+          <p>
+            Для своих пополнений выберите «С накопительного». Catyq учтёт
+            перевод на обоих счетах. Общая сумма и резерв останутся прежними.
+          </p>
+          <small>
+            Зарплату свяжите с планом, если он предложен. Остальные зачисления
+            можно разобрать после загрузки. Покупки уже попадут в расходы.
+          </small>
+        </div>
+      )}
       {!batch.applied &&
         batch.rows
-          .filter((r) => r.matches || r.transfers)
+          .filter((r) => r.matches || r.transfers || r.sources?.length)
           .map((r) => (
             <label key={r.id}>
               {r.name} · {cash(r.amount)} · {fmt(r.date)}
@@ -273,7 +298,14 @@ export function ImportForm({
                   });
                 }}
               >
-                <option value="">Не связывать</option>
+                <option value="">
+                  {r.sources?.length ? "Разобрать позже" : "Не связывать"}
+                </option>
+                {r.sources?.map((id) => (
+                  <option key={id} value={"saving:" + id}>
+                    С накопительного · {acc(id)}
+                  </option>
+                ))}
                 {r.matches?.map((t) => (
                   <option key={t.id} value={t.id}>
                     План · {t.name}

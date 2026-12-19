@@ -58,7 +58,7 @@ internal fun DayDetails(q: ApiContract.DayBudget, d: JSONObject, vm: Model, open
     Line("Потрачено сегодня", amount(q.spent)) { flow() }
     d.list("rows")
         .filter {
-            it.text("date") == d.text("today") && it.text("kind") in listOf("expense", "refund")
+            it.text("date") == d.text("today") && !it.optBoolean("from_reserve") && it.text("kind") in listOf("expense", "refund")
         }
         .forEach { t -> Line(t.text("name"), amount(t.getLong("amount"))) { open("Операция", t) } }
     Line("Осталось сегодня", amount(q.remaining)) { flow() }

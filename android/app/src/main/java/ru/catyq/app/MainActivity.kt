@@ -523,7 +523,8 @@ fun Catyq(vm: Model) {
                             if (vm.url.isNotBlank()) Action("Повторить подключение") { vm.resume() }
                         } else {
                             var quick by remember { mutableStateOf(true) }
-                            Heading(if (quick) "Начнём с одной карты" else "Первый месяц")
+                            Heading(if (quick) "Сколько денег сейчас?" else "Первый месяц")
+                            var quickSavings by remember { mutableStateOf("") }
                             var t by remember { mutableStateOf("") }
                             var s by remember { mutableStateOf("") }
                             var capital by remember { mutableStateOf("") }
@@ -535,10 +536,11 @@ fun Catyq(vm: Model) {
                             val start = if (quick) d.text("today") else form["start"] ?: d.text("today")
                             val zone = if (quick) "Europe/Moscow" else form["zone"] ?: "Europe/Moscow"
                             if (quick) {
-                                Caption("Введите остаток на сегодня, ${dateLabel(d.text("today"))} по Москве. Доходы и платежи можно добавить позже в «Плане».")
+                                Caption("Введите полные остатки на сегодня, ${dateLabel(d.text("today"))} по Москве. Если зарплата уже в них, ещё раз её добавлять не нужно.")
                                 Field("Основная карта ₽", t, true) { t = it }
+                                Field("Накопительный счёт ₽", quickSavings, true) { quickSavings = it }
                                 Field("Оставить в резерве ₽", reserve, true) { reserve = it }
-                                Caption("Резерв необязателен. Эту сумму не включаем в лимит трат.")
+                                Caption("Резерв — часть остатка для досрочного погашения. Если на накопительном 80 000 ₽ и на кредит отложено 50 000 ₽, на жизнь остаётся 30 000 ₽ плюс деньги на карте.")
                             } else {
                                 Caption(
                                     "Введите фактические остатки. Оставьте неизвестные суммы пустыми."
@@ -624,10 +626,21 @@ fun Catyq(vm: Model) {
                                         "date" to start, "opening" to balance, "checked" to start,
                                         "bank_balance" to balance,
                                     )
+                                    val accounts = JSONArray().put(card)
+                                    val locked = parse(reserve.ifBlank { "0" })
+                                    if (quickSavings.isNotBlank()) {
+                                        val saving = parse(quickSavings)
+                                        accounts.put(obj(
+                                            "id" to "save", "name" to "Накопительный счёт", "kind" to "saving",
+                                            "date" to start, "opening" to saving, "checked" to start,
+                                            "bank_balance" to saving,
+                                        ))
+                                    }
                                     return obj(
                                         "start" to start, "zone" to zone,
-                                        "accounts" to JSONArray().put(card),
-                                        "reserve" to parse(reserve.ifBlank { "0" }),
+                                        "accounts" to accounts,
+                                        "reserve" to locked,
+                                        "reserve_account" to if (locked > 0 && quickSavings.isNotBlank()) "save" else "",
                                         "partial" to false, "schedules" to schedule,
                                         "first_plan" to JSONObject(schedule.toString()).put("limits_since", start),
                                     )
@@ -699,7 +712,7 @@ fun Catyq(vm: Model) {
                             BudgetReview(
                                 vm,
                                 "setup/preview",
-                                listOf(quick, start, form.toMap(), partial, t, s, cash, capital, reserve),
+                                listOf(quick, start, form.toMap(), partial, t, s, cash, capital, reserve, quickSavings),
                                 ::setup,
                                 quick = quick,
                             ) { review ->

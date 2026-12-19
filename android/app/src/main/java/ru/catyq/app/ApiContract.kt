@@ -118,6 +118,7 @@ internal object ApiContract {
         val duplicate: Boolean = false,
         val matches: List<Link> = emptyList(),
         val transfers: List<Link> = emptyList(),
+        val sources: List<String> = emptyList(),
     )
 
     @Serializable

@@ -4,7 +4,16 @@ The interface is in Russian. This guide keeps the on-screen labels so you can fi
 
 ## First month
 
-For a quick start, enter the balance on your main card. Enter 0 for an empty card. Optionally add an amount to keep in reserve. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. You can add income and payments later in **План**.
+For a quick start, enter the full balance on your main card and, optionally, the full balance of your savings account. Enter 0 for an empty card. In **Оставить в резерве** enter the part already set aside for early repayment. Choose **Рассчитать лимит** to preview today's allowance and **Создать бюджет** to confirm. This starts the budget today in Moscow time. Open **Сегодня → Как вести бюджет** for a walkthrough using your own numbers.
+
+## Paying by card from savings
+
+If you already use Catyq, start with **Сверить счета**. Enter the full balances including any salary already received. In **Сегодня → Резерв**, select your savings account and enter the total set aside. Update this amount when the total changes. For example, ₽2,000 on the card and ₽80,000 in savings with ₽50,000 reserved leave ₽32,000 before upcoming bills.
+
+1. Use **Зарплата** for the date and net amount of your next payment. Use **Платежи** for unpaid bills including the regular loan instalment. A ₽4,000 bill before payday leaves ₽28,000 in this example.
+2. Upload the card statement via **Выписка**. For deposits from your own savings choose **С накопительного** and the source account. If the opposite entry is already recorded, link it instead. Check the same-day balance selections. A ₽3,000 transfer changes the two balances to ₽5,000 and ₽77,000. The ₽28,000 remains available.
+3. Card purchases appear automatically. An ₽800 purchase reduces the available amount to ₽27,200. If you recorded a transfer or purchase manually and it matches the statement, choose **Оставить существующую** on the web or **Повтор** on Android. Link an imported bill to the planned payment so it counts once.
+4. After the bank debits an extra instalment, open **Резерв → Досрочное погашение** in the current month. Select an existing expense or enter the new debit once. This lowers both the account total and the reserve, leaving the everyday allowance unchanged for a new debit. The expense is included in reports. Update the remaining debt and payment schedule in **Цели → Автокредит** using the bank's figures.
 
 Choose **Подробная настройка** to set a different start date or time zone, include more accounts or fill in the monthly plan before you start.
 

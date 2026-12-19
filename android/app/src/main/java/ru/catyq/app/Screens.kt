@@ -115,6 +115,14 @@ internal fun Screen(
         }
         when (page) {
             0 -> {
+                if (d.month == current && !state.plan.optBoolean("closed")) {
+                    Line("Как вести бюджет", "Шаги и расчёт") { open("Как вести бюджет", obj()) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        TextButton({ open("Резерв на кредит", obj()) }) { Text("Резерв") }
+                        TextButton({ open("Ближайшая зарплата", obj()) }) { Text("Зарплата") }
+                        TextButton({ open("Мои платежи", obj()) }) { Text("Платежи") }
+                    }
+                }
                 DaySummary(d, vm, open, navigate)
                 MonthlySummary(state, open)
                 TextButton(pick, Modifier.fillMaxWidth()) {
@@ -231,7 +239,7 @@ internal fun Screen(
                 }
                 Line("Через полгода", amount(series.get(6)))
                 Line("Через год", amount(series.get(12)))
-                Line("Автокредит", book.loan_end.ifEmpty { "Ещё 2–3 платежа" }) {
+                Line("Автокредит", book.loan_end.ifEmpty { "Указать график" }) {
                     open("Автокредит", state.book)
                 }
                 Section("Мои цели")
@@ -241,7 +249,7 @@ internal fun Screen(
                     }
                 }
                 Line("По целям", amount(d.allocated))
-                if (d.unassigned != 0L)
+                if (d.unassigned < 0L)
                     Line("Сверить разницу", amount(d.unassigned)) { open("Сверка счетов", obj()) }
                 Action("Добавить цель") { open("Цель", obj()) }
                 Line("Цель месяца", amount(d.target))
@@ -405,6 +413,8 @@ fun Sheet(
         }
     }
     when (s) {
+        "Как вести бюджет", "Резерв на кредит", "Ближайшая зарплата", "Мои платежи",
+        "Новый платёж", "Досрочное погашение" -> BudgetBasics(s, r, d, vm, open, close)
         "Уведомления" -> {
             val alerts = d.getJSONArray("alerts")
             val bills = d.list("upcoming").filter { it.getInt("days") <= 3 }
@@ -428,6 +438,7 @@ fun Sheet(
             val date = v("checkDate", d.text("server_date"))
             field("checkDate", "Дата сверки", date)
             Caption("Пустые поля оставят счета без изменений")
+            Caption("Укажите полные остатки из банка. Резерв уже входит в них.")
             accounts.forEach { field("sum." + it.text("id"), it.text("name") + " ₽", "", true) }
             val reserve = book.optLong("reserve").toBigDecimal().movePointLeft(2).toPlainString()
             field("reserve", "Оставить в резерве ₽", reserve, true)
@@ -594,7 +605,7 @@ fun Sheet(
                 Line("Из него по целям", amount(d.optLong("allocated"))) {
                     open("Сверка счетов", obj())
                 }
-                if (d.optLong("unassigned") != 0L) Caption("Сверьте резерв и назначения")
+                if (d.optLong("unassigned") < 0L) Caption("По целям распределено больше, чем в резерве.")
                 Caption("Резерв не участвует в ежедневных расходах.")
                 d.optJSONObject("day_budget")?.let {
                     DayDetails(ApiContract.dayBudget(it.toString()), d, vm, open)
@@ -685,6 +696,9 @@ fun Sheet(
                 values["category"] = it
             }
             val type = v("kind", kind)
+            val incoming = r.optBoolean("incoming") || r.optLong("amount") > 0
+            if (r.optBoolean("from_reserve") && d.text("month") == d.text("server_date").take(7) && !d.getJSONObject("plan").optBoolean("closed"))
+                Line("Отменить списание из резерва") { open("Досрочное погашение", obj("undo" to id)) }
             val linked =
                 v("item", r.text("item")).isNotEmpty() &&
                     type in listOf("expense", "income") &&
@@ -720,7 +734,7 @@ fun Sheet(
                             type == "income" ||
                                 type == "unknown" ||
                                 type == "refund" ||
-                                type == "transfer" && r.optLong("amount") > 0
+                                type == "transfer" && incoming
                         )
                             sum
                         else -sum,
@@ -766,10 +780,12 @@ fun Sheet(
                 ),
                 kind,
             )
+            if (type == "transfer") Caption(if (incoming) "Куда пришли" else "Откуда перевели")
             options("account", names, account)
             if (type == "transfer") {
-                Caption("Куда")
+                Caption(if (incoming) "Откуда перевели" else "Куда перевели")
                 options("peer", names, r.text("peer"))
+                Caption("Свой перевод меняет остатки двух счетов. Резерв остаётся прежним.")
             }
             field("date", "Дата ГГГГ-ММ-ДД", iso)
             field("name", "Описание")
@@ -815,6 +831,7 @@ fun Sheet(
                         "Операция",
                         obj(
                             "amount" to r.optLong("amount"),
+                            "peer" to r.text("peer"),
                             "kind" to kind,
                             "account" to account,
                             "category" to cat,
@@ -1138,13 +1155,18 @@ fun Sheet(
                     Caption(t.name + " " + amount(t.amount))
                     options(t.id, mapOf("skip" to "Повтор", "new" to "Новая"), "")
                 }
+                if (rows.any { it.sources.isNotEmpty() }) {
+                    Section("Откуда пришли деньги на карту?")
+                    Caption("Для своих пополнений выберите «С накопительного». Учтём оба счёта, резерв останется прежним. Покупки попадут в расходы сами.")
+                }
                 rows
-                    .filter { it.matches.isNotEmpty() || it.transfers.isNotEmpty() }
+                    .filter { it.matches.isNotEmpty() || it.transfers.isNotEmpty() || it.sources.isNotEmpty() }
                     .forEach { t ->
-                        Caption(t.name + " · " + amount(t.amount))
+                        Caption(t.name + " · " + amount(t.amount) + " · " + t.date)
                         options(
                             "link" + t.id,
-                            mapOf("" to "Не связывать") +
+                            mapOf("" to if (t.sources.isEmpty()) "Не связывать" else "Разобрать позже") +
+                                t.sources.associate { "saving:$it" to "С накопительного · " + names[it] } +
                                 t.matches.associate { it.id to it.name } +
                                 t.transfers.associate {
                                     it.id to ("Перевод " + it.name + " " + it.date)
@@ -1152,14 +1174,15 @@ fun Sheet(
                             "",
                         )
                     }
-                rows
-                    .filter { row ->
+                val sameDay = rows.filter { row ->
                         !row.duplicate &&
                             accounts.any {
                                 it.text("id") == result.account && it.text("checked") == row.date
                             }
                     }
-                    .forEach { row ->
+                if (sameDay.isNotEmpty())
+                    Caption("Операции в день сверки уже входят в остаток. Для более поздней покупки или перевода выберите «После сверки».")
+                sameDay.forEach { row ->
                         val after = v("after." + row.id).toBoolean()
                         Line(
                             row.name,

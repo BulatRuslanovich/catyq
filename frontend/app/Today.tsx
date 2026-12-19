@@ -1,3 +1,4 @@
+import { BudgetLinks } from "./BudgetBasics";
 import {
   ArrowRight,
   CalendarDays,
@@ -89,6 +90,16 @@ export function Today({
     return () => wide.removeEventListener("change", sync);
   }, [showBalances]);
   const q = d.day_budget;
+  const source = d.book.reserve_account;
+  const savedBalance = source ? controls.balance(source) : null;
+  const reserveDetails =
+    currentMonth && !plan.closed
+      ? () =>
+          open("Резерв на кредит", {
+            account: source || "",
+            reserve: controls.amount(d.reserve),
+          })
+      : calc;
   const forecast = () => open("Прогноз по дням");
   const period = d.salary ? "До зарплаты" : "До конца месяца";
   const events = q?.events ?? [];
@@ -220,6 +231,9 @@ export function Today({
             </>
           )}
         </div>
+        {currentMonth && !d.plan.closed && (
+          <BudgetLinks d={d} controls={controls} />
+        )}
         {!pastMonth && q && (
           <>
             {!hidden &&
@@ -242,7 +256,7 @@ export function Today({
               <div className="budget-strip">
                 {line("На картах", d.card, () => open("Счета"))}
                 {line("На накопительных", d.capital, () => open("Счета"))}
-                {line("Из них в резерве", d.reserve, calc)}
+                {line("Из них в резерве", d.reserve, reserveDetails)}
               </div>
             </details>
             {!hidden && q.transfer > 0 && (
@@ -254,7 +268,11 @@ export function Today({
             {!d.salary && (
               <button
                 className="notice"
-                onClick={() => editPlan(plan, "Бюджет")}
+                onClick={() =>
+                  currentMonth && !plan.closed
+                    ? open("Ближайшая зарплата")
+                    : editPlan(plan, "Бюджет")
+                }
               >
                 Пока считаем до конца месяца. Укажите дату и сумму зарплаты
               </button>
@@ -430,12 +448,19 @@ export function Today({
                 <ChevronDown />
               </summary>
               <div className="summary-body">
-                <button className="fund" onClick={() => nav(3)}>
+                <button className="fund" onClick={reserveDetails}>
                   <span>
                     В резерве<b>{cash(d.reserve)}</b>
                   </span>
                   <ChevronRight size={18} />
                 </button>
+                {source &&
+                  savedBalance != null &&
+                  line(
+                    controls.acc(source) + " · вне резерва",
+                    savedBalance - (d.reserve ?? 0),
+                    reserveDetails,
+                  )}
                 {line("Цель месяца", d.target, () => editPlan(plan, "Бюджет"))}
                 {line("Переведено", d.saved, () => listing("Перевод"))}
                 {line("Накоплено ранее", d.previous_capital)}

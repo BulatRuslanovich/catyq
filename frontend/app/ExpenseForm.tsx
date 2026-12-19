@@ -59,7 +59,15 @@ export function ExpenseForm({
   const dateAndAccount = (
     <div className="pair">
       {field("date", "Дата", "date", true)}
-      {select("account", "Счёт", accountOptions)}
+      {select(
+        "account",
+        f.kind === "transfer"
+          ? f.incoming
+            ? "Куда пришли"
+            : "Откуда перевели"
+          : "Счёт",
+        accountOptions,
+      )}
     </div>
   );
   const planLink =
@@ -111,9 +119,58 @@ export function ExpenseForm({
           });
         },
       )}
+      {f.kind === "unknown" &&
+        f.incoming &&
+        d.book.accounts
+          .filter(
+            (a) =>
+              a.kind === "saving" &&
+              a.id !== f.account &&
+              !transferOptions.some((t) => t.account === a.id),
+          )
+          .map((a) => (
+            <div className="basics" key={a.id}>
+              {line("С накопительного", a.name, () =>
+                form({
+                  ...f,
+                  kind: "transfer",
+                  category: "Перевод",
+                  peer: a.id,
+                }),
+              )}
+            </div>
+          ))}
+      {f.from_reserve === true && (
+        <div className="basics">
+          <p>
+            Этот взнос уже уменьшил резерв и не входит в повседневные траты.
+          </p>
+          {d.month === d.server_date.slice(0, 7) &&
+            !d.plan.closed &&
+            line("Отменить списание из резерва", "", () =>
+              controls.open("Досрочное погашение", {
+                original: f.id,
+                undo: true,
+              }),
+            )}
+        </div>
+      )}
       <div className="amount">
         {field("amount", "Сумма ₽", "text", true, "0,00")}
       </div>
+      {!f.id && (
+        <small className="input-tip">
+          {f.itemId
+            ? "Уже связано с планом. Вторую операцию добавлять не нужно."
+            : f.kind === "expense"
+              ? "Введите сумму без минуса. Оплату по плану свяжите с платежом ниже."
+              : f.kind === "income"
+                ? "Только уже поступившие деньги. Запланированный доход свяжите с планом."
+                : f.kind === "transfer"
+                  ? "Выберите счёт списания и счёт зачисления. Это не расход."
+                  : "Выберите покупку, за которую вернулись деньги."}
+        </small>
+      )}
       {f.kind === "expense" && (
         <>
           {quickCategories ? (
@@ -167,7 +224,7 @@ export function ExpenseForm({
               <small>
                 {f.itemId
                   ? items.find((i) => i.id === f.itemId)?.name
-                  : f.name || "Дата, счёт и комментарий"}
+                  : f.name || "Дата, счёт, план и описание"}
               </small>
             </span>
           </summary>
@@ -180,7 +237,7 @@ export function ExpenseForm({
       )}
       {f.kind === "transfer" && (
         <>
-          {select("peer", "Другой счёт", {
+          {select("peer", f.incoming ? "Откуда перевели" : "Куда перевели", {
             "": "Одна сторона",
             ...accountOptions,
           })}
@@ -265,8 +322,15 @@ export function ExpenseForm({
       {!f.id &&
         d.book.accounts.some(
           (a) => a.id === f.account && a.checked === f.date,
-        ) &&
-        toggle("alreadyIncluded", "Уже входит в остаток на дату сверки")}
+        ) && (
+          <>
+            {toggle("alreadyIncluded", "Уже входит в остаток на дату сверки")}
+            <small className="input-tip">
+              Отметьте, если банк уже учёл эту операцию в сумме, которую вы
+              ввели при сверке. Тогда остаток не изменится повторно.
+            </small>
+          </>
+        )}
       {submit(compactExpense ? "Добавить расход" : "Сохранить")}
     </>
   );

@@ -122,6 +122,125 @@ try {
   await expect(page.locator(".summary-stats em")).toHaveText("70,84 ₽");
   await page.getByRole("button", { name: "Календарь", exact: true }).click();
   await expect(page.locator(".heatmap button").last()).toHaveAccessibleName(/70,84/);
+  await page.reload();
+  const dialog = page.getByRole("dialog");
+  const shortcut = async (label) => {
+    await expect(dialog).toBeHidden();
+    await page.locator(".budget-links").getByText(label, { exact: true }).click();
+  };
+  const press = (label) => dialog.getByText(label, { exact: true }).click();
+  const confirm = async (label) => {
+    const version = (await dash()).version;
+    await press("Посмотреть расчёт");
+    await expect(dialog.getByText("После сохранения")).toBeVisible();
+    expect((await dash()).version).toBe(version);
+    await press(label);
+    await expect(dialog).toBeHidden();
+    return dash();
+  };
+  await shortcut("Резерв");
+  await press("Добавить накопительный счёт");
+  await dialog.getByLabel("Полный остаток сегодня ₽").fill("80000");
+  await press("Сохранить");
+  await shortcut("Резерв");
+  const saving = (await dash()).book.accounts.find(a => a.kind === "saving").id;
+  await dialog.getByLabel("Где лежит резерв").selectOption(saving);
+  await dialog.getByLabel("Весь резерв на кредит ₽").fill("50000");
+  const reserved = await confirm("Сохранить резерв");
+  expect(reserved.book.reserve_account).toBe(saving);
+  expect(reserved.total).toBe(repeated.total + 8000000);
+  expect(reserved.reserve).toBe(5000000);
+  const next = new Date(reserved.today);
+  next.setUTCDate(5);
+  next.setUTCMonth(next.getUTCMonth()+1);
+  const payday = next.toISOString().slice(0,10);
+  await shortcut("Зарплата");
+  await dialog.getByLabel("Сколько придёт ₽").fill("60000");
+  await dialog.getByLabel("Когда придёт зарплата").fill(payday);
+  const salary = await confirm("Добавить в план");
+  expect(salary.salary).toBe(payday);
+  expect(salary.total).toBe(reserved.total);
+  await shortcut("Платежи");
+  await press("Добавить платёж");
+  await dialog.getByLabel("Что нужно оплатить").fill("Взнос");
+  await dialog.getByLabel("Сумма платежа ₽").fill("4000");
+  const planned = await confirm("Добавить в план");
+  expect(planned.day_budget.pending).toBe(salary.day_budget.pending+400000);
+  await shortcut("Резерв");
+  await press("Досрочное погашение");
+  await dialog.getByLabel("Досрочный взнос ₽").fill("10000");
+  const paid = await confirm("Подтвердить погашение");
+  expect(paid.total).toBe(planned.total - 1000000);
+  expect(paid.reserve).toBe(4000000);
+  expect(paid.gross).toBe(planned.gross + 1000000);
+  for (const key of ["spent","limit","remaining","pending"])
+    expect(paid.day_budget[key]).toBe(planned.day_budget[key]);
+
+  await shortcut("Как вести бюджет");
+  await press("Загрузить выписку");
+  const date = paid.today.split("-").reverse().join(".");
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "card.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Дата;Сумма;Описание;ID\n" + date + ";3000;Пополнение;transfer\n" + date + ";-800;Продукты;purchase\n"),
+  });
+  await press("Проверить");
+  await dialog.locator("select").filter({hasText:"С накопительного"}).selectOption("saving:"+saving);
+  for (const row of ["Пополнение","Продукты"])
+    await dialog.locator("label.check").filter({hasText:row}).locator("input").uncheck();
+  await press("Применить");
+  await expect(dialog).toBeHidden();
+  const imported = await dash();
+  expect(imported.reserve).toBe(paid.reserve);
+  expect(imported.total).toBe(paid.total - 80000);
+  expect(imported.card).toBe(paid.card + 220000);
+  expect(imported.balances.find(a=>a.id===saving).balance).toBe(6700000);
+  expect(imported.day_budget.spent).toBe(paid.day_budget.spent+80000);
+  expect(imported.gross).toBe(paid.gross+80000);
+  expect(imported.rows.find(t=>t.amount===300000)).toMatchObject({kind:"transfer",peer:saving});
+  await page.locator("nav button").first().click();
+  await shortcut("Как вести бюджет");
+  await press("С накопительного на карту");
+  await expect(dialog.getByLabel("Куда пришли")).toHaveValue("t");
+  await expect(dialog.getByLabel("Откуда перевели")).toHaveValue(saving);
+  await dialog.getByLabel("Сумма ₽",{exact:true}).fill("600");
+  await press("Сохранить");
+  await expect(dialog).toBeHidden();
+  const manual = await dash();
+  expect(manual.total).toBe(imported.total);
+  expect(manual.card).toBe(imported.card+60000);
+  await shortcut("Как вести бюджет");
+  await press("Загрузить выписку");
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "next.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Дата;Сумма;Описание;ID\n" + date + ";600;Пополнение;transfer2\n"),
+  });
+  await press("Проверить");
+  await dialog.locator("select").filter({hasText:"Оставить существующую"}).selectOption("skip");
+  await press("Применить");
+  await expect(dialog).toBeHidden();
+  const merged = await dash();
+  expect(merged.total).toBe(manual.total);
+  expect(merged.card).toBe(manual.card);
+  expect(merged.rows).toHaveLength(manual.rows.length);
+  expect(merged.day_budget.spent).toBe(manual.day_budget.spent);
+  const existing = merged.rows.find(t=>t.from_reserve).id;
+  const payment = async (before,undo) => {
+    const res = await page.request.post(endpoint+"loan-payment", {
+      data:{version:before.version,data:{existing,undo}},
+      headers:{"X-Catyq":"1","Idempotency-Key":crypto.randomUUID()},
+    });
+    expect(res.status()).toBe(200);
+    const after=await dash();
+    expect(after.rows).toHaveLength(before.rows.length);
+    expect(after.total).toBe(before.total);
+    return after;
+  };
+  const undone=await payment(merged,true);
+  expect(undone.reserve).toBe(5000000);
+  const restored=await payment(undone,false);
+  expect(restored.reserve).toBe(merged.reserve);
+  expect(restored.day_budget).toEqual(merged.day_budget);
+  console.log("PASS salary, bill, reserve payment and card-only statement");
   console.log(
     "PASS Chromium with real Rust API: quick start, lost responses, edit, delete, split, merge, repeat and analytics",
   );

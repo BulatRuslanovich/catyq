@@ -113,7 +113,7 @@ export function Goals({
         {line("Прогноз на год", d.projection[12], () =>
           open("Прогноз капитала"),
         )}
-        {line("Автокредит", b.loan_end || "Ещё 2–3 платежа", () =>
+        {line("Автокредит", b.loan_end || "Указать график", () =>
           open("Автокредит", {
             ...b,
             reserve: amount(b.reserve),
@@ -139,14 +139,22 @@ export function Goals({
             g.balance / (g.amount || 1),
           ),
         )}
-        {line("Резерв", d.reserve, () =>
+        {d.server_date.startsWith(d.month) &&
+          !d.plan.closed &&
+          line("Резерв на кредит", d.reserve, () =>
+            open("Резерв на кредит", {
+              account: b.reserve_account || "",
+              reserve: amount(b.reserve),
+            }),
+          )}
+        {line("Сверить счета", d.total, () =>
           open("Сверка счетов", {
             date: d.server_date,
             reserve: amount(b.reserve),
           }),
         )}
         {line("По целям", d.allocated)}
-        {d.unassigned !== 0 &&
+        {d.unassigned < 0 &&
           line("Сверить разницу", d.unassigned, () =>
             open("Сверка счетов", {
               date: d.server_date,

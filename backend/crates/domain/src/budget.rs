@@ -344,9 +344,14 @@ impl Book {
             let spent = self.spent_today(day, plan, until);
             let mut q = DayBudget::new(after_reserve, entries, late, spent, &lows, self.reserve);
             q.transfer = card.map_or(0, |n| {
+                let protected = if self.reserve_account.is_empty() {
+                    0
+                } else {
+                    self.reserve
+                };
                 (q.remaining - n.max(0))
                     .max(0)
-                    .min(capital.max(0))
+                    .min((capital - protected).max(0))
                     .min(q.available.max(0))
             });
             if salary.is_some() {

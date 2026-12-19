@@ -4,6 +4,12 @@ type Records = BTreeMap<(String, String), Value>;
 fn records(b: &Book) -> Records {
     let mut r = Records::new();
     r.insert(("reserve".into(), "owner".into()), json!(b.reserve));
+    if !b.reserve_account.is_empty() {
+        r.insert(
+            ("reserve_account".into(), "owner".into()),
+            json!(b.reserve_account),
+        );
+    }
     for (section, items) in [
         ("accounts", json!(b.accounts)),
         ("rules", json!(b.rules)),
