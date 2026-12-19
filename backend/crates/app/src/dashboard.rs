@@ -218,6 +218,9 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
                 }
             }
             if show_hint && d["stale"] == false {
+                if let Some(hint) = b.loan_hint(&d) {
+                    d["loan_hint"] = hint;
+                }
                 if let Some(hint) = b.card_hint(&d) {
                     d["card_hint"] = hint;
                 }
@@ -301,11 +304,12 @@ async fn mascot_hints_only_on_the_current_dashboard() {
     let month = first(&ym(today)).unwrap();
     let start = month - chrono::Months::new(1);
     let mut b: Book = from_value(json!({
-        "start":start, "zone":"Europe/Moscow",
+        "start":start, "zone":"Europe/Moscow", "reserve":7500,
+        "goals":[{"id":"loan","name":"На кредит","amount":10000,"allocated":7500}],
         "schedules":{"items":[{"kind":"income","name":"Зарплата","id":"salary",
             "date":today.succ_opt().unwrap(),"amount":4500000}]},
         "accounts":[{"date":start,"name":"Карта","kind":"card","id":"card","opening":100000},
-                    {"date":start,"name":"Вклад","kind":"saving","id":"save","opening":1200000}]
+                    {"date":start,"name":"Вклад","kind":"saving","id":"save","opening":1207500}]
     }))
     .unwrap();
     for (date, amount) in [(start, -10000), (month, -11800)] {
@@ -338,11 +342,13 @@ async fn mascot_hints_only_on_the_current_dashboard() {
             .unwrap();
         let data: Value = serde_json::from_slice(&body).unwrap();
         if period == month {
+            assert_eq!(data["loan_hint"]["percent"], 75);
             assert_eq!(data["card_hint"], json!({"card":77500,"available":1200000}));
             assert_eq!(data["category_hint"]["percent"], 18);
             assert_eq!(data["payday_hint"]["days"], 7);
             assert!(data["payday_hint"]["remaining"].is_number());
         } else {
+            assert!(data.get("loan_hint").is_none());
             assert!(data.get("card_hint").is_none());
             assert!(data.get("category_hint").is_none());
             assert!(data.get("payday_hint").is_none());

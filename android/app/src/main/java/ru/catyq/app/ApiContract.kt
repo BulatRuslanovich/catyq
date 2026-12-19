@@ -243,6 +243,14 @@ internal object ApiContract {
     }
 
     @Serializable
+    data class LoanHint(val saved: Long, val target: Long, val percent: Int?) {
+        init {
+            require(saved >= 0 && target >= 0)
+            require(if (target == 0L) percent == null else percent != null && percent in 0..100)
+        }
+    }
+
+    @Serializable
     data class CardHint(val card: Long, val available: Long) {
         init {
             require(available > 0)
@@ -284,6 +292,7 @@ internal object ApiContract {
         val stale: Boolean = false,
         val hour: Int = 0,
         val mood: Int = 0,
+        @SerialName("loan_hint") val loanHint: LoanHint? = null,
         @SerialName("card_hint") val cardHint: CardHint? = null,
         @SerialName("payday_hint") val paydayHint: PaydayHint? = null,
         @SerialName("category_hint") val categoryHint: CategoryHint? = null,

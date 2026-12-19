@@ -1049,8 +1049,9 @@ fun Sheet(
         }
         "Цель" -> {
             field("name", "Название")
-            number("amount", "Стоимость ₽")
-            number("allocated", "Выделено ₽")
+            val loan = v("name", r.text("name")).trim().equals("На кредит", ignoreCase = true)
+            number("amount", if (loan) "Сумма досрочного взноса ₽" else "Стоимость ₽")
+            number("allocated", "Выделено за всё время ₽")
             field("deadline", "Срок ГГГГ-ММ-ДД")
             save(if (id.isBlank()) "goals" else "goals/$id") {
                 data()

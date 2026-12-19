@@ -50,6 +50,13 @@ internal fun DashboardCard(hero: Boolean = false, content: @Composable ColumnSco
     }
 }
 
+internal fun ApiContract.LoanHint.summary(): String =
+    when (percent) {
+        null -> "На досрочный взнос отложено ${money(saved)}"
+        100 -> "На досрочный взнос собрано 100% — цель достигнута"
+        else -> "На досрочный взнос собрано $percent%"
+    }
+
 internal fun ApiContract.CardHint.summary(accounts: List<ApiContract.Account>): String {
     val cards = if (accounts.count { it.kind != "saving" && it.kind != "cash" } > 1) "На картах" else "На карте"
     val savings = if (accounts.count { it.kind == "saving" } > 1) "С накопительных счетов" else "С накопительного"
@@ -84,6 +91,19 @@ internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
         d.paydayHint?.let { hint ->
             Text(hint.summary(), fontSize = 15.sp)
             Caption("В среднем за ${hint.days} дней — ${amount(hint.average)} в день. Остаток без резерва.")
+        }
+        d.loanHint?.let { hint ->
+            Text(hint.summary(), fontSize = 15.sp)
+            if (hint.percent == null) {
+                Caption("Укажите сумму взноса в «Цели → На кредит».")
+            } else {
+                Progress(hint.percent / 100f)
+                val left = hint.target - hint.saved
+                Caption(
+                    if (left > 0) "${amount(hint.saved)} из ${amount(hint.target)} · Осталось ${amount(left)}"
+                    else "Накоплено ${amount(hint.saved)} при цели ${amount(hint.target)}"
+                )
+            }
         }
         d.categoryHint?.let { hint ->
             val days = if (hint.days == 1) "1" else "1–${hint.days}"

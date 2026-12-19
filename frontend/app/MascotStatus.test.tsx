@@ -107,6 +107,39 @@ test("a low card balance shows the transfer ceiling without exposing private dat
   ).toBe(false);
 });
 
+test("loan progress displays the remaining goal balance and a capped progress bar", () => {
+  const loan_hint = fixture("loan-hint");
+  const d = report.parse({ ...fixture("after"), loan_hint });
+  const view = render(d);
+  expect(view).toContain("На досрочный взнос собрано 75%");
+  expect(view).toContain("75 000 ₽ из 100 000 ₽ · Осталось 25 000 ₽");
+  expect(view).toMatch(/<progress[^>]*value="75"/);
+  const completed = render({
+    ...d,
+    loan_hint: { ...loan_hint, saved: 11000000, percent: 100 },
+  });
+  expect(completed).toContain("100% — цель достигнута");
+  expect(completed).toContain("Накоплено 110 000 ₽ при цели 100 000 ₽");
+  expect(completed).not.toContain("Осталось");
+  expect(
+    render({ ...d, loan_hint: { ...loan_hint, saved: 0, percent: 0 } }),
+  ).toContain("собрано 0%");
+  expect(render(d, true)).toBe("");
+  expect(render({ ...d, stale: true })).toBe("");
+  expect(render(budget)).not.toContain("досрочный взнос");
+});
+
+test("a loan reserve without a target explains where to set one", () => {
+  const loan_hint = { ...fixture("loan-hint"), target: 0, percent: null };
+  const d = report.parse({ ...fixture("after"), loan_hint });
+  expect(render(d)).toContain("На досрочный взнос отложено 75 000 ₽");
+  expect(render(d)).toContain("Укажите сумму взноса в «Цели → На кредит»");
+  expect(render(d)).not.toContain("<progress");
+  expect(
+    report.safeParse({ ...d, loan_hint: { ...loan_hint, percent: 0 } }).success,
+  ).toBe(false);
+});
+
 test("private, stale and closed budgets reveal no status or spending", () => {
   expect(render(budget, true)).toBe("");
   expect(render({ ...budget, stale: true })).toBe("");

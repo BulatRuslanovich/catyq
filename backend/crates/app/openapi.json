@@ -3859,6 +3859,56 @@
           }
         ]
       },
+      "LoanHint": {
+        "type": "object",
+        "required": [
+          "saved",
+          "target",
+          "percent"
+        ],
+        "properties": {
+          "saved": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Remaining balance of loan goals in kopecks, after spending."
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Early payment savings target in kopecks. Zero means no target has been set."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Whole percentage reached, rounded down and capped at 100."
+          }
+        },
+        "if": {
+          "properties": {
+            "target": {
+              "const": 0
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "percent": {
+              "type": "null"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "percent": {
+              "type": "integer"
+            }
+          }
+        }
+      },
       "CardHint": {
         "type": "object",
         "required": [
@@ -3968,6 +4018,9 @@
               "alerts"
             ],
             "properties": {
+              "loan_hint": {
+                "$ref": "#/components/schemas/LoanHint"
+              },
               "card_hint": {
                 "$ref": "#/components/schemas/CardHint"
               },

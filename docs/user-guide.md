@@ -22,6 +22,10 @@ When your cards hold less than today's remaining allowance, the mascot shows how
 
 The app protects the full reserve even if you selected **Без привязки**. Unpaid bills can lower the transfer amount. The mascot skips this hint if an account balance is unknown, the data is stale or no savings are available.
 
+To track an early loan payment, open **Цели → На кредит** and fill in **Сумма досрочного взноса ₽**. If the goal is missing, create it in **Сегодня → Резерв** or use **Цели → Добавить цель** and name it **На кредит**. Enter the amount you want to save for the early payment. Keep the outstanding debt in **Автокредит**.
+
+With 75,000 ₽ saved towards a 100,000 ₽ payment, the mascot shows 75% and 25,000 ₽ left to save. Spending from that goal lowers the saved amount. If the target is unset, the mascot shows the saved amount and where to enter the target.
+
 ## Review balances and the reserve
 
 Open **Ещё → История остатков и резерва** in the browser or Android app. Each entry shows when you changed the budget in your device's local time, what caused the change and the amounts before and after it. A transfer shows both affected accounts together. Undoing a change adds a separate entry.

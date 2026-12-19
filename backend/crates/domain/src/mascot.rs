@@ -1,6 +1,30 @@
 use super::*;
 
 impl Book {
+    /// Use the same remaining goal balances as the dashboard's loan reserve.
+    pub fn loan_hint(&self, dashboard: &Value) -> Option<Value> {
+        if self.partial || dashboard["stale"] == true {
+            return None;
+        }
+        let mut saved = 0i64;
+        let mut target = 0i64;
+        let mut found = false;
+        for goal in dashboard["goals"].as_array()? {
+            if goal["name"].as_str()?.trim().to_lowercase() == "на кредит" {
+                found = true;
+                saved += goal["balance"].as_i64()?;
+                target += goal["amount"].as_i64()?;
+            }
+        }
+        if !found {
+            return None;
+        }
+        // A reserve allocation can exist before a target has been set.
+        // Round down so even the last kopeck matters for completion.
+        let percent = (target > 0).then(|| saved.min(target) * 100 / target);
+        Some(json!({"saved":saved,"target":target,"percent":percent}))
+    }
+
     /// A positive top-up means today's remaining allowance exceeds the cards.
     /// The mascot shows the full transferable amount, not just today's gap.
     pub fn card_hint(&self, dashboard: &Value) -> Option<Value> {
@@ -167,6 +191,65 @@ mod tests {
     fn current(b: &Book) -> Value {
         b.dashboard("2026-12", "2026-12-19".parse().unwrap(), 12)
             .unwrap()
+    }
+
+    #[test]
+    fn loan_progress_uses_remaining_funds_after_a_payment() {
+        let mut b = card_budget();
+        b.accounts[1].opening = Some(15000000);
+        b.reserve = 8500000;
+        b.debt = Some(90000000);
+        b.goals = serde_json::from_value(json!([
+            {"id":"loan","name":" На КРЕДИТ ","allocated":9500000,"amount":10000000},
+            {"id":"other","name":"Подушка","allocated":1000000,"amount":3000000}
+        ]))
+        .unwrap();
+        b.tx.push(Tx {
+            account: "save".into(),
+            goal: "loan".into(),
+            funded: 2000000,
+            from_reserve: true,
+            ..expense("2026-12-17", 2000000)
+        });
+        let expected: Value =
+            serde_json::from_str(include_str!("../../../../fixtures/api/loan-hint.json")).unwrap();
+        assert_eq!(b.loan_hint(&current(&b)).unwrap(), expected);
+        b.tx.clear();
+        b.reserve += 2000000;
+        assert_eq!(b.loan_hint(&current(&b)).unwrap()["percent"], 95);
+    }
+
+    #[test]
+    fn loan_progress_distinguishes_missing_targets_and_completed_goals() {
+        let mut b = card_budget();
+        assert!(b.loan_hint(&current(&b)).is_none());
+        b.goals.push(Goal {
+            id: "loan".into(),
+            name: "На кредит".into(),
+            allocated: 7500,
+            ..Default::default()
+        });
+        assert_eq!(
+            b.loan_hint(&current(&b)).unwrap(),
+            json!({"saved":7500,"target":0,"percent":null})
+        );
+        b.goals[0].amount = 10000;
+        for (saved, percent) in [(0, 0), (9999, 99), (10000, 100), (12000, 100)] {
+            b.goals[0].allocated = saved;
+            let hint = b.loan_hint(&current(&b)).unwrap();
+            assert_eq!(hint["percent"], percent);
+            assert_eq!(hint["saved"], saved);
+        }
+        b.goals.push(Goal {
+            id: "second".into(),
+            name: "на кредит".into(),
+            allocated: 3000,
+            amount: 10000,
+            ..Default::default()
+        });
+        assert_eq!(b.loan_hint(&current(&b)).unwrap()["percent"], 75);
+        b.partial = true;
+        assert!(b.loan_hint(&current(&b)).is_none());
     }
 
     #[test]

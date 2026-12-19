@@ -296,6 +296,14 @@ export const report = common.extend({
   funded: money,
   hour: money,
   mood: money,
+  loan_hint: z
+    .object({
+      saved: money.nonnegative(),
+      target: money.nonnegative(),
+      percent: z.int().min(0).max(100).nullable(),
+    })
+    .refine((h) => (h.target === 0) === (h.percent === null))
+    .optional(),
   card_hint: z.object({ card: money, available: money.positive() }).optional(),
   payday_hint: z
     .object({

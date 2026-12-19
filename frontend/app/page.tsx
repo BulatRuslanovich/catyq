@@ -2265,7 +2265,14 @@ function App() {
               <>
                 {field("name", "Название", "text", true)}
                 <div className="fields">
-                  {field("amount", "Стоимость ₽", "text", true)}
+                  {field(
+                    "amount",
+                    f.name?.trim().toLowerCase() === "на кредит"
+                      ? "Сумма досрочного взноса ₽"
+                      : "Стоимость ₽",
+                    "text",
+                    true,
+                  )}
                   {field("allocated", "Выделено за всё время ₽")}
                   {field("start", "Начало", "month")}
                   {field("deadline", "Срок", "date")}

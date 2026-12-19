@@ -28,6 +28,21 @@ class ApiContractTest {
     }
 
     @Test
+    fun loanHintShowsProgressAndHandlesAnUnsetTarget() {
+        val raw = fixture("after")
+        assertNull(ApiContract.dashboard(raw).loanHint)
+        val withHint = raw.replaceFirst("{", "{\"loan_hint\":${fixture("loan-hint")},")
+        val hint = requireNotNull(ApiContract.dashboard(withHint).loanHint)
+        assertEquals("На досрочный взнос собрано 75%", hint.summary())
+        assertEquals(2500000L, hint.target - hint.saved)
+        assertTrue(hint.copy(saved = hint.target, percent = 100).summary().contains("цель достигнута"))
+        val unset = hint.copy(target = 0, percent = null)
+        assertEquals("На досрочный взнос отложено ${money(hint.saved)}", unset.summary())
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(percent = 101) }
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(target = 0) }
+    }
+
+    @Test
     fun mascotShowsTheTransferCeilingAndHandlesMultipleAccounts() {
         val raw = fixture("payday")
         assertNull(ApiContract.dashboard(raw).cardHint)

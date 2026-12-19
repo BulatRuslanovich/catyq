@@ -64,6 +64,7 @@ export function MascotStatus({
   if (hidden || d.stale || d.plan.closed || !status) return null;
   const card = d.card_hint;
   const accounts = d.book.accounts;
+  const loan = d.loan_hint;
   const hint = d.category_hint;
   const pace = d.payday_hint;
   return (
@@ -99,6 +100,30 @@ export function MascotStatus({
           </small>
         </>
       )}
+      {loan &&
+        (loan.percent == null ? (
+          <>
+            <span>На досрочный взнос отложено {cash(loan.saved)}</span>
+            <small>Укажите сумму взноса в «Цели → На кредит».</small>
+          </>
+        ) : (
+          <>
+            <span>
+              На досрочный взнос собрано {loan.percent}%
+              {loan.percent === 100 && " — цель достигнута"}
+            </span>
+            <progress
+              aria-label="Накоплено на досрочный взнос"
+              max={100}
+              value={loan.percent}
+            />
+            <small>
+              {loan.saved < loan.target
+                ? `${cash(loan.saved)} из ${cash(loan.target)} · Осталось ${cash(loan.target - loan.saved)}`
+                : `Накоплено ${cash(loan.saved)} при цели ${cash(loan.target)}`}
+            </small>
+          </>
+        ))}
       {hint && (
         <>
           <span>

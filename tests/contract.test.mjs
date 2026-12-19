@@ -154,3 +154,14 @@ test("The card hint accepts empty cards and requires positive transferable savin
     assert.throws(() => check({...hint, ...invalid}));
   }
 });
+
+test("The loan hint requires a target for percentage progress", () => {
+  const hint = fixture("loan-hint");
+  const check = (loan_hint) => dashboard({...fixture("after"), loan_hint});
+  check(hint);
+  check({...hint, saved: 0, percent: 0});
+  check({...hint, target: 0, percent: null});
+  for (const invalid of [{percent: 101}, {target: 0}, {percent: null}, {saved: -1}]) {
+    assert.throws(() => check({...hint, ...invalid}));
+  }
+});

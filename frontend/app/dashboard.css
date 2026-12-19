@@ -368,8 +368,16 @@ header .month {
 .mascot-status svg {
   align-self: center;
 }
-.mascot-status :is(span, small) {
+.mascot-status :is(span, small, progress) {
   grid-column: 2;
+}
+.mascot-status progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.manga .mascot-status progress {
+  accent-color: var(--fg);
 }
 .mascot-status small {
   color: var(--dim);

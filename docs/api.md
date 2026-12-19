@@ -46,6 +46,10 @@ The optional [`card_hint`](../fixtures/api/card-hint.json) appears when the comb
 
 The same cap applies to `day_budget.transfer`, which covers only today's shortfall on cards. Both calculations protect the full reserve even when no savings account has been designated.
 
+The optional [`loan_hint`](../fixtures/api/loan-hint.json) shows progress towards an early payment on the current open month's dashboard. The server sums `balance` and `amount` across goals named **На кредит**, ignoring case and surrounding whitespace. These sums become `saved` and `target` in kopecks. `saved` reflects withdrawals and refunds. The outstanding loan principal has no effect on the percentage.
+
+The server rounds progress down to a whole percent and caps it at 100 while preserving the full saved amount. A zero target gives `percent: null`. The hint is absent for stale or partial budgets and when there is no matching goal.
+
 ### Compare spending
 
 `GET /reports/comparison?month=2026-12&compare=2026-11` returns the [two periods](../fixtures/api/comparison.json) in `selected` and `comparison`. When either month is current, both periods end on the same day number, capped at today in the owner's time zone and the last day of the shorter month. Otherwise each period covers the whole month. Closed months use their stored snapshots.
