@@ -14,7 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
@@ -22,6 +24,10 @@ class MainActivity : ComponentActivity() {
     private val vm by viewModels<Model>()
     private var unlocked by mutableStateOf(false)
     private var asking = false
+    private val networkPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            vm.network.result(granted)
+        }
 
     private var pdfMonth: String? = null
     private val pdfDestination =
@@ -66,6 +72,15 @@ class MainActivity : ComponentActivity() {
         pdfMonth = savedInstanceState?.getString("pdfMonth")
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (savedInstanceState == null) receive(intent)
+        if (Build.VERSION.SDK_INT >= 37) {
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    for (request in vm.network.requests) networkPermission.launch(
+                        android.Manifest.permission.ACCESS_LOCAL_NETWORK
+                    )
+                }
+            }
+        }
         setContent {
             if (unlocked) Catyq(vm)
             else

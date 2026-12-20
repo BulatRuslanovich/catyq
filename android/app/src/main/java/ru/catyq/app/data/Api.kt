@@ -1,5 +1,7 @@
 package ru.catyq.app
 
+import java.io.IOException
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import okhttp3.*
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -56,18 +58,36 @@ internal enum class Mutation {
     DELETE,
 }
 
-internal class Api {
+internal class Api(server: ServerAddress, builder: OkHttpClient.Builder = OkHttpClient.Builder()) {
     private val client =
-        OkHttpClient.Builder().followRedirects(false).readTimeout(40, TimeUnit.SECONDS).build()
-    val service =
+        builder
+            .followRedirects(false)
+            .readTimeout(40, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                if (!server.accepts(chain.request().url))
+                    throw IOException("Адрес сервера изменился")
+                chain.proceed(chain.request())
+            }
+            .apply {
+                if (!server.url.isHttps) {
+                    proxy(Proxy.NO_PROXY)
+                    addNetworkInterceptor { chain ->
+                        val peer = chain.connection()?.route()?.socketAddress?.address
+                        if (!server.acceptsHttpPeer(peer))
+                            throw IOException("Соединение с другим узлом заблокировано")
+                        chain.proceed(chain.request())
+                    }
+                }
+            }
+            .build()
+    private val service =
         Retrofit.Builder()
-            .baseUrl("https://localhost/")
+            .baseUrl("${server.base}/api/v1/")
             .client(client)
             .build()
             .create(Service::class.java)
 
     suspend fun request(
-        url: String,
         token: String,
         path: String,
         body: Any?,
@@ -76,15 +96,14 @@ internal class Api {
     ): retrofit2.Response<ResponseBody> {
         val headers =
             mapOf("X-Catyq" to "1", "Authorization" to "Bearer $token", "Idempotency-Key" to key)
-        val target = "$url/api/v1/$path"
         val bytes = if (body is ByteArray) body else body.toString().toByteArray()
         return when {
             path.startsWith("plans/") && path.count { it == '/' } == 1 ->
-                service.put(target, headers, bytes.toRequestBody())
-            body == null -> service.read(target, headers)
-            Mutation.DELETE == mutation -> service.remove(target, headers, bytes.toRequestBody())
-            Mutation.EDIT == mutation -> service.edit(target, headers, bytes.toRequestBody())
-            else -> service.send(target, headers, bytes.toRequestBody())
+                service.put(path, headers, bytes.toRequestBody())
+            body == null -> service.read(path, headers)
+            Mutation.DELETE == mutation -> service.remove(path, headers, bytes.toRequestBody())
+            Mutation.EDIT == mutation -> service.edit(path, headers, bytes.toRequestBody())
+            else -> service.send(path, headers, bytes.toRequestBody())
         }
     }
 }

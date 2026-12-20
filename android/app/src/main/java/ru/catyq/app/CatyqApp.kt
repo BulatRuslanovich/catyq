@@ -2,6 +2,7 @@ package ru.catyq.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -9,6 +10,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -45,7 +47,7 @@ internal fun Catyq(vm: Model) {
                     Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 } else if (d == null || d.optBoolean("setup")) {
 
-                    Welcome(d, vm, error, !flag("hide"))
+                    Welcome(d, vm, error, !flag("hide"), offline)
                 } else if (offline) {
                     Column(Modifier.systemBarsPadding().padding(20.dp)) {
                         Heading("Без сети · " + d.text("timestamp"))
@@ -55,6 +57,7 @@ internal fun Catyq(vm: Model) {
                             else amount(d.getLong("remaining")),
                         )
                         Line("Сверх плана", amount(d.optLong("free")))
+                        if (error.isNotBlank()) Text(error, color = palette.error)
                         Action("Повторить") { vm.resume() }
                         Action("Выйти") { vm.logout() }
                     }
@@ -68,7 +71,7 @@ internal fun Catyq(vm: Model) {
 }
 
 @Composable
-private fun Welcome(d: JSONObject?, vm: Model, error: String, show: Boolean) {
+private fun Welcome(d: JSONObject?, vm: Model, error: String, show: Boolean, offline: Boolean) {
     val c = MaterialTheme.colorScheme
     val manga = LocalManga.current
     val shape = panelShape()
@@ -107,11 +110,29 @@ private fun Welcome(d: JSONObject?, vm: Model, error: String, show: Boolean) {
                 if (d == null) {
                     var url by remember { mutableStateOf(vm.url) }
                     var pw by remember { mutableStateOf("") }
+                    var allowHttp by remember(url) { mutableStateOf(false) }
                     Heading("Вход в Catyq", size = 25)
                     Field("Адрес сервера", url) { url = it }
+                    if (url.trimStart().startsWith("http://")) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                                allowHttp,
+                                role = Role.Checkbox,
+                            ) {
+                                allowHttp = it
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(allowHttp, onCheckedChange = null)
+                            Text("Разрешить HTTP в локальной сети", Modifier.padding(start = 10.dp))
+                        }
+                        Caption(
+                            "Пароль и бюджет передаются без шифрования. Используйте только доверенную домашнюю сеть."
+                        )
+                    }
                     Field("Пароль", pw, secret = true) { pw = it }
-                    Action("Войти") { vm.login(url, pw) }
-                    if (vm.url.isNotBlank())
+                    Action("Войти") { vm.login(url, pw, allowHttp) }
+                    if (offline && vm.url.isNotBlank() && url.trim().trimEnd('/') == vm.url)
                         TextButton({ vm.resume() }, Modifier.fillMaxWidth()) {
                             Text("Повторить подключение")
                         }

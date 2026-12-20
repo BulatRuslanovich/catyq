@@ -1,0 +1,21 @@
+# The nginx image expands only the two LAN_HTTP_ variables at startup.
+server {
+    listen 8081 default_server;
+    server_name _;
+    access_log off;
+    return 403;
+}
+
+server {
+    listen 8081;
+    server_name ${LAN_HTTP_HOST};
+    access_log off;
+    client_max_body_size 22m;
+    allow ${LAN_HTTP_CIDR};
+    deny all;
+
+    location / {
+        proxy_set_header Host $http_host;
+        proxy_pass http://127.0.0.1:8080;
+    }
+}

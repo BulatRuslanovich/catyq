@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def exercise(folder, tag):
-    for name in ("catyq.sh", "compose.yaml"):
-        shutil.copy(ROOT / name, folder)
+    for name in ("catyq.sh", "compose.yaml", "compose.lan.yaml", "deploy/lan.conf.template"):
+        (folder / name).parent.mkdir(exist_ok=True)
+        shutil.copy(ROOT / name, folder / name)
         if os.name == "nt" and name.endswith(".sh"):
             (folder / name).write_bytes((ROOT / name).read_bytes().replace(b"\r\n", b"\n"))
     password = secrets.token_hex(24)
@@ -50,6 +51,25 @@ def exercise(folder, tag):
 
     def login():
         return api("auth/login", {"mobile": True, "password": password})["access"]
+
+    def exercise_lan():
+        # Exercise the extra Nginx listener inside the container. Never publish a test
+        # budget on a physical LAN, even when running this check on a home server.
+        env["LAN_HTTP_HOST"] = "127.0.0.1"
+        files = ("-f", "compose.yaml", "-f", "compose.lan.yaml")
+        probe = ("exec", "-T", "frontend", "wget", "-O-", "http://127.0.0.1:8081/health/ready")
+        env["LAN_HTTP_CIDR"] = "127.0.0.1/32"
+        dc(*files, "up", "--no-build", "-d", "--wait")
+        assert json.loads(dc(*files, *probe, stderr=sp.PIPE))["ready"]
+        env["LAN_HTTP_CIDR"] = "192.168.1.0/24"
+        dc(*files, "up", "--no-build", "-d", "--wait")
+        try:
+            dc(*files, *probe, stderr=sp.PIPE)
+        except sp.CalledProcessError as error:
+            assert "403" in error.stderr
+        else:
+            raise AssertionError("Nginx accepted a client outside the configured subnet")
+        print("PASS LAN proxy and subnet restriction")
 
     try:
         sp.run(
@@ -96,6 +116,7 @@ def exercise(folder, tag):
         assert report["plan"]["closed"] and report["gross"] == 3542
         assert len(report["rows"]) == 1 and report["rows"][0]["amount"] == -3542
         print("PASS local startup, reset, session revocation, restart, expense and closed month")
+        exercise_lan()
     except Exception:
         if (folder / ".env").exists():
             print(dc("logs", "--tail", "30"))

@@ -33,6 +33,22 @@ class WorkflowTest {
             .build()
 
     @Test
+    fun httpConsentIsRequiredAndResetsWhenTheAddressChanges() {
+        shown("Войти")
+        val address = ui.onNodeWithText("Адрес сервера")
+        val consent = ui.onNodeWithText("Разрешить HTTP в локальной сети")
+        address.performTextReplacement("http://192.168.1.13:8787")
+        consent.assertIsOff()
+        ui.onNodeWithText("Войти").performScrollTo().performClick()
+        shown("Разрешите HTTP только в доверенной локальной сети")
+        consent.performScrollTo().performClick().assertIsOn()
+        address.performScrollTo().performTextReplacement("http://192.168.1.13:8800")
+        consent.assertIsOff()
+        address.performTextReplacement("https://budget.example.org")
+        consent.assertDoesNotExist()
+    }
+
+    @Test
     fun loginQuickEntryPrivacyAndRevoke() {
         val server = MockWebServer()
         server.start()
@@ -59,8 +75,8 @@ class WorkflowTest {
             val model = ViewModelProvider(ui.activity)[Model::class.java]
             ui.onNodeWithText("Адрес сервера")
                 .performTextReplacement("http://127.0.0.1:" + server.port)
-            ui.onNodeWithText("Пароль").performTextInput("example")
-            ui.onNodeWithText("Войти").performClick()
+            ui.onNodeWithText("Пароль").performScrollTo().performTextInput("example")
+            ui.onNodeWithText("Войти").performScrollTo().performClick()
             shown(money(15253))
             ui.onNodeWithContentDescription("Приватность").performClick()
             shown("••••")
