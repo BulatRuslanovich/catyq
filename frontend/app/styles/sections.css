@@ -21,8 +21,14 @@
   color: inherit;
   opacity: 0.85;
 }
-.cover:has(.panel) > div {
-  max-width: 57%;
+.grid .cover:has(.panel) > div {
+  max-width: calc(55% - 8px);
+}
+.cover:has(.panel) em {
+  font-size: min(clamp(23px, 7.4cqi, 44px), 79cqi / var(--characters));
+}
+.cover:not(:has(.panel)) em {
+  font-size: min(8cqi, 44px, 145cqi / var(--characters));
 }
 .cover .panel {
   width: 45%;
@@ -79,8 +85,11 @@
 .metrics .panel {
   width: 25%;
 }
+.metrics > div {
+  container-type: inline-size;
+}
 .metrics em {
-  font-size: clamp(21px, 3cqi, 36px);
+  font-size: min(clamp(21px, 13cqi, 36px), 165cqi / var(--characters));
   letter-spacing: -0.05em;
   color: inherit;
   margin: 7px 0 0;
@@ -131,7 +140,7 @@
     margin-bottom: 5px;
   }
   .metrics > div:first-child em {
-    font-size: clamp(19px, 6.45cqi, 28px);
+    font-size: min(clamp(19px, 7.2cqi, 28px), 110cqi / var(--characters));
   }
 }
 .record-category {

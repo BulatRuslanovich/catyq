@@ -1,3 +1,4 @@
+import { BannerAmount } from "./BannerAmount";
 import { useState } from "react";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import type { Report, Goal } from "./schema";
@@ -41,7 +42,7 @@ export function Goals({
       <section>
         <div className="cover">
           <div>
-            Всего накоплено<em>{cash(d.capital)}</em>
+            Всего накоплено<BannerAmount>{cash(d.capital)}</BannerAmount>
             <small>На накопительных счетах</small>
           </div>
           {artwork(5)}

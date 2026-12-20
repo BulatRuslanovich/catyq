@@ -75,6 +75,8 @@ The separate [browser integration test](../frontend/expense.mjs) interrupts one 
 
 For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `ANDROID_HOME`. CI builds the instrumentation APK. To run the UI tests, start a test emulator and run `./gradlew connectedDebugAndroidTest` from `android`.
 
+After changing the web landscape or mascot, run `node frontend/android-scenes.mjs` with the same Playwright installation. It renders all seasons, times of day and moods, including the empty landscape for the plan. Commit the generated WebP files in `drawable-nodpi` and the aliases in `values/scenes.xml` together. Android uses the same Onest, Oswald and Nunito typefaces as the web app. Their licenses are in `android/app/src/main/assets`.
+
 [TabLayoutTest](../android/app/src/androidTest/java/ru/catyq/app/TabLayoutTest.kt) selects all five tabs for each style and theme using the synthetic dashboard. To save PNGs on a disposable emulator with both debug APKs installed, run `adb shell am instrument -w -e class ru.catyq.app.TabLayoutTest -e captureTabs true ru.catyq.app.test/androidx.test.runner.AndroidJUnitRunner`. The app's private `cache/test-tabs` directory holds the captures. Regular runs do not write screenshots.
 
 The [balance workflow](../frontend/balances.mjs) also runs under `make test-expense`. To include the native Android round trip, use a fresh disposable emulator with both debug APKs installed, adb on PATH and `CATYQ_TEST_EMULATOR` set to its serial (for example `emulator-5554`). The test forwards the disposable server to emulator loopback, signs in, compares the totals, changes the reserve on Android and reloads the browser. The ordinary instrumentation suite skips this case without the temporary server arguments.

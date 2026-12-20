@@ -81,10 +81,7 @@ internal fun SpendingAnalytics(d: JSONObject, vm: Model, open: Open) {
             val change = a.gross - b.gross
             val peak = a.daily.max()
             val dark = MaterialTheme.colorScheme.surface.luminance() < .5f
-            val first =
-                if (LocalManga.current) {
-                    if (dark) Color(0xffff8974) else Color(0xffbc3528)
-                } else MaterialTheme.colorScheme.primary
+            val first = MaterialTheme.colorScheme.secondary
             val second = if (dark) Color(0xff5accbd) else Color(0xff087c73)
             Surface(
                 Modifier.fillMaxWidth(),

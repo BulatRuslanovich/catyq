@@ -86,11 +86,26 @@ internal fun Sheet(
         "Отчёты" -> form.Reports()
         "Маскот" -> form.Gallery()
         "Операция" -> form.Transaction()
+        "Категоризация" -> form.Categorize()
         "Событие" -> form.Event()
         "Счёт" -> form.Account()
         "Цель" -> form.Goal()
+        "Прогноз капитала" -> CapitalForecast(d)
         "Автокредит" -> form.Loan()
         "Выписка" -> form.ImportStatement()
+        "Переводы" -> {
+            val transfers = d.list("rows").filter { it.text("kind") == "transfer" }
+            if (transfers.isEmpty()) Caption("За этот месяц переводов нет")
+            transfers.forEach { t ->
+                Line(
+                    t.text("name").ifBlank { "Перевод" },
+                    amount(t.getLong("amount")),
+                    dateLabel(t.text("date")),
+                ) {
+                    open("Операция", t)
+                }
+            }
+        }
         "Категория" ->
             d.list("rows")
                 .filter { it.text("category") == r.text("name") }

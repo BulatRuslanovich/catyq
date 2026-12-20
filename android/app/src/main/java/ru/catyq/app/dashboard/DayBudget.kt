@@ -5,6 +5,14 @@ import androidx.compose.runtime.*
 import org.json.JSONObject
 
 internal fun periodLabel(salary: String?, days: Int, includeDate: Boolean = true): String {
+    val duration = daysLabel(days)
+    if (!includeDate)
+        return (if (salary == null) "До конца месяца" else "До зарплаты") + " $duration"
+    return (if (salary == null) "До конца месяца" else "До зарплаты " + dateLabel(salary)) +
+        " · $duration"
+}
+
+internal fun daysLabel(days: Int): String {
     val word =
         when {
             days % 100 in 11..14 -> "дней"
@@ -12,10 +20,7 @@ internal fun periodLabel(salary: String?, days: Int, includeDate: Boolean = true
             days % 10 in 2..4 -> "дня"
             else -> "дней"
         }
-    if (!includeDate)
-        return (if (salary == null) "До конца месяца" else "До зарплаты") + " $days $word"
-    return (if (salary == null) "До конца месяца" else "До зарплаты " + dateLabel(salary)) +
-        " · $days $word"
+    return "$days $word"
 }
 
 @Composable

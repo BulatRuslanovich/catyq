@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import androidx.navigation.compose.*
@@ -58,6 +59,12 @@ internal fun BudgetNavigation(
             restoreState = true
         }
     }
+    var selectedDay by rememberSaveable { mutableStateOf("") }
+    fun selectDay(date: String) {
+        selectedDay = date
+        if (date.isNotEmpty() && !date.startsWith(d.text("month"))) vm.selectMonth(date.take(7))
+        if (page != 2) navigate(2)
+    }
     val chooseFile = {
         pick.launch(
             arrayOf(
@@ -68,13 +75,23 @@ internal fun BudgetNavigation(
         )
     }
     Scaffold(bottomBar = { TabBar(page, ::navigate) }) { padding ->
-        Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
-            DashboardHeader(page, requireNotNull(current.dashboard), vm, ::open, chooseFile)
+        Column(Modifier.padding(padding)) {
+            DashboardHeader(page, requireNotNull(current.dashboard), vm, ::open, art, chooseFile)
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotBlank()) Text(error)
             NavHost(nav, "0") {
                 for (i in titles.indices) composable(i.toString()) {
-                    Screen(i, current, vm, art, ::open, ::navigate, chooseFile)
+                    Screen(
+                        i,
+                        current,
+                        vm,
+                        art,
+                        ::open,
+                        ::navigate,
+                        selectedDay.takeIf { it.startsWith(d.text("month")) }.orEmpty(),
+                        ::selectDay,
+                        chooseFile,
+                    )
                 }
             }
         }
@@ -93,13 +110,51 @@ internal fun BudgetNavigation(
             onDismissRequest = close,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = palette.surface,
+            shape =
+                androidx.compose.foundation.shape.RoundedCornerShape(
+                    topStart = if (LocalManga.current) 4.dp else 16.dp,
+                    topEnd = if (LocalManga.current) 4.dp else 16.dp,
+                ),
+            dragHandle = null,
         ) {
             Column(
                 Modifier.imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {
-                Heading(sheet, size = 24)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (LocalManga.current)
+                        Spacer(
+                            Modifier.padding(end = 12.dp)
+                                .size(5.dp, 21.dp)
+                                .background(palette.secondary)
+                        )
+                    Heading(
+                        if (sheet == "Маскот") "Реакции маскота" else sheet,
+                        Modifier.weight(1f),
+                        size = 23,
+                    )
+                    IconButton(
+                        onClick = close,
+                        shape = controlShape(),
+                        colors =
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = palette.surfaceVariant,
+                                contentColor = palette.onSurface,
+                            ),
+                    ) {
+                        Icon(
+                            androidx.compose.ui.res.painterResource(R.drawable.close),
+                            "Закрыть",
+                            Modifier.size(20.dp),
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
                 if (private && sheet != "Маскот")
                     Action("Показать суммы") { vm.setting("private", false) }
                 else key(sheet, record) { Sheet(sheet, record, d, vm, art, ::open, close) }

@@ -439,7 +439,7 @@ dialog form > .line + footer {
 }
 .summary-list summary:focus-visible {
   border-radius: var(--radius);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .appearance-panel {
   border-bottom: 1px solid var(--line);

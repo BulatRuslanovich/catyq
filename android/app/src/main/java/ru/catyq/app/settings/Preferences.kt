@@ -1,10 +1,12 @@
 package ru.catyq.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import org.json.*
 
 @Composable
@@ -46,19 +48,37 @@ internal fun SheetForm.Gallery() {
     var time by remember { mutableStateOf("День") }
     val seasons = listOf("Зима", "Весна", "Лето", "Осень")
     val times = listOf("Утро", "День", "Вечер", "Ночь")
-    Caption("Демонстрация")
-    Line("Персонаж", if (art) "Манга" else "Классика") {
-        vm.setting("swap", !(vm.settings.value[booleanPreferencesKey("swap")] ?: false))
+    val manga = LocalManga.current
+    Segments(listOf("Классика", "Манга"), if (art) "Манга" else "Классика") {
+        vm.setting("swap", manga != (it == "Манга"))
     }
-    Choices(seasons, season) { season = it }
-    Choices(times, time) { time = it }
-    moods.forEachIndexed { i, m ->
-        Line(m)
-        Pic(
-            sceneDrawable(art, i, seasons.indexOf(season), times.indexOf(time)),
-            m,
-            Modifier.size(178.dp),
-        )
+    if (!art) {
+        Choices(seasons, season) { season = it }
+        Choices(times, time) { time = it }
     }
-    Action("Автоматически", close)
+    moods.indices.chunked(2).forEach { pair ->
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            pair.forEach { i ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Pic(
+                        sceneDrawable(art, i, seasons.indexOf(season), times.indexOf(time)),
+                        null,
+                        Modifier.fillMaxWidth().aspectRatio(1f).clip(controlShape()),
+                    )
+                    Text(
+                        moods[i],
+                        Modifier.padding(top = 4.dp),
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+    Action("Готово", close)
 }

@@ -704,3 +704,124 @@ test("browser tabs show the current section and the selected app icon", async ({
   await page.keyboard.press("Escape");
   await expect(page).toHaveTitle("Ещё · Catyq");
 });
+
+test("dashboard highlights cover both icons and keep clear of separators", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: d }));
+  await loadApp(page);
+  for (const width of [390, 1080, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const row of await page.locator(".home summary").all()) {
+      await row.hover();
+      const bounds = await row.evaluate((summary) => {
+        const bg = getComputedStyle(summary, "::before");
+        const spread = parseFloat(bg.getPropertyValue("--spread"));
+        const box = summary.getBoundingClientRect();
+        const icons = summary.querySelectorAll("svg");
+        return {
+          color: bg.backgroundColor,
+          left:
+            icons[0].getBoundingClientRect().left -
+            box.left -
+            parseFloat(bg.left) +
+            spread,
+          right:
+            box.right -
+            icons[icons.length - 1].getBoundingClientRect().right -
+            parseFloat(bg.right) +
+            spread,
+          vertical:
+            Math.min(parseFloat(bg.top), parseFloat(bg.bottom)) - spread,
+        };
+      });
+      expect(bounds.color).not.toBe("rgba(0, 0, 0, 0)");
+      expect(
+        Math.min(bounds.left, bounds.right, bounds.vertical),
+      ).toBeGreaterThan(0);
+    }
+  }
+});
+
+test("mobile planning keeps the payment and salary actions together after the agenda", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: d }));
+  await loadApp(page);
+  await page.locator("nav button").nth(2).click();
+  const actions = page.locator(".plan-actions");
+  await expect(actions.getByText("Обязательный платёж")).toBeVisible();
+  for (const width of [320, 390, 740]) {
+    await page.setViewportSize({ width, height: 800 });
+    const boxes = await page.locator(".plan").evaluate(async (plan) => {
+      await document.fonts.ready;
+      return [
+        ".plan-actions > .primary",
+        ".agenda",
+        ".plan-actions > .line",
+        ".plan-actions > .line + .line",
+        ".plan-actions > div",
+      ].map((selector) => {
+        const { top, bottom } = plan
+          .querySelector(selector)
+          .getBoundingClientRect();
+        return { top, bottom };
+      });
+    });
+    const [add, agenda, payment, salary, more] = boxes;
+    expect(agenda.top).toBeGreaterThan(add.bottom);
+    expect(payment.top).toBeGreaterThan(agenda.bottom);
+    expect(salary.top).toBeCloseTo(payment.bottom);
+    expect(more.top).toBeCloseTo(salary.bottom);
+  }
+});
+
+test("large sums fit next to the artwork and stay on one line", async ({
+  page,
+}) => {
+  const n = 9876543210;
+  const d = {
+    ...sampleReport(),
+    capital: n,
+    gross: n,
+    free: -n,
+    received: n,
+    average: n,
+  };
+  d.day_budget.remaining = n;
+  d.rows[0].amount = -n;
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: d }));
+  await loadApp(page);
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const [tab, selector] of [
+      ".figures em",
+      ".metrics em, .record b",
+      ".dates .cover em",
+      ".goals .cover em",
+    ].entries()) {
+      await page.locator("nav button").nth(tab).click();
+      const values = page.locator(selector);
+      await values.first().waitFor();
+      const problems = await values.evaluateAll(async (nodes) => {
+        await document.fonts.ready;
+        return nodes
+          .filter((el) => {
+            const box = el.getBoundingClientRect();
+            const panel = el.closest(".cover")?.querySelector(".panel");
+            const right =
+              panel?.getBoundingClientRect().left ??
+              el.parentElement.getBoundingClientRect().right;
+            return (
+              box.height > parseFloat(getComputedStyle(el).lineHeight) * 1.5 ||
+              box.right > right + 1
+            );
+          })
+          .map((el) => el.textContent);
+      });
+      expect(problems, width + " " + selector).toEqual([]);
+    }
+  }
+});

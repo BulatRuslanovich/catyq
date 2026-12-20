@@ -1,10 +1,15 @@
 package ru.catyq.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import org.json.*
 
@@ -17,23 +22,51 @@ internal fun SheetForm.Transaction() {
         delay(280)
         focus.requestFocus()
     }
-    OutlinedTextField(
+    val c = MaterialTheme.colorScheme
+    val manga = LocalManga.current
+    val type = value("kind", kind)
+    Segments(transactionTypes.values.toList(), transactionTypes[type].orEmpty()) { chosen ->
+        values["kind"] = transactionTypes.entries.first { it.value == chosen }.key
+    }
+    Spacer(Modifier.height(10.dp))
+    TextField(
         value("amount", price),
         { values["amount"] = it },
         label = { Text("Сумма ₽") },
-        keyboardOptions =
-            androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+        placeholder = { Text("0,00", fontSize = 30.sp, fontWeight = FontWeight.Bold) },
+        singleLine = true,
+        textStyle =
+            MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 32.sp,
+                lineHeight = 38.sp,
+                letterSpacing = (-1).sp,
+                fontStyle = if (manga) FontStyle.Italic else FontStyle.Normal,
+                fontWeight = FontWeight.ExtraBold,
             ),
+        colors =
+            TextFieldDefaults.colors(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                focusedIndicatorColor = c.secondary,
+                unfocusedIndicatorColor = c.outlineVariant,
+            ),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth().focusRequester(focus),
     )
+    Spacer(Modifier.height(8.dp))
+    Caption("Введите сумму без минуса.")
+    Text(
+        "Категория операции",
+        Modifier.padding(top = 16.dp),
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+    )
     Choices(
-        dashboard.list("categories").map { it.text("name") } + listOf("Быт", "Прочее"),
+        (dashboard.list("categories").map { it.text("name") } + listOf("Быт", "Прочее")).distinct(),
         value("category", cat),
     ) {
         values["category"] = it
     }
-    val type = value("kind", kind)
     val incoming = record.optBoolean("incoming") || record.optLong("amount") > 0
     if (
         id.isNotEmpty() &&
@@ -123,16 +156,6 @@ internal fun SheetForm.Transaction() {
             .put("peer", if (type == "transfer") value("peer", record.text("peer")) else "")
             .put("category", value("category", cat))
     }
-    OptionPicker(
-        "kind",
-        mapOf(
-            "expense" to "Расход",
-            "income" to "Доход",
-            "transfer" to "Перевод",
-            "refund" to "Возврат",
-        ),
-        kind,
-    )
     if (type == "transfer") Caption(if (incoming) "Куда пришли" else "Откуда перевели")
     OptionPicker("account", names, account)
     if (type == "transfer") {
@@ -180,20 +203,7 @@ internal fun SheetForm.Transaction() {
         )
     if (id.isNotEmpty() && type == "unknown")
         Caption("Выберите Доход, чтобы связать поступление с планом")
-    if (id.isNotEmpty())
-        Action("Повторить") {
-            open(
-                "Операция",
-                obj(
-                    "amount" to record.optLong("amount"),
-                    "peer" to record.text("peer"),
-                    "kind" to kind,
-                    "account" to account,
-                    "category" to cat,
-                    "date" to today,
-                ),
-            )
-        }
+    if (id.isNotEmpty()) Action("Повторить") { open("Операция", repeatDraft(record, dashboard)) }
     if (id.isNotEmpty()) {
         var confirmDelete by remember(id) { mutableStateOf(false) }
         TextButton(onClick = { confirmDelete = true }) { Text("Удалить операцию") }

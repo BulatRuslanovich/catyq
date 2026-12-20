@@ -10,7 +10,7 @@
   container: column / inline-size;
 }
 .plan {
-  grid-template-areas: "dates" "new" "agenda" "actions";
+  grid-template-areas: "dates" "new" "agenda";
   row-gap: 16px;
 }
 .dates {
@@ -23,14 +23,20 @@
   grid-area: actions;
 }
 @container workspace (width < 720px) {
+  .plan {
+    row-gap: 0;
+  }
   .plan-actions {
     display: contents;
   }
   .plan-actions > .primary {
     grid-area: new;
   }
-  .plan-actions > div {
-    grid-area: actions;
+  /* Keep the payment, salary and other actions together in their source order. */
+  .plan .dates,
+  .plan .plan-actions > .primary,
+  .plan .agenda {
+    margin-bottom: 16px;
   }
 }
 .plan-actions .primary {
@@ -255,7 +261,4 @@
 }
 .cover:not(:has(.panel)) > div {
   max-width: 100%;
-}
-.cover:has(.panel) em {
-  font-size: clamp(23px, 7.4cqi, 44px);
 }
