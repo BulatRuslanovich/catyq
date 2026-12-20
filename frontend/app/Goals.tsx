@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { loanDraft } from "./loan";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import type { Report, Goal } from "./schema";
 import type { Controls } from "./controls";
@@ -172,16 +173,7 @@ export function Goals({
           open("Прогноз капитала"),
         )}
         {line("Автокредит", b.loan_end || "Указать график", () =>
-          open("Автокредит", {
-            ...b,
-            reserve: amount(b.reserve),
-            payments: b.loan_payments.map((p) => ({
-              ...p,
-              amount: amount(p.amount),
-            })),
-            debt: amount(b.debt),
-            last_payment: amount(b.last_payment),
-          }),
+          open("Автокредит", loanDraft(b, d.server_date)),
         )}
       </section>
       <section>

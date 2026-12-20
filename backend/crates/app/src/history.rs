@@ -39,7 +39,8 @@ fn records(b: &Book) -> Records {
         ("loans".into(), "auto".into()),
         json!({
             "end": b.loan_end, "raised": b.raised, "debt": b.debt,
-            "last": b.last_payment, "payments": b.loan_payments
+            "last": b.last_payment, "payments": b.loan_payments,
+            "monthly": b.loan_monthly, "rate_bps": b.loan_rate_bps
         }),
     );
     r.insert(("preferences".into(), "owner".into()), json!(b.preferences));
@@ -210,16 +211,13 @@ pub fn rebuild_loan(b: &mut Book, today: chrono::NaiveDate) -> R<()> {
         let mut items: Vec<_> = current
             .items
             .iter()
-            .filter(|i| i.id != "loan" && !i.id.starts_with("loan@"))
+            .filter(|i| {
+                (i.id != "loan" && !i.id.starts_with("loan@"))
+                    || i.inactive()
+                    || b.payment(&m, i).0 > 0
+            })
             .cloned()
             .collect();
-        for old in &current.items {
-            if (old.id == "loan" || old.id.starts_with("loan@"))
-                && (b.payment(&m, old).0 > 0 || old.inactive())
-            {
-                items.push(old.clone())
-            }
-        }
         for item in next.items {
             if (item.id == "loan" || item.id.starts_with("loan@"))
                 && !items.iter().any(|i| i.id == item.id)

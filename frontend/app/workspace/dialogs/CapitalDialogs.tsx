@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { LoanForm } from "../../LoanForm";
 import type { DashboardModel } from "../dashboard";
 import { monthName } from "../../dates";
 
@@ -10,7 +10,7 @@ type Model = Pick<
 export function CapitalDialogs({ model }: { model: Model }) {
   const { modal, today, accountOptions, d, b, controls, fields } = model;
   const { open, cash, amount, line } = controls;
-  const { f, put, field, select, toggle, submit } = fields;
+  const { f, field, select, submit } = fields;
   return (
     <>
       {" "}
@@ -70,65 +70,7 @@ export function CapitalDialogs({ model }: { model: Model }) {
         </>
       )}
       {modal === "Автокредит" && (
-        <>
-          {field("loan_end", "Месяц последнего взноса", "month")}
-          <div className="fields">
-            {field("debt", "Остаток долга ₽")}
-            {field("last_payment", "Последний взнос ₽")}
-          </div>
-          {toggle("raised", "После кредита откладывать 60 000 ₽ в месяц")}
-          <details>
-            <summary>Точный график взносов</summary>
-            <p>
-              Укажите все оставшиеся платежи. Последняя дата определит месяц
-              завершения кредита.
-            </p>
-            {(f.payments ?? []).map((p, k: number) => (
-              <div className="installment" key={k}>
-                {(["date", "amount"] as const).map((x) => (
-                  <label key={x}>
-                    {x === "date" ? "Дата" : "Взнос ₽"}
-                    <input
-                      inputMode={x === "amount" ? "decimal" : undefined}
-                      required
-                      aria-label={x === "date" ? "Дата" : "Взнос ₽"}
-                      type={x === "date" ? "date" : "text"}
-                      value={p[x]}
-                      onChange={(e) =>
-                        put(
-                          "payments",
-                          (f.payments ?? []).map((r, j: number) =>
-                            k === j ? { ...r, [x]: e.target.value } : r,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                ))}
-                <button
-                  type="button"
-                  aria-label={`Убрать взнос ${k + 1}`}
-                  title="Убрать взнос"
-                  onClick={() =>
-                    put(
-                      "payments",
-                      (f.payments ?? []).filter((_, j: number) => k !== j),
-                    )
-                  }
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            ))}
-            {line("Добавить взнос", "+", () =>
-              put("payments", [
-                ...(f.payments ?? []),
-                { date: "", amount: "30000" },
-              ]),
-            )}
-          </details>
-          {submit("Подтвердить график")}
-        </>
+        <LoanForm fields={fields} controls={controls} d={d} />
       )}
       {modal === "Прогноз капитала" && (
         <>

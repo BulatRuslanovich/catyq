@@ -71,6 +71,10 @@ Choose **Подробная настройка** to set a different start date o
 
 ## Reconcile a running budget
 
+Open **Сверка месяца → Сверить остатки** to compare the recorded balances with your bank and cash on hand. If there is no earlier balance, the first entry becomes the starting point. The date and difference describe the last comparison. Catyq uses the confirmed amount to calculate subsequent balances. Leave a field blank to skip that account, or enter 0 for an empty account.
+
+**Из накоплений использовано** shows net withdrawals for the month. When the monthly savings target is zero, Catyq skips the transfer suggestion and projects no replacement deposit. **Закрыть месяц** saves the monthly report. Use **Открыть для пересмотра** to make changes later.
+
 On the website, open **Ещё → Счета и резерв → Сверить счета и резерв**. Choose the date and fill only the balances that need updating. Check the operations included in each bank balance. Review the difference and the resulting balances before confirming. Reconciliation preserves transaction history. A manual entry on that date normally counts as new. An imported row for that day normally counts as included. Change the selection if needed. Importing an earlier purchase updates the report without spending the money again.
 
 Transfer between your own accounts by choosing **Перевод** and the destination. If both statements have already been imported, link the two sides. The combined balance, reserve and daily allowance stay the same.
@@ -105,11 +109,19 @@ On the web, enable **Напоминания в браузере** in the bell me
 
 On 19 December, ₽96,002 less an ₽80,000 reserve and ₽6,000 rent leaves ₽10,002. A scholarship of ₽8,000 on 23 December brings the forecast to ₽18,002. With payday on 4 January there are 16 days. The daily limit is ₽1,125.12, or ₽625.12 without the scholarship. After coffee and fuel costing ₽650, today's remainder is ₽475.12. If you stop there, tomorrow's limit is ₽1,156.80.
 
-**В день до конца месяца** remains the monthly comparison. **Сверх плана** subtracts outstanding category allowances from the monthly forecast. Categories do not reduce the daily budget a second time.
+**В пределах бюджета** means spending is within today's limit and scheduled payments fit. **Лимит перераспределён** shows the amount over today's limit and tomorrow's allowance if spending stops now. The signed change compares tomorrow's limit with today's original limit. On the last day of the period there is no estimate for tomorrow. **Риск нехватки денег** shows the first date and amount that would fall short even without further purchases, taking the reserve into account. A lower limit that already prevents a shortfall is explained in **Как посчитано**.
+
+**В день до конца месяца** remains the monthly comparison. **Свободно сверх плана** subtracts outstanding category allowances from the monthly forecast. Categories do not reduce the daily budget a second time.
 
 For a trip, enter a total or use distance, fuel consumption and price per liter. Review the preview to see how using a category allowance or a saved goal affects your free budget. To change several purchase categories together, open **Операции** and choose **Выбрать**.
 
-In **Цели**, check the car loan schedule. Until you enter the exact schedule, the projected increase in savings after three months is an estimate. Compare the forecasts for two and three remaining payments.
+### Car loan
+
+Open **Цели → Автокредит → По сумме**. Enter the remaining total **including interest**, the regular instalment and the first unpaid date. The selected day repeats monthly. When a month is too short, the instalment falls on its last day. The next longer month returns to the original day. The optional annual rate is for reference only.
+
+For example, ₽170,000 remaining at ₽29,000 per month from 5 January 2027 gives five full payments and ₽25,000 on 5 June. Review the dates and amounts, then choose **Подтвердить график**. Catyq replaces the template car loan in the monthly plans. You can skip the separate recurring payment setup. The schedule itself never debits an account. Link actual expenses to the corresponding loan payments to track progress against this schedule.
+
+Use **Поправить по графику банка** to adjust dates or amounts before saving. **Вручную** also supports entering a complete bank schedule. For a new schedule after an early repayment, enter the updated remaining total and first unpaid date. **Если погасить часть досрочно** estimates a shorter term at the same instalment without recalculating interest. The simulation changes neither the saved schedule nor the reserve. To record a real debit from the reserve, use **Досрочное погашение**.
 
 ## T-Bank statements
 

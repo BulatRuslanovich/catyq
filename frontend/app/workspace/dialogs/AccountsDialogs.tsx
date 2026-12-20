@@ -2,6 +2,7 @@ import { Wallet } from "lucide-react";
 import React from "react";
 import type { DashboardModel } from "../dashboard";
 import { fmt } from "../../dates";
+import { BalanceStatus } from "./BalanceStatus";
 
 type Model = Pick<
   DashboardModel,
@@ -47,8 +48,9 @@ export function AccountsDialogs({ model }: { model: Model }) {
         <>
           {field("date", "Дата сверки", "date", true)}
           <p>
-            Перепишите полные остатки из банка, включая отложенные деньги.
-            Пустые поля оставят счета без изменений.
+            Введите полные остатки из банка и сумму наличных на эту дату. Пустые
+            поля оставят счета без изменений. Если сравнивать пока не с чем,
+            Catyq запомнит первый остаток для следующей сверки.
           </p>
           {accounts.map((a) => field("sum." + a.id, a.name + " ₽"))}
           {field("reserve", "Оставить в резерве ₽")}
@@ -91,12 +93,20 @@ export function AccountsDialogs({ model }: { model: Model }) {
                       {t.name} · {cash(t.amount)}
                     </label>
                   ))}
-                  {line("По записям на момент сверки", cash(r.calculated))}
-                  {line("Разница с банком", cash(r.difference))}
+                  {r.calculated != null &&
+                    line("По записям на момент сверки", r.calculated)}
+                  <BalanceStatus
+                    name="Результат"
+                    preview
+                    difference={r.difference}
+                    cash={accounts.find((a) => a.id === r.id)?.kind === "cash"}
+                  />
                 </React.Fragment>
               ))}
               <h3>После сверки</h3>
-              {preview.balances?.map((a) => line(acc(a.id), cash(a.balance)))}
+              {preview.balances?.map((a) =>
+                line(acc(a.id), a.balance ?? "Остаток не указан"),
+              )}
               {resultLines(preview)}
             </>
           )}

@@ -24,6 +24,7 @@ internal fun Hero(
     show: Boolean,
     art: Boolean,
     reaction: Int?,
+    status: DayStatus?,
     motion: Boolean,
     calc: () -> Unit,
     gallery: () -> Unit,
@@ -43,7 +44,10 @@ internal fun Hero(
     val date = LocalDate.parse(d.today)
     val scene =
         if (LocalPrivacy.current || d.stale) 0
+        else if (reaction == null && d.mood == 4 && status != null && status.gap == null) 3
         else (reaction ?: d.mood).takeIf { it in moods.indices } ?: 0
+    val caption =
+        if (reaction == null && scene != 6 && status != null) status.label else moods[scene]
     val h = d.hour
     val time =
         when (h) {
@@ -143,7 +147,7 @@ internal fun Hero(
                 ) {
                     Pic(
                         image,
-                        if (isHome && !LocalPrivacy.current) moods[scene] else "Маскот",
+                        if (isHome && !LocalPrivacy.current && !d.stale) caption else "Маскот",
                         Modifier.fillMaxSize()
                             .clickable { gallery() }
                             .graphicsLayer {

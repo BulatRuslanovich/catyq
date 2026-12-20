@@ -3,7 +3,7 @@ use super::*;
 #[derive(Serialize)]
 pub(super) struct DayBudget {
     days: i64,
-    end: Date,
+    pub end: Date,
     after_reserve: i64,
     pending: i64,
     pub available: i64,

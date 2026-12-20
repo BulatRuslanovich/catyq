@@ -176,6 +176,9 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
                 d["category_names"] = json!(b.rule_categories());
                 d["freshness"] = json!(b.freshness());
                 d["server_date"] = json!(today);
+                if !b.loan_payments.is_empty() {
+                    d["loan_paid"] = json!(b.loan_paid(today));
+                }
                 let last: Option<chrono::DateTime<Utc>> =
                     sqlx::query_scalar("select max(created) from batches where applied")
                         .fetch_one(&pool)
@@ -224,7 +227,8 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
         ["plans", month] => json!(b.plan(month)?),
         ["accounts" | "goals" | "rules" | "schedules"] => d["book"][path].take(),
         ["loans"] => {
-            json!({"loan_end":b.loan_end,"debt":b.debt,"last_payment":b.last_payment,"raised":b.raised})
+            json!({"loan_end":b.loan_end,"debt":b.debt,"last_payment":b.last_payment,"raised":b.raised,
+                "loan_monthly":b.loan_monthly,"loan_rate_bps":b.loan_rate_bps,"payments":b.loan_payments})
         }
         ["export"] if q.get("format").is_some_and(|s| s == "csv") => {
             return Ok(reports::csv(&b));

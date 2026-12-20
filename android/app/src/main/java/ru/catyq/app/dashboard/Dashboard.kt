@@ -80,8 +80,7 @@ internal fun ApiContract.PaydayHint.summary(): String =
     }
 
 @Composable
-internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
-    val status = moods.getOrNull(reaction ?: d.mood) ?: return
+internal fun MascotStatus(d: ApiContract.Dashboard, status: String) {
     Column(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -123,7 +122,7 @@ internal fun MascotStatus(d: ApiContract.Dashboard, reaction: Int?) {
 }
 
 @Composable
-private fun Progress(fraction: Float) {
+private fun Progress(fraction: Float, color: Color = MaterialTheme.colorScheme.primary) {
     val c = MaterialTheme.colorScheme
     val manga = LocalManga.current
     Canvas(
@@ -147,7 +146,7 @@ private fun Progress(fraction: Float) {
                 )
                 x += 6.dp.toPx()
             }
-        } else drawRoundRect(c.primary, size = bar, cornerRadius = CornerRadius(size.height / 2))
+        } else drawRoundRect(color, size = bar, cornerRadius = CornerRadius(size.height / 2))
     }
 }
 
@@ -199,10 +198,17 @@ internal fun BudgetOverview(
 }
 
 @Composable
-internal fun DayMeter(q: ApiContract.DayBudget, open: Open) {
+internal fun DayMeter(
+    q: ApiContract.DayBudget,
+    status: DayStatus?,
+    showLabel: Boolean,
+    knownBalances: Boolean,
+    open: Open,
+) {
     val c = MaterialTheme.colorScheme
     val hidden = LocalPrivacy.current
-    if (hidden || q.limit > 0 || q.spent != 0L || q.risk == null) {
+    val gap = status?.gap
+    if (hidden || q.limit > 0 || q.spent != 0L || gap == null) {
         Column(
             Modifier.fillMaxWidth().clickable { open("Расчёт", obj()) }.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -224,14 +230,28 @@ internal fun DayMeter(q: ApiContract.DayBudget, open: Open) {
                     )
             }
             if (!hidden) {
-                Progress(q.usage / 100f)
-                if (q.over > 0)
-                    Text("Лимит превышен на " + amount(q.over), color = c.onErrorContainer)
+                val color =
+                    when {
+                        gap != null -> c.error
+                        q.over > 0 -> Color(0xFFD6A53C)
+                        else -> Color(0xFF299C83)
+                    }
+                Progress(q.usage / 100f, color)
+                if (showLabel && status != null && gap == null)
+                    Text(status.label, fontWeight = FontWeight.Bold)
+                if (q.over > 0) {
+                    Caption("Сегодня потрачено на ${amount(q.over)} больше плана.")
+                    status?.tomorrow?.let {
+                        Text(it, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        if (knownBalances && q.pending > 0)
+                            Caption("По прогнозу на обязательные платежи хватит.")
+                    }
+                }
             }
         }
     }
     if (!hidden)
-        q.risk?.let {
+        gap?.let {
             Row(
                 Modifier.fillMaxWidth()
                     .background(c.errorContainer)
@@ -248,15 +268,13 @@ internal fun DayMeter(q: ApiContract.DayBudget, open: Open) {
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
-                        dateLabel(it.date) + " не хватит " + amount(it.amount),
+                        status.label,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = c.onErrorContainer,
                     )
-                    val guide =
-                        if (q.guide > 0) "При расходах по ${amount(q.guide)} в день. " else ""
                     Text(
-                        guide + "Проверить платежи",
+                        "${dateLabel(it.date)} не хватит ${amount(it.amount)} даже без новых покупок. Проверить платежи",
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                         color = c.onErrorContainer,

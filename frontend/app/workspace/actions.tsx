@@ -219,9 +219,9 @@ export function createActions(
 
   const reconcileData = (included = f.included) => ({
     date: f.date,
-    reserve: cents(f.reserve),
+    reserve: f.reserve?.trim() ? cents(f.reserve) : b.reserve,
     accounts: accounts
-      .filter((a) => !!f["sum." + a.id])
+      .filter((a) => input(f, "sum." + a.id)?.trim())
       .map((a) => ({
         id: a.id,
         amount: cents(input(f, "sum." + a.id)),

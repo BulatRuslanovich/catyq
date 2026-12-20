@@ -96,7 +96,7 @@ internal fun BudgetNavigation(
         ) {
             Column(
                 Modifier.imePadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(key(sheet) { rememberScrollState() })
                     .padding(horizontal = 20.dp)
             ) {
                 Heading(sheet, size = 24)

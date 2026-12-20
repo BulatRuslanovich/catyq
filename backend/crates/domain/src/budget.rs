@@ -92,6 +92,12 @@ pub(super) struct Schedule {
     pub capital: i64,
 }
 
+#[derive(Serialize)]
+pub(super) struct Shortage {
+    pub date: Date,
+    amount: i64,
+}
+
 pub(super) struct Flow {
     pub salary: Option<Date>,
     pub days: Option<i64>,
@@ -99,7 +105,7 @@ pub(super) struct Flow {
     pub balance: Option<i64>,
     pub low: Option<i64>,
     pub next: Option<Date>,
-    pub shortage: Option<Value>,
+    pub shortage: Option<Shortage>,
     pub rows: Vec<Value>,
     pub budget: Option<DayBudget>,
 }
@@ -348,7 +354,7 @@ impl Book {
                 && let Some(n) = low
                 && n < 0
             {
-                flow.shortage = Some(json!({"date":date,"amount":-n}))
+                flow.shortage = Some(Shortage { date, amount: -n })
             }
             if date <= until
                 && let Some(n) = low

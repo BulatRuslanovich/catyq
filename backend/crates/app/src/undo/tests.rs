@@ -257,3 +257,23 @@ async fn undo_reopening_restores_the_original_frozen_month() {
     assert_eq!(after["closed_version"], 2);
     assert!(after.get("undo").is_none());
 }
+
+#[tokio::test]
+async fn calculated_loan_round_trips_and_can_be_undone() {
+    let pool = setup().await;
+    let start = first(&ym(date())).unwrap() + chrono::Months::new(1) + chrono::Days::new(4);
+    let payments:Vec<_>=(0..6).map(|i|json!({"date":start+chrono::Months::new(i),"amount":if i==5 {2_500_000} else {2_900_000}})).collect();
+    let data = json!({"debt":17_000_000,"loan_monthly":2_900_000,"loan_rate_bps":1250,"payments":payments});
+    request(&pool, "loans", 1, data, "schedule", 200).await;
+    let d = dashboard(&pool).await;
+    assert_eq!(d["book"]["loan_payments"], json!(payments));
+    assert_eq!(d["book"]["loan_monthly"], 2_900_000);
+    assert_eq!(d["book"]["loan_rate_bps"], 1250);
+    assert_eq!(d["book"]["last_payment"], 2_500_000);
+    assert_eq!(d["loan_paid"], 0);
+    assert_eq!(d["card"], 100000);
+    request(&pool, "undo", 2, json!({}), "cancel-loan", 200).await;
+    let book = dashboard(&pool).await["book"].take();
+    assert_eq!(book["loan_payments"], json!([]));
+    assert!(book["loan_monthly"].is_null());
+}

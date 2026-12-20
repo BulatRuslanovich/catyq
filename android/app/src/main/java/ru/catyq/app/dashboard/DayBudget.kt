@@ -4,6 +4,31 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import org.json.JSONObject
 
+internal data class DayStatus(
+    val label: String,
+    val gap: ApiContract.Shortage? = null,
+    val tomorrow: String? = null,
+)
+
+internal fun ApiContract.DayBudget.dayStatus(shortage: ApiContract.Shortage?): DayStatus {
+    // The monthly forecast can extend past payday. The uncapped guide can
+    // also run short even when the recommended limit covers every bill.
+    val gap = shortage?.takeIf { it.date <= end } ?: risk?.takeIf { balance < 0 }
+    if (gap != null) return DayStatus("Риск нехватки денег", gap)
+    if (over <= 0) return DayStatus("В пределах бюджета")
+    val next = tomorrow ?: return DayStatus("Дневной лимит исчерпан")
+    val change =
+        when {
+            next < limit -> "−${money(limit - next)}"
+            next > limit -> "+${money(next - limit)}"
+            else -> "без изменений"
+        }
+    return DayStatus(
+        "Лимит перераспределён",
+        tomorrow = "Лимит на завтра — ${money(next)} ($change)",
+    )
+}
+
 internal fun periodLabel(salary: String?, days: Int, includeDate: Boolean = true): String {
     val word =
         when {

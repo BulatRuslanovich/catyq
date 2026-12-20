@@ -188,15 +188,22 @@ impl Book {
             incomplete |= balance.is_none()
                 || a.checked
                     .is_none_or(|d| d < day - Days::new(self.freshness()));
-            let difference = if let Some((_, check)) = a.checks.range(..=day).next_back() {
-                check.difference
-            } else {
-                a.checked
-                    .and_then(|d| self.balance(a, d))
-                    .zip(a.bank_balance)
-                    .map(|(x, y)| y - x)
-            };
-            balances.push(json!({"id":a.id,"balance":balance,"difference":difference}))
+            let (checked, difference) =
+                if let Some((date, check)) = a.checks.range(..=day).next_back() {
+                    (Some(*date), check.difference)
+                } else {
+                    let date = a.checked.filter(|d| *d <= day && a.bank_balance.is_some());
+                    let difference = date
+                        .and_then(|d| self.balance(a, d))
+                        .zip(a.bank_balance)
+                        .map(|(x, y)| y - x);
+                    (date, difference)
+                };
+            let mut row = json!({"id":a.id,"balance":balance,"difference":difference});
+            if let Some(date) = checked {
+                row["checked"] = json!(date);
+            }
+            balances.push(row)
         }
 
         Balances {
@@ -232,7 +239,11 @@ impl Book {
                     (i.amount - paid).max(0).min((i.funded - covered).max(0))
                 })
                 .sum::<i64>();
-            let deposit = if k == 0 { (n - saved).max(0) } else { n };
+            let deposit = if k == 0 && n > 0 {
+                (n - saved).max(0)
+            } else {
+                n
+            };
             timeline.push(json!({
              "month":pm, "deposit":deposit,
              "purchases":purchases, "final_loan":pm==self.loan_end
@@ -341,15 +352,16 @@ impl Book {
         let mood = if !(6..22).contains(&hour) {
             6
         } else if flow
-            .budget
+            .shortage
             .as_ref()
-            .is_some_and(|q| q.over > 0 || q.risk.is_some())
+            .zip(flow.budget.as_ref())
+            .is_some_and(|(gap, q)| gap.date <= q.end)
         {
             4
         } else if flow
             .budget
             .as_ref()
-            .is_some_and(|q| q.usage >= 85 || q.limit == 0)
+            .is_some_and(|q| q.usage >= 85 || q.limit == 0 || q.risk.is_some())
             || free <= plan.baseline.max(0) / 10
         {
             3

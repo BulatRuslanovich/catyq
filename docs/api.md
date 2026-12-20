@@ -155,7 +155,7 @@ Send `POST /plans/{month}/close` with the current `version` and an empty `data` 
 | `POST /routes/{id}/close` and `POST /routes/{id}/cancel` | Finish or cancel all stages. |
 | `POST /rules/preview` and `POST /rules/apply` | Preview recategorization and submit selected `data.ids`. Only untouched rows in open months can change. |
 | `POST /preferences` | Set `freshness` in days, lists `categories`, `archived` and `warn`, and a `favorite` account ID. |
-| `POST /loans` | Supply an optional `payments` array with `date` and `amount` for each payment. |
+| `POST /loans` | Supply the full `payments` array with `date` and `amount` for each payment. For a calculated schedule set `debt` to the remaining total including interest and `loan_monthly` to the regular instalment in kopecks. The server verifies all dates against the first day of payment, with month-end clamping, and checks the final remainder. Omit `loan_monthly` or send null with a manual schedule. Optional `loan_rate_bps` stores the annual rate in basis points for reference. The dashboard returns `loan_paid` for linked expenses net of refunds, capped per scheduled payment. |
 
 ## Readiness
 
@@ -183,6 +183,8 @@ Dashboard, report and budget preview responses include `day_budget`. It is null 
 | `limit`, `risk` | Limit capped by the available funds before receipts for every prefix of the period. Risk reports the first affected date and missing amount at the guide. |
 | `spent`, `remaining`, `over`, `usage` | Net everyday spending, positive parts of limit minus spending and vice versa, and rounded usage capped at 100 percent. |
 | `tomorrow`, `projected`, `transfer` | Tomorrow's allowance if spending stops now, projected total including reserve at period end under the recommended limits, and suggested transfer from savings. |
+
+The dashboard uses the top-level `shortage` through `day_budget.end` for the payment warning. It reports the first negative balance above reserve before that day's receipts, assuming no additional shopping. The uncapped guide can trigger `day_budget.risk` even when the lower limit covers every payment. In daylight the mascot uses scene 4 for a shortage within the period and scene 3 for an overrun without a shortage.
 
 Within the period each `flow` row also carries `spending`, `projected_low` and `projected_balance` above reserve. Original `low` and `balance` cover scheduled movements alone. No daily counter is persisted. Replaying a read after restart uses the same transactions, plan and checkpoints. See [the daily spending rules](user-guide.md#daily-spending).
 

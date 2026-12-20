@@ -78,6 +78,20 @@ fn december_through_new_year() {
 }
 
 #[test]
+fn last_check_is_as_of_the_report_date() {
+    let mut b = december();
+    b.reconcile("t", day("2026-12-20"), 50400, &Default::default())
+        .unwrap();
+    let first = dash(&b);
+    assert_eq!(first["balances"][0]["checked"], "2026-12-19");
+    assert!(first["balances"][0]["difference"].is_null());
+    assert!(first["balances"][1].get("checked").is_none());
+    let next = b.dashboard("2026-12", day("2026-12-20"), 12).unwrap();
+    assert_eq!(next["balances"][0]["checked"], "2026-12-20");
+    assert_eq!(next["balances"][0]["difference"], 200);
+}
+
+#[test]
 fn balance_cutoff_and_transfer() {
     let mut b = december();
     b.tx.push(from_value(json!({"id":"old","date":b.start,"account":"t","amount":-4275,"kind":"expense","category":"Продукты","batch":"bank"})).unwrap());
@@ -94,6 +108,12 @@ fn balance_cutoff_and_transfer() {
     b.tx.push(from_value(json!({"id":"move","date":b.start,"account":"save","amount":-1000000,"kind":"transfer","peer":"t"})).unwrap());
     let after = dash(&b);
     assert_eq!(after["card"], 1040200);
+    assert_eq!(after["timeline"][0]["deposit"], 4000000);
+    b.plans.get_mut("2026-12").unwrap().target = 0;
+    let no_goal = dash(&b);
+    assert_eq!(no_goal["saved"], -1000000);
+    assert_eq!(no_goal["timeline"][0]["deposit"], 0);
+    assert_eq!(no_goal["projection"][1], no_goal["projection"][0]);
     for k in ["daily", "gross", "total", "reserve"] {
         assert_eq!(after[k], d[k])
     }
@@ -263,6 +283,33 @@ fn payday_and_every_kopeck() {
     assert_eq!(today(&b)["remaining"], 82512);
     b.reserve += 160000;
     assert_eq!(today(&b)["limit"], 102512);
+}
+
+#[test]
+fn daily_mood_distinguishes_redistribution_from_a_shortage() {
+    let mut b = control();
+    b.plans.get_mut("2026-12").unwrap().limits.clear();
+    assert_eq!(dash(&b)["mood"], 0);
+    purchase(&mut b, 150000);
+    let d = dash(&b);
+    assert_eq!(d["day_budget"]["over"], 37488);
+    assert_eq!(d["day_budget"]["tomorrow"], 110013);
+    assert_eq!(d["mood"], 3);
+
+    // The full guide would run out before the scholarship, but the capped limit fits.
+    b.tx.clear();
+    b.reserve = 9550000;
+    let d = dash(&b);
+    assert!(d["day_budget"]["risk"].is_object());
+    assert!(d["shortage"].is_null());
+    assert_eq!(d["mood"], 3);
+
+    // The scholarship still leaves a positive total, but it arrives too late.
+    purchase(&mut b, 60000);
+    let d = dash(&b);
+    assert!(d["day_budget"]["balance"].as_i64().unwrap() > 0);
+    assert_eq!(d["shortage"]["amount"], 9800);
+    assert_eq!(d["mood"], 4);
 }
 
 #[test]

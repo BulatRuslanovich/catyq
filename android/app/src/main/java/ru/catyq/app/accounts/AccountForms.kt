@@ -45,22 +45,3 @@ internal fun SheetForm.Goal() {
             .put("deadline", nullable(value("deadline", record.text("deadline"))))
     }
 }
-
-@Composable
-internal fun SheetForm.Loan() {
-    TextEntry("loan_end", "Месяц закрытия ГГГГ-ММ")
-    AmountEntry("debt", "Остаток долга ₽")
-    AmountEntry("last_payment", "Последний взнос ₽")
-    var raised by remember { mutableStateOf(record.optBoolean("raised")) }
-    Line("Увеличить цель до 60 000 ₽", if (raised) "Да" else "Нет") { raised = !raised }
-    SaveAction("loans") {
-        obj(
-            "loan_end" to value("loan_end", record.text("loan_end")),
-            "raised" to raised,
-            "debt" to if (value("debt", cash("debt")).isBlank()) null else kopecks("debt"),
-            "last_payment" to
-                if (value("last_payment", cash("last_payment")).isBlank()) null
-                else kopecks("last_payment"),
-        )
-    }
-}

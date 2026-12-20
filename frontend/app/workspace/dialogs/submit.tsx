@@ -3,6 +3,7 @@ import { undoTitle } from "../../More";
 import { expenseData } from "../../expense";
 import { upload } from "../../imports";
 import { cents } from "../../money";
+import { loanData } from "../../loan";
 import type { DashboardModel } from "../dashboard";
 import { uid } from "../labels";
 
@@ -48,9 +49,13 @@ export async function submitDialog(model: DashboardModel) {
     }
     case "Планирование":
       return saveRecord("events", { ...eventData(), id: f.id || undefined });
-    case "Сверка счетов":
-      if (!preview) return previewData("reconcile/preview", reconcileData());
-      return write("reconcile", reconcileData());
+    case "Сверка счетов": {
+      const data = reconcileData();
+      if (!data.accounts.length && data.reserve === b.reserve)
+        throw Error("Введите остаток хотя бы одного счёта или измените резерв");
+      if (!preview) return previewData("reconcile/preview", data);
+      return write("reconcile", data);
+    }
     case "Счёт":
       return saveRecord("accounts", {
         ...f,
@@ -67,16 +72,7 @@ export async function submitDialog(model: DashboardModel) {
         deadline: f.deadline || null,
       });
     case "Автокредит":
-      return write("loans", {
-        loan_end: f.loan_end,
-        debt: f.debt ? cents(f.debt) : null,
-        last_payment: f.last_payment ? cents(f.last_payment) : null,
-        raised: f.raised,
-        payments: (f.payments ?? []).map((p) => ({
-          ...p,
-          amount: cents(p.amount),
-        })),
-      });
+      return write("loans", loanData(f));
     case "Правила":
       return saveRecord("rules", { ...f, priority: Number(f.priority || 0) });
     case "Настройки бюджета":

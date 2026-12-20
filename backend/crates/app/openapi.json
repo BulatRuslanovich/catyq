@@ -4089,6 +4089,10 @@
                         "null"
                       ]
                     },
+                    "checked": {
+                      "type": "string",
+                      "format": "date"
+                    },
                     "difference": {
                       "type": [
                         "integer",
@@ -4573,6 +4577,10 @@
                     "integer",
                     "null"
                   ]
+                },
+                "checked": {
+                  "type": "string",
+                  "format": "date"
                 },
                 "difference": {
                   "type": [

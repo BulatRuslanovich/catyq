@@ -70,6 +70,37 @@ impl Item {
 }
 
 impl Book {
+    /// Only linked expenses count. Passing a due date does not settle a loan.
+    pub fn loan_paid(&self, today: Date) -> i64 {
+        let refunds = self.refunds_through(today);
+        let mut paid = HashMap::new();
+        for t in self
+            .tx
+            .iter()
+            .filter(|t| t.kind == "expense" && t.date <= today)
+        {
+            for part in t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()) {
+                if part.item == "loan" || part.item.starts_with("loan@") {
+                    *paid.entry((ym(t.date), part.item)).or_insert(0i64) += part.amount;
+                }
+            }
+        }
+        let mut months = HashSet::new();
+        self.loan_payments
+            .iter()
+            .map(|p| {
+                let m = ym(p.date);
+                let id = if months.insert(m.clone()) {
+                    "loan".into()
+                } else {
+                    format!("loan@{}", p.date)
+                };
+                p.amount
+                    .min(paid.get(&(m, id)).copied().unwrap_or_default())
+            })
+            .sum()
+    }
+
     pub fn freshness(&self) -> u64 {
         if self.preferences.freshness == 0 {
             7
@@ -83,6 +114,31 @@ impl Book {
             return Err("Проверьте срок актуальности и график");
         }
         let mut dates = BTreeSet::new();
+        if self.loan_rate_bps.is_some_and(|rate| rate > 100_000) {
+            return Err("Проверьте годовую ставку");
+        }
+        if let Some(monthly) = self.loan_monthly {
+            let mut left = self.debt.unwrap_or_default();
+            let start = self
+                .loan_payments
+                .first()
+                .ok_or("Укажите первый взнос")?
+                .date;
+            if !(1..=MAX).contains(&monthly) || !(1..=MAX).contains(&left) {
+                return Err("Укажите остаток с процентами и ежемесячный платёж");
+            }
+            for (index, p) in self.loan_payments.iter().enumerate() {
+                if p.amount != monthly.min(left)
+                    || start.checked_add_months(Months::new(index as u32)) != Some(p.date)
+                {
+                    return Err("Проверьте расчёт ежемесячных взносов");
+                }
+                left -= p.amount;
+            }
+            if left != 0 {
+                return Err("Сумма взносов не совпадает с остатком долга");
+            }
+        }
         for p in &self.loan_payments {
             if !(1..=MAX).contains(&p.amount)
                 || !(1900..=2199).contains(&p.date.year())
@@ -143,6 +199,7 @@ impl Book {
                 };
                 i.amount = entry.amount;
                 i.date = Some(entry.date);
+                i.status.clear();
                 p.items.push(i)
             }
         }

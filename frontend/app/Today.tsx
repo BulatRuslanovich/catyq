@@ -16,6 +16,7 @@ import {
 import { BudgetLinks } from "./BudgetLinks";
 import type { Controls } from "./controls";
 import { MascotStatus } from "./MascotStatus";
+import { dayStatus } from "./dayStatus";
 import { loanReserve } from "./money";
 import type { Account, Category, Item, Plan, Report } from "./schema";
 
@@ -133,7 +134,15 @@ export function Today({
       )}
     </button>
   );
-  const showMeter = q && (hidden || q.limit > 0 || q.spent !== 0 || !q.risk);
+  const status = q && !hidden && !pastMonth ? dayStatus(q, d.shortage) : null;
+  const gap = status?.gap;
+  // Older servers used the worried scene for every overrun.
+  const sceneMood = mood === 4 && status && !gap ? 3 : mood;
+  const showMeter = q && (q.limit > 0 || q.spent !== 0 || !gap);
+  const active = currentMonth && !d.stale && !plan.closed;
+  const showStatus =
+    active && motion !== "hide" && reaction == null && mood !== 6;
+  const caption = showStatus && status ? status.label : moods[sceneMood];
   return (
     <div className="grid home">
       <section className="overview">
@@ -188,14 +197,14 @@ export function Today({
             </button>
             <button
               className="picture"
-              data-scene={art ? mood : undefined}
+              data-scene={art ? sceneMood : undefined}
               onClick={gallery}
-              aria-label={hidden ? "Маскот" : moods[mood]}
+              aria-label={hidden ? "Маскот" : caption}
             >
               {art ? (
-                <img key={mood} alt="" src={"/m" + mood + ".webp"} />
+                <img key={sceneMood} alt="" src={"/m" + sceneMood + ".webp"} />
               ) : (
-                <Landscape mood={mood} {...scene} />
+                <Landscape mood={sceneMood} {...scene} />
               )}
               {!hidden && reaction != null && (
                 <span
@@ -217,20 +226,13 @@ export function Today({
               )}
             </button>
           </div>
-          {!pastMonth && !hidden && q?.risk && (
+          {gap && (
             <button className="shortfall notice" onClick={forecast}>
               <CircleAlert size={20} />
               <span>
-                <b>
-                  {fmt(q.risk.date)} не хватит {cash(q.risk.amount)}
-                </b>
-                {q.guide > 0 && (
-                  <>
-                    При расходах по {cash(q.guide)} в день.{" "}
-                    {q.limit < q.guide && "Лимит снижен. "}
-                  </>
-                )}
-                Проверить платежи
+                <b>{status?.label}</b>
+                {fmt(gap.date)} не хватит {cash(gap.amount)} даже без новых
+                покупок. Проверить платежи
               </span>
               <ChevronRight size={17} />
             </button>
@@ -238,7 +240,7 @@ export function Today({
           {currentMonth && (
             <MascotStatus
               d={d}
-              status={moods[mood]}
+              status={caption}
               hidden={hidden || motion === "hide"}
               controls={controls}
             />
@@ -256,7 +258,7 @@ export function Today({
                 {line("На накопительных", d.capital, () => open("Счета"))}
                 {line("Резерв на кредит", loanReserve(d.goals), reserveDetails)}
                 {line("Обязательные платежи", q.pending, calc)}
-                {(hidden || !q.risk || q.balance !== -q.risk.amount) &&
+                {(!gap || q.balance !== -gap.amount) &&
                   line(
                     d.salary
                       ? "Доступно до зарплаты"
@@ -266,7 +268,11 @@ export function Today({
                   )}
               </div>
               {showMeter && (
-                <button className="day-meter" onClick={calc}>
+                <button
+                  className="day-meter"
+                  onClick={calc}
+                  data-state={status?.state}
+                >
                   <span>
                     Потрачено <b>{cash(q.spent)}</b> из <b>{cash(q.limit)}</b>
                   </span>
@@ -276,8 +282,22 @@ export function Today({
                       <span className="day-track" aria-hidden>
                         <i style={{ width: q.usage + "%" }} />
                       </span>
+                      {status && !gap && !showStatus && active && (
+                        <strong>{status.label}</strong>
+                      )}
                       {q.over > 0 && (
-                        <strong>Лимит превышен на {cash(q.over)}</strong>
+                        <span className="day-summary">
+                          Сегодня потрачено на {cash(q.over)} больше плана.
+                          {status?.tomorrow && (
+                            <>
+                              <b>{status.tomorrow}</b>
+                              {!d.stale &&
+                                !d.unknown_accounts &&
+                                q.pending > 0 &&
+                                "По прогнозу на обязательные платежи хватит."}
+                            </>
+                          )}
+                        </span>
                       )}
                     </>
                   )}

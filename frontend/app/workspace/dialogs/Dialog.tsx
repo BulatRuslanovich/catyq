@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { BudgetBasics } from "../../BudgetBasics";
+import { loanDraft } from "../../loan";
 import type { DashboardModel } from "../dashboard";
 import { AccountsDialogs } from "./AccountsDialogs";
 import { CalculationDialogs } from "./CalculationDialogs";
@@ -24,7 +25,6 @@ export function Dialog({ model }: { model: DashboardModel }) {
     open,
     close,
     action,
-    amount,
     primary,
     fail,
     refreshNotice,
@@ -86,18 +86,7 @@ export function Dialog({ model }: { model: DashboardModel }) {
             tx={tx}
             visit={visit}
             plan={() => editPlan(b.schedules, "Шаблон месяца")}
-            loan={() =>
-              open("Автокредит", {
-                ...b,
-                reserve: amount(b.reserve),
-                payments: b.loan_payments.map((p) => ({
-                  ...p,
-                  amount: amount(p.amount),
-                })),
-                debt: amount(b.debt),
-                last_payment: amount(b.last_payment),
-              })
-            }
+            loan={() => open("Автокредит", loanDraft(b, d.server_date))}
           />
           <CalculationDialogs model={model} />
           <EntryDialogs model={model} />

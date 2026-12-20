@@ -28,6 +28,22 @@ class ApiContractTest {
     }
 
     @Test
+    fun dayStatusUsesTheActualShortageAndTomorrowsLimit() {
+        val q = requireNotNull(ApiContract.dashboard(fixture("payday")).dayBudget)
+        val risk = ApiContract.Shortage("2026-12-22", 500L)
+        assertEquals("В пределах бюджета", q.copy(risk = risk).dayStatus(null).label)
+        val over =
+            q.copy(limit = 132374, spent = 185500, over = 53126, remaining = 0, tomorrow = 128579)
+        val status = over.dayStatus(risk.copy(date = "2027-01-04"))
+        assertEquals("Лимит перераспределён", status.label)
+        assertEquals("Лимит на завтра — ${money(128579)} (−${money(3795)})", status.tomorrow)
+        assertEquals(risk, over.dayStatus(risk).gap)
+        assertNull(over.dayStatus(risk).tomorrow)
+        assertNull(over.copy(tomorrow = null).dayStatus(null).tomorrow)
+        assertTrue(over.copy(tomorrow = 0).dayStatus(null).tomorrow!!.contains("0 ₽"))
+    }
+
+    @Test
     fun loanHintShowsProgressAndHandlesAnUnsetTarget() {
         val raw = fixture("after")
         assertNull(ApiContract.dashboard(raw).loanHint)

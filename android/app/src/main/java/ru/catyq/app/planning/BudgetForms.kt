@@ -1,26 +1,57 @@
 package ru.catyq.app
 
 import androidx.compose.runtime.*
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import org.json.*
 
 @Composable
 internal fun SheetForm.MonthReview() {
-    Line("Ожидается", amount(dashboard.optLong("expected")))
-    Line("Осталось оплатить", amount(dashboard.optLong("pending")))
-    Line(
-        "Проверить",
-        dashboard
-            .list("rows")
-            .count { it.text("kind") == "unknown" || it.text("category") == "Без категории" }
-            .toString(),
-    )
-    dashboard.list("balances").forEach { a ->
-        Line(
-            names[a.text("id")] ?: "Счёт",
-            if (a.isNull("difference")) "Нет сверки" else amount(a.optLong("difference")),
-        )
-    }
+    val period = YearMonth.parse(dashboard.text("month"))
     val closed = record.optBoolean("closed")
+    val serverDate = dashboard.text("server_date")
+    Section("Итоги за " + period.format(DateTimeFormatter.ofPattern("LLLL yyyy", ru)))
+    Line("Ожидаемые доходы", amount(dashboard.optLong("expected")))
+    Line("Осталось оплатить", amount(dashboard.optLong("pending")))
+    Line("Прогноз на конец месяца", amount(dashboard.optLong("forecast")))
+    val rows = dashboard.list("rows")
+    val pending =
+        rows.count { it.text("kind") == "unknown" || it.text("category") == "Без категории" }
+    if (pending == 0) Line("Все операции разобраны", "✓")
+    else Line("Проверить операции", pending.toString(), "Операции → Проверить")
+    val unpaired =
+        rows.count {
+            it.text("kind") == "transfer" &&
+                it.text("peer").isBlank() &&
+                it.text("original").isBlank()
+        }
+    if (unpaired > 0) Line("Переводы без второго счёта", unpaired.toString())
+    val saved = dashboard.optLong("saved")
+    val target = dashboard.optLong("target")
+    if (saved < 0) Line("Из накоплений использовано", amount(-saved))
+    if (saved > 0) Line("Отложено за месяц", amount(saved))
+    if (!closed && target > 0 && saved < target && accounts.any { it.text("kind") == "saving" })
+        Line("Осталось до цели накоплений", amount(target - saved))
+    Section("Остатки по счетам")
+    Caption(
+        "Разница показана на дату сверки. После подтверждения Catyq считает остаток от введённой суммы."
+    )
+    dashboard.list("balances").forEach { a -> BalanceStatus(a) }
+    if (!closed && period.toString() <= serverDate.take(7)) {
+        Action("Сверить остатки") {
+            open(
+                "Сверка счетов",
+                obj(
+                    "checkDate" to minOf(period.atEndOfMonth().toString(), serverDate),
+                    "fromMonthReview" to true,
+                ),
+            )
+        }
+    }
+    Caption(
+        if (closed) "Месяц закрыт. Чтобы изменить записи, откройте его для пересмотра."
+        else "Закрытие сохранит итоги месяца. Позже месяц можно открыть для пересмотра."
+    )
     Action(if (closed) "Открыть для пересмотра" else "Закрыть месяц") {
         vm.save(
             "plans/" + dashboard.text("month") + if (closed) "/reopen" else "/close",

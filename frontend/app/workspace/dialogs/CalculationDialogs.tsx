@@ -166,8 +166,9 @@ export function CalculationDialogs({ model }: { model: Model }) {
                   </p>
                   {!hidden && q.risk && (
                     <p>
-                      До поступления {fmt(q.risk.date)} может не хватить{" "}
-                      {cash(q.risk.amount)}. Лимит учитывает порядок платежей.
+                      При расходах по {cash(q.guide)} в день {fmt(q.risk.date)}{" "}
+                      может не хватить {cash(q.risk.amount)}. Лимит учитывает
+                      порядок платежей.
                     </p>
                   )}
                   {line("Дневной лимит", q.limit, () =>

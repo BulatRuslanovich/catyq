@@ -83,6 +83,13 @@ internal fun Screen(
                 vm.claim()
         }
         if (page < 4) {
+            val active =
+                !hidden && !d.stale && d.month == current && !state.plan.optBoolean("closed")
+            val status = if (hidden) null else d.dayBudget?.dayStatus(d.shortage)
+            val showStatus = active && !flag("hide") && reaction == null && d.mood != 6
+            val caption =
+                if (showStatus && status != null) status.label
+                else moods.getOrNull(reaction ?: d.mood) ?: "Маскот"
             @Composable
             fun scene() =
                 Hero(
@@ -91,6 +98,7 @@ internal fun Screen(
                     !flag("hide"),
                     art,
                     reaction,
+                    status,
                     !flag("static") && !d.stale,
                     { open("Расчёт", obj()) },
                     { open("Маскот", obj()) },
@@ -99,14 +107,8 @@ internal fun Screen(
                 if (d.stale) Line("Данные устарели", "Обновить", click = pick)
                 DashboardCard(hero = true) {
                     scene()
-                    if (
-                        !hidden &&
-                            !flag("hide") &&
-                            !d.stale &&
-                            d.month == current &&
-                            !state.plan.optBoolean("closed")
-                    ) {
-                        MascotStatus(d, reaction)
+                    if (active && !flag("hide")) {
+                        MascotStatus(d, caption)
                     }
                     d.dayBudget?.let {
                         BudgetOverview(
@@ -115,7 +117,13 @@ internal fun Screen(
                             d.month == current && !state.plan.optBoolean("closed"),
                             open,
                         )
-                        DayMeter(it, open)
+                        DayMeter(
+                            it,
+                            status,
+                            active && !showStatus,
+                            !d.stale && d.unknownAccounts == 0,
+                            open,
+                        )
                     }
                 }
             } else scene()

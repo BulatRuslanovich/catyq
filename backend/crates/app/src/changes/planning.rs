@@ -122,7 +122,18 @@ pub(super) fn update_loan(b: &mut Book, mut data: Value, today: NaiveDate) -> R<
     b.last_payment = data["last_payment"].as_i64();
     b.raised = data["raised"] == true;
     if data["payments"].is_array() {
-        b.loan_payments = from_value(data["payments"].take())?;
+        let payments: Vec<LoanPayment> = from_value(data["payments"].take())?;
+        b.loan_monthly = from_value(data["loan_monthly"].take())?;
+        if b.loan_monthly.is_some()
+            && payments != b.loan_payments
+            && payments.first().is_some_and(|p| p.date < today)
+        {
+            return Err("Выберите ближайший неоплаченный взнос с сегодняшней даты".into());
+        }
+        b.loan_payments = payments;
+    }
+    if data.get("loan_rate_bps").is_some() {
+        b.loan_rate_bps = from_value(data["loan_rate_bps"].take())?;
     }
     if let Some(last) = b.loan_payments.iter().max_by_key(|p| p.date) {
         b.loan_end = ym(last.date);
@@ -146,4 +157,70 @@ pub(super) fn match_transaction(b: &mut Book, month: &str, item: &str, data: &Va
     }
     t.final_payment = data["final_payment"] == true;
     Ok(())
+}
+
+#[cfg(test)]
+mod loan_tests {
+    use super::*;
+    use chrono::Months;
+
+    #[test]
+    fn scheduled_payments_replace_template_once_and_stop_after_final_payment() {
+        let today: NaiveDate = "2026-12-20".parse().unwrap();
+        let start = first("2027-01").unwrap() + chrono::Days::new(4);
+        let mut b = Book {
+            schedules: Plan::template(today),
+            start: today,
+            ..Default::default()
+        };
+        let loan = b
+            .schedules
+            .items
+            .iter_mut()
+            .find(|i| i.id == "loan")
+            .unwrap();
+        loan.amount = 3_000_000;
+        loan.date = Some(today);
+        let mut dec = b.plan("2026-12").unwrap();
+        dec.items
+            .iter_mut()
+            .find(|i| i.id == "loan")
+            .unwrap()
+            .status = "included".into();
+        b.plans.insert("2026-12".into(), dec.clone());
+        b.plans.insert("2027-01".into(), b.plan("2027-01").unwrap());
+        let payments: Vec<_> = (0..6).map(|i|json!({"date":start+Months::new(i),"amount":if i==5 {2_500_000} else {2_900_000}})).collect();
+        let data = json!({"debt":17_000_000,"loan_monthly":2_900_000,"loan_rate_bps":1500,"payments":payments});
+        update_loan(&mut b, data.clone(), today).ok().unwrap();
+        assert_eq!(b.loan_end, "2027-06");
+        assert_eq!(b.last_payment, Some(2_500_000));
+        assert_eq!(b.plan("2026-12").unwrap(), dec);
+        assert!(b.tx.is_empty());
+        for i in 0..=6 {
+            let when = start + Months::new(i);
+            let plan = b.plan(&ym(when)).unwrap();
+            let loans: Vec<_> = plan.items.iter().filter(|item| item.id == "loan").collect();
+            assert_eq!(loans.len(), usize::from(i < 6));
+            if i < 6 {
+                assert_eq!(loans[0].date, Some(when));
+                assert_eq!(loans[0].amount, if i == 5 { 2_500_000 } else { 2_900_000 });
+            }
+        }
+        b.tx.push(Tx {
+            id: "first".into(),
+            date: start,
+            item: "loan".into(),
+            amount: -2_900_000,
+            kind: "expense".into(),
+            ..Default::default()
+        });
+        assert_eq!(b.loan_paid(today), 0);
+        assert_eq!(b.loan_paid(start), 2_900_000);
+        let mut wrong = data.clone();
+        wrong["payments"][5]["amount"] = json!(2_900_000);
+        assert!(update_loan(&mut b.clone(), wrong, today).is_err());
+        let mut wrong = data;
+        wrong["payments"][1]["date"] = json!("2027-02-06");
+        assert!(update_loan(&mut b, wrong, today).is_err());
+    }
 }

@@ -110,6 +110,10 @@ pub struct Rule {
 pub struct Book {
     pub preferences: Preferences,
     pub loan_payments: Vec<LoanPayment>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loan_monthly: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub loan_rate_bps: Option<u32>,
     pub profiles: Map<String, Value>,
     pub accounts: Vec<Account>,
     pub plans: Map<String, Plan>,

@@ -398,7 +398,7 @@
 }
 .home .shortfall b {
   display: block;
-  color: var(--fg);
+  color: var(--alert);
   font-weight: 700;
   font-size: 1.17em;
   letter-spacing: -0.025em;
@@ -424,6 +424,7 @@
   font-weight: 700;
 }
 .day-track,
+.day-summary,
 .day-meter strong {
   grid-column: 1/-1;
 }
@@ -438,8 +439,19 @@
   background: var(--accent);
   border-radius: inherit;
 }
-.day-meter strong {
-  color: var(--alert);
+.day-summary {
+  display: grid;
+  gap: 3px;
+  line-height: 1.45;
+}
+.classic .day-meter[data-state="within"] .day-track i {
+  background: var(--positive);
+}
+.classic .day-meter[data-state="adjusted"] .day-track i {
+  background: #d6a53c;
+}
+.classic .day-meter[data-state="risk"] .day-track i {
+  background: var(--alert);
 }
 .manga .day-track {
   border-radius: 1px;

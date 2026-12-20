@@ -136,11 +136,25 @@ export function useEditor(workspace: Workspace) {
     const fingerprint = JSON.stringify([method, url, body]);
     if (pendingWrite.current?.fingerprint !== fingerprint)
       pendingWrite.current = { fingerprint, key: uid() };
-    await saveChange(url, body, method, pendingWrite.current.key);
+    const receipt = await saveChange(
+      url,
+      body,
+      method,
+      pendingWrite.current.key,
+    );
     close();
     setSelecting(false);
     pick([]);
     await query.invalidateQueries();
+    if (
+      path === "reconcile" &&
+      f.fromMonthReview &&
+      query.getQueryData<{ version: number }>(["dashboard", month])?.version ===
+        receipt.version
+    ) {
+      open("Сверка месяца");
+      revision.current = receipt.version;
+    }
     if (path === "setup") window.scrollTo(0, 0);
   };
 

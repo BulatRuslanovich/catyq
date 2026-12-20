@@ -46,6 +46,11 @@ export type Draft = Partial<{
   bank_balance: string;
   target: string;
   debt: string;
+  loanMonthly: string;
+  loanDate: string;
+  loanRate: string;
+  loanMode: "auto" | "manual";
+  loanExtra: string;
   last_payment: string;
   loan_end: string;
   deadline: string | null;
@@ -63,6 +68,7 @@ export type Draft = Partial<{
   newDate: string;
   partial: boolean;
   reserve: string;
+  fromMonthReview: boolean;
   reserveGoals: { id: string; name: string; balance: string }[];
   included: Record<string, Record<string, boolean>>;
   after: Record<string, boolean>;
