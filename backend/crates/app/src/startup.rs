@@ -65,7 +65,13 @@ pub async fn server() {
         .execute(&db)
         .await
         .unwrap();
-    sqlx::query("update import_jobs set finished=true,error='Обработка прервана. Загрузите файл повторно' where not finished").execute(&db).await.unwrap();
+    sqlx::query(
+        "update import_jobs
+         set finished=true,error='Обработка прервана. Загрузите файл повторно' where not finished",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
     let pool = db.clone();
     tokio::spawn(async move {
         loop {
@@ -117,9 +123,11 @@ async fn shutdown() {
             _ = tokio::signal::ctrl_c() => {},
         }
     }
+
     #[cfg(not(unix))]
     tokio::signal::ctrl_c().await.unwrap();
 }
+
 async fn maintenance(pool: &SqlitePool) -> R<()> {
     sqlx::query("delete from import_jobs where created<datetime('now','-1 day')")
         .execute(pool)

@@ -12,6 +12,7 @@ const validators = new Map();
 
 // Keep OpenAPI's component pointers intact while compiling only JSON Schemas.
 ajv.addKeyword("components");
+
 function validate(schema, body, label) {
   assert.ok(schema, "Missing schema for " + label);
   if (!validators.has(schema)) {

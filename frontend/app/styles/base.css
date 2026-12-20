@@ -1,0 +1,74 @@
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+body {
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.classic,
+.manga {
+  --canvas: #f4f6fb;
+  --bg: #fff;
+  --fg: #15233d;
+  --accent: #305dea;
+  --brand: var(--accent);
+  --dim: #586780;
+  --line: #e3e8f2;
+  --soft: #e9efff;
+  --radius: 15px;
+  --panel: 21px;
+  --weight: 0px;
+  --display: normal;
+  --shadow: none;
+  --sky: #dcecff;
+  --alert: #a6451c;
+  --warning: #fff2e5;
+  background: var(--canvas);
+  color: var(--fg);
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.018em;
+}
+.dark {
+  color-scheme: dark;
+  --canvas: #101622;
+  --bg: #1a2334;
+  --fg: #f1f5ff;
+  --dim: #aab8cf;
+  --accent: #9ab7ff;
+  --line: #313e54;
+  --soft: #293a5a;
+  --sky: #202f55;
+  --alert: #ffc291;
+  --warning: #412d27;
+}
+.manga {
+  --canvas: #f8f7f3;
+  --bg: #fffefa;
+  --fg: #1a1918;
+  --dim: #6e6964;
+  --line: #e7e4dc;
+  --soft: #edeae4;
+  --accent: var(--fg);
+  --brand: #bc3528;
+  --panel: 9px;
+  --radius: 8px;
+  --weight: 1px;
+  --display: italic;
+}
+.manga.dark {
+  --canvas: #191817;
+  --bg: #252422;
+  --fg: #fbf9f4;
+  --dim: #c1bdb7;
+  --line: #403e39;
+  --soft: #35332f;
+  --brand: #ff8974;
+}

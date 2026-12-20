@@ -31,7 +31,10 @@ class Model(val app: Application) : AndroidViewModel(app) {
             val prefs = app.settings.edit { it[booleanPreferencesKey(k)] = v }
             if (k == "bill" || k == "stale") {
                 if (!v) cancelReminder(app, k)
-                state.value?.raw?.takeIf { it.has("server_date") }?.let { reminders(app, it, prefs) }
+                state.value
+                    ?.raw
+                    ?.takeIf { it.has("server_date") }
+                    ?.let { reminders(app, it, prefs) }
             }
         }
     }
@@ -70,7 +73,9 @@ class Model(val app: Application) : AndroidViewModel(app) {
     }
 
     internal suspend fun comparison(month: String, other: String) =
-        ApiContract.comparison(session.call("reports/comparison?month=$month&compare=$other").toString())
+        ApiContract.comparison(
+            session.call("reports/comparison?month=$month&compare=$other").toString()
+        )
 
     suspend fun importDiff(id: String, choices: JSONObject) =
         session.call("imports/$id/preview", obj("version" to editingVersion, "data" to choices))
@@ -94,6 +99,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 fn()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 error.value =
                     if (e is IllegalArgumentException) e.message ?: "Ошибка ввода"
@@ -193,7 +200,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
 
     fun export(uri: Uri, format: String, month: String = "") = task {
         session.export(app, uri, format, month)
-        android.widget.Toast.makeText(app, "Файл сохранён", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(app, "Файл сохранён", android.widget.Toast.LENGTH_SHORT)
+            .show()
     }
 
     fun upload(account: String, totals: JSONObject) = task {

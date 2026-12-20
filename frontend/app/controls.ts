@@ -1,5 +1,6 @@
 import type { Draft } from "./models";
 import type { LucideIcon } from "lucide-react";
+
 export type Controls = {
   cash: (v: number | null | undefined) => string;
   fmt: (
@@ -34,6 +35,7 @@ export type Controls = {
   balance: (id: string) => number | null | undefined;
   amount: (n: number | null | undefined) => string;
 };
+
 export type Fields = {
   f: Draft;
   form: React.Dispatch<React.SetStateAction<Draft>>;

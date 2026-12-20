@@ -19,6 +19,7 @@ impl Book {
         if !found {
             return None;
         }
+
         // A reserve allocation can exist before a target has been set.
         // Round down so even the last kopeck matters for completion.
         let percent = (target > 0).then(|| saved.min(target) * 100 / target);
@@ -81,6 +82,7 @@ impl Book {
         if average == 0 {
             return None;
         }
+
         // Today's purchases have already reduced the current balance.
         let remaining = balance - (average - spent).max(0) - average * (days - 1);
         // Long horizons can exceed JavaScript's safe integer range.
@@ -138,6 +140,7 @@ impl Book {
         if months == 0 {
             return None;
         }
+
         // Rank by the difference in money so small purchases with large
         // percentage changes don't crowd out the most useful comparison.
         let (category, amount, average, percent) = spending(start, &self.tx)

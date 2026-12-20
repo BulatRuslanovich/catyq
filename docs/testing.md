@@ -31,6 +31,12 @@ make smoke
 | `make android-check` | JUnit, Android Lint and debug builds of the app and instrumentation APKs |
 | `make layout` | Chromium checks across five tabs, dialogs, screen widths, interaction states and a lost expense response |
 
+## Source formatting
+
+Use `make format` to rewrite sources and `make format-check` to check them without writing. Both commands use Cargo, the frontend's pinned Prettier, Ruff and ktfmt. Install Ruff 0.17.8 in the development environment and put the ktfmt 0.55 standalone jar in `output/ktfmt.jar`, or supply `RUFF` and `KTFMT_JAR` to Make. These tools are only required for the combined formatting targets. Generated outputs, lockfiles, fixtures and Gradle wrapper files stay outside the source patterns.
+
+The [layout runner](../tests/responsive.mjs) installs a fresh [synthetic browser budget](../tests/browser/budget.mjs) for each viewport. [Interaction checks](../tests/browser/interactions.mjs) cover keyboard focus, touch, hover and the width matrix.
+
 ## API contract checks
 
 The [examples](../fixtures/api/) describe a synthetic budget and a single ₽35.42 purchase. Use the same files for [JSON Schema checks](../tests/contract.test.mjs), [web tests](../frontend/app/api.test.ts) and [Android unit tests](../android/app/src/test/java/ru/catyq/app/ApiContractTest.kt). The Android app packages these files only for tests.

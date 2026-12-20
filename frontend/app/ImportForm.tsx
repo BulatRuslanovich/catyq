@@ -2,6 +2,7 @@ import { Upload, Check } from "lucide-react";
 import type { Report, Account } from "./schema";
 import type { Batch, Preview, ImportRow } from "./models";
 import type { Controls, Fields } from "./controls";
+
 type Props = {
   batch: Batch | undefined;
   b: Report["book"];
@@ -13,6 +14,7 @@ type Props = {
   fields: Fields;
   controls: Controls;
 };
+
 export function ImportForm({
   batch,
   b,
@@ -30,6 +32,7 @@ export function ImportForm({
     batch?.rows?.filter((r) => r.candidate && !r.duplicate) ?? [];
   const sameImports = conflicts.filter((r) => r.same_import);
   const remainingMatches = sameImports.filter((r) => !f.decisions?.[r.id]);
+
   const matchChoice = (r: ImportRow) => (
     <label key={r.id}>
       {r.name} · {cash(r.amount)} · {fmt(r.date)} {r.time}
@@ -54,6 +57,7 @@ export function ImportForm({
       </select>
     </label>
   );
+
   return !batch ? (
     <>
       <label>

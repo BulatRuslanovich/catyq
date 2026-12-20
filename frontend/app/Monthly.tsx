@@ -6,6 +6,7 @@ import { rub } from "./money";
 
 export function DownloadReport({ month }: { month: string }) {
   const [state, set] = useState("ready");
+
   async function download() {
     set("busy");
     try {
@@ -27,6 +28,7 @@ export function DownloadReport({ month }: { month: string }) {
       set("error");
     }
   }
+
   return (
     <>
       <button
@@ -97,11 +99,14 @@ export function CapitalChart({
   const numbers = history.flatMap((p) => [p.total, p.capital]);
   const high = Math.max(0, ...numbers),
     low = Math.min(0, ...numbers);
+
   const level = (n: number) => (100 * (high - n)) / (high - low || 1);
+
   const bar = (n: number) => ({
     top: Math.min(level(0), level(n)) + "%",
     height: Math.abs(level(0) - level(n)) + "%",
   });
+
   const diff = current ? current.total - history[0].total : 0;
   return (
     <section className="wealth">

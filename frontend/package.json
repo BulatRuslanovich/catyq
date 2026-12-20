@@ -7,8 +7,8 @@
     "test": "vitest run",
     "lint": "eslint app --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "format:check": "prettier --check \"app/**/*.{ts,tsx}\" eslint.config.mjs package.json",
-    "format": "prettier --write \"app/**/*.{ts,tsx}\" eslint.config.mjs package.json",
+    "format:check": "prettier --check \"app/**/*.{ts,tsx,css}\" \"*.mjs\" package.json",
+    "format": "prettier --write \"app/**/*.{ts,tsx,css}\" \"*.mjs\" package.json",
     "test:layout": "playwright test"
   },
   "dependencies": {

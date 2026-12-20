@@ -6,6 +6,7 @@ export function usePayments(report: Report | undefined, enabled: boolean) {
   const due = (report?.upcoming ?? []).filter((v) => v.days <= 3);
   const today = report?.server_date;
   const count = due.filter((v) => v.days <= 1).length;
+
   useEffect(() => {
     if (
       !today ||
@@ -31,6 +32,7 @@ export function usePayments(report: Report | undefined, enabled: boolean) {
       /* Some mobile browsers only support notifications from service workers. */
     }
   }, [count, today, enabled]);
+
   return due;
 }
 
@@ -52,6 +54,7 @@ export function PaymentAlerts({
     typeof window !== "undefined" &&
     "Notification" in window &&
     window.isSecureContext;
+
   async function change() {
     setMessage("");
     if (enabled && Notification.permission === "granted") {
@@ -75,6 +78,7 @@ export function PaymentAlerts({
       );
     }
   }
+
   return (
     <>
       <h3>Ближайшие платежи</h3>

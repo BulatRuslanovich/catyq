@@ -1,0 +1,361 @@
+.filters {
+  margin: 24px 0;
+}
+.filters select,
+.filters label input:not([type="checkbox"]) {
+  margin: 0;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 46px;
+}
+.filters .outline {
+  margin: 0;
+  width: auto;
+  padding-inline: 12px;
+}
+.filters .square[aria-expanded="true"] {
+  outline: 2px solid var(--accent);
+}
+.filters.advanced-filters {
+  margin-top: 0;
+}
+.filters label {
+  min-width: 0;
+  position: relative;
+  flex: 1;
+}
+.filters label input:not([type="checkbox"]) {
+  padding-left: 40px;
+  cursor: text;
+}
+.filters label svg {
+  position: absolute;
+  left: 12px;
+  top: 14px;
+}
+.filters select {
+  width: auto;
+  max-width: 24%;
+}
+.filters .switch button {
+  white-space: nowrap;
+  padding-inline: 12px;
+}
+.empty {
+  text-align: center;
+  padding: 56px 10px;
+  display: grid;
+  justify-items: center;
+  max-width: 400px;
+  margin: auto;
+}
+.entry {
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 32px;
+}
+.entry:not(.selecting) {
+  grid-template-columns: minmax(0, 1fr) 32px;
+}
+.entry:not(.selecting) .record {
+  grid-column: 1;
+}
+.columns:not(.selecting) {
+  padding-left: 0;
+}
+.entry.selecting {
+  grid-template-columns: 24px minmax(0, 1fr);
+}
+.columns.selecting {
+  padding-right: 0;
+}
+.entry input {
+  margin: 0;
+}
+.record {
+  grid-column: 2;
+  width: 100%;
+  text-align: left;
+  padding-block: 14px;
+}
+.record,
+.columns {
+  display: grid;
+  grid-template-columns: 0.9fr 2.4fr 1.75fr 1.4fr minmax(142px, 1.6fr);
+}
+.columns {
+  padding: 10px 44px 10px 36px;
+  border-bottom: 1.5px solid var(--fg);
+  font-weight: 600;
+  color: var(--dim);
+  font-size: 13px;
+}
+.columns span:last-child,
+.record b {
+  text-align: right;
+}
+.record b {
+  font-size: 16px;
+}
+.record span {
+  font-size: 14px;
+}
+.record > * {
+  min-width: 0;
+}
+.calendar {
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  gap: 3px;
+  margin: 0 0 20px;
+}
+.calendar b {
+  color: var(--dim);
+  font-size: 13px;
+  padding: 6px;
+}
+.calendar button {
+  border-radius: var(--radius);
+  font-weight: 700;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--line);
+  height: 50px;
+}
+.calendar small {
+  font-size: 10px;
+  min-height: 12px;
+  line-height: 1;
+  color: inherit;
+  margin: 2px 0 0;
+}
+.calendar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+}
+.calendar button.today {
+  border: 2px solid var(--accent);
+}
+@media (min-width: 741px) {
+  .calendar {
+    display: grid;
+  }
+  .week {
+    display: none;
+  }
+}
+@media (min-width: 741px) and (max-width: 1100px) {
+  .filters {
+    flex-wrap: wrap;
+  }
+  .filters .switch {
+    width: 100%;
+  }
+}
+@media (max-width: 960px) {
+  .columns {
+    display: none;
+  }
+  .record {
+    grid-template-columns: 1fr 1fr auto;
+    gap: 4px;
+  }
+  .record b {
+    grid-column: 3;
+    grid-row: 1/3;
+    max-width: 135px;
+  }
+  .record strong {
+    grid-row: 1;
+    grid-column: 1/3;
+  }
+  .record span:nth-child(4) {
+    display: none;
+  }
+  .record span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .mobile .pair {
+    margin: 8px 0 14px;
+  }
+  .metrics {
+    padding: 12px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .metrics:has(img) {
+    padding-right: 12px;
+  }
+  .metrics img {
+    display: none;
+  }
+  .metrics em {
+    font-size: 17px;
+  }
+  .filters {
+    flex-wrap: wrap;
+    margin: 15px 0;
+  }
+  .filters select {
+    width: 100%;
+    max-width: 100%;
+  }
+  .filters .switch {
+    width: 100%;
+  }
+  .filters .switch button {
+    padding-inline: 4px;
+  }
+  .record b {
+    font-size: 14px;
+  }
+  .entry {
+    gap: 6px;
+  }
+  .fund em,
+  .totals em {
+    font-size: 20px;
+  }
+  dialog {
+    padding-inline: 16px;
+  }
+}
+
+.row.warning {
+  text-decoration: none;
+}
+.row.warning:before {
+  display: none;
+}
+.row.warning small {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.partial {
+  color: var(--dim);
+  margin: 0 0 18px;
+}
+
+.wide {
+  width: min(100% - 32px, 896px);
+}
+.report > *,
+.statement > div {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  text-align: right;
+}
+.report > :first-child {
+  border-bottom: 2px solid;
+}
+.report > * > :first-child {
+  text-align: left;
+}
+.statement > div {
+  grid-template-columns: 1fr 2fr 1fr;
+  text-align: left;
+  align-items: center;
+}
+.statement b {
+  text-align: right;
+}
+.verified {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.celebration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.celebration i {
+  position: absolute;
+  top: 15%;
+  font-weight: 900;
+  color: white;
+  text-shadow: 1px 1px 2px black;
+  font-size: 23px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate .celebration i {
+    animation: shower 1.65s linear infinite both;
+  }
+  @keyframes shower {
+    0% {
+      transform: translateY(-80px) rotate(0);
+    }
+    100% {
+      transform: translateY(270px) rotate(285deg);
+    }
+  }
+}
+@media (max-width: 600px) {
+  .report > *,
+  .statement > div {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .report > * {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: clamp(12px, 3.35vw, 15px);
+    align-items: center;
+  }
+  .report > * > :first-child {
+    grid-column: 1/-1;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .report > :first-child > :first-child {
+    display: none;
+  }
+  .report > * > :nth-child(2) {
+    text-align: left;
+  }
+  .report > * > :nth-child(3) {
+    text-align: center;
+  }
+  .report > :first-child {
+    color: var(--dim);
+    align-items: end;
+  }
+  .report > * > :last-child {
+    color: var(--accent);
+  }
+  .statement > div {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    font-size: 14px;
+    gap: 2px 12px;
+  }
+  .statement > div small:first-child {
+    grid-column: span 2;
+  }
+  .wide .pair {
+    display: block;
+  }
+}
+.filters .switch button {
+  flex: 1 0 auto;
+}
+@media (max-width: 740px) {
+  .filters .switch button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate .picture img,
+  .animate .celebration i {
+    animation: none;
+  }
+}
+.stale .picture img {
+  animation: none;
+}

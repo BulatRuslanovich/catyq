@@ -1,9 +1,11 @@
 use catyq_domain::*;
 use chrono::NaiveDate;
 use serde_json::{Value, from_value, json};
+
 fn day(s: &str) -> NaiveDate {
     s.parse().unwrap()
 }
+
 fn december() -> Book {
     let mut b:Book=from_value(json!({
         "start":"2026-12-19","reserve":8000000,
@@ -33,10 +35,12 @@ fn december() -> Book {
     b.plans.insert("2026-12".into(), plan);
     b
 }
+
 fn dash(b: &Book) -> Value {
     b.validate().unwrap();
     b.dashboard("2026-12", b.start, 12).unwrap()
 }
+
 #[test]
 fn december_through_new_year() {
     let mut b = december();
@@ -72,6 +76,7 @@ fn december_through_new_year() {
     assert_eq!(d["expected"], 0);
     assert_eq!(d["forecast"], 1500200);
 }
+
 #[test]
 fn balance_cutoff_and_transfer() {
     let mut b = december();
@@ -98,6 +103,7 @@ fn balance_cutoff_and_transfer() {
     assert!(d["balances"][1]["balance"].is_null());
     assert_eq!(d["total"], 10100200 - 10000);
 }
+
 #[test]
 fn shortage_before_income_and_final_bill() {
     let mut b = december();
@@ -136,6 +142,7 @@ fn no_payday_no_invented_deposits_or_extra_days() {
     assert_eq!(d["forecast"], 2300200);
     assert_eq!(d["available"], 1500200);
 }
+
 #[test]
 fn linked_statement_transfer_is_not_an_expense() {
     let mut b = december();
@@ -168,6 +175,7 @@ fn control() -> Book {
     );
     b
 }
+
 fn purchase(b: &mut Book, n: i64) {
     b.tx.push(Tx {
         id: format!("t{}", b.tx.len()),
@@ -178,9 +186,11 @@ fn purchase(b: &mut Book, n: i64) {
         ..Default::default()
     })
 }
+
 fn today(b: &Book) -> Value {
     dash(b)["day_budget"].take()
 }
+
 #[test]
 fn transfer_suggestion_excludes_the_protected_part_of_savings() {
     let mut b = control();
@@ -225,11 +235,11 @@ fn payday_and_every_kopeck() {
     ] {
         assert_eq!(q[key], n, "{key}")
     }
-    for (price, spent, left, over) in [
-        (0, 0, 112512, 0),
-        (15000, 15000, 97512, 0),
-        (50000, 65000, 47512, 0),
-        (60000, 125000, 0, 12488),
+    for (price, spent, left, over, usage) in [
+        (0, 0, 112512, 0, 0),
+        (15000, 15000, 97512, 0, 13),
+        (50000, 65000, 47512, 0, 58),
+        (60000, 125000, 0, 12488, 100),
     ] {
         if price > 0 {
             purchase(&mut b, price)
@@ -241,6 +251,7 @@ fn payday_and_every_kopeck() {
             ("spent", spent),
             ("remaining", left),
             ("over", over),
+            ("usage", usage),
         ] {
             assert_eq!(q[key], n, "{key}")
         }
@@ -253,6 +264,7 @@ fn payday_and_every_kopeck() {
     b.reserve += 160000;
     assert_eq!(today(&b)["limit"], 102512);
 }
+
 #[test]
 fn rollover_and_reconciliation() {
     for (price, next) in [(65000, 115680), (150000, 110013)] {
@@ -271,6 +283,7 @@ fn rollover_and_reconciliation() {
         assert_eq!(late["day_budget"]["limit"], (1000200 - price) / 11);
     }
 }
+
 #[test]
 fn bills_and_protected_parts() {
     for (price, final_payment, pending, spent, opening) in [
@@ -305,6 +318,7 @@ fn bills_and_protected_parts() {
     b.tx[0].funded = 40000;
     assert_eq!(today(&b)["spent"], 50000);
 }
+
 #[test]
 fn risk_and_payday_confirmation() {
     let mut b = control();
@@ -383,6 +397,7 @@ fn refunded_parts_and_import_boundaries() {
     });
     assert!(today(&b).is_null());
 }
+
 #[test]
 fn moved_across_months_preserves_payday_identity() {
     let mut b = control();
@@ -410,6 +425,7 @@ fn same_day_plan_changes_and_credit_do_not_create_spending() {
     b.tx.remove(0);
     assert_eq!(today(&b)["remaining"], 112512);
 }
+
 #[test]
 fn future_month_starting_on_payday_has_a_nonempty_budget() {
     let mut b = december();

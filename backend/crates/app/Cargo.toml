@@ -8,8 +8,8 @@ serde_json.workspace=true
 chrono.workspace=true
 catyq-domain={path="../domain"}
 catyq-import={path="../import"}
-axum={version="0.8",features=["multipart"]}
-tokio={version="1",features=["full"]}
+axum="0.8"
+tokio={version="1",features=["io-util", "macros", "net", "process", "rt-multi-thread", "signal", "time"]}
 sqlx={version="0.8",default-features=false,features=["runtime-tokio","sqlite","chrono","json"]}
 tower-http={version="0.6",features=["fs","set-header"]}
 argon2={version="0.5",features=["std"]}

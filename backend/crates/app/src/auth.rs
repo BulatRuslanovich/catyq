@@ -1,4 +1,5 @@
 use super::*;
+
 fn cookie(token: &str) -> String {
     format!(
         "catyq={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={}{}",
@@ -10,6 +11,7 @@ fn cookie(token: &str) -> String {
         }
     )
 }
+
 async fn session(db: &SqlitePool, mobile: bool) -> R<Response> {
     let token = id();
     let refresh = id();
@@ -33,7 +35,12 @@ async fn session(db: &SqlitePool, mobile: bool) -> R<Response> {
 pub async fn login(State(pool): State<SqlitePool>, h: HeaderMap, body: Bytes) -> R<Response> {
     check_header(&h)?;
     let v: Value = serde_json::from_slice(&body)?;
-    let attempts:i64=sqlx::query_scalar("insert into attempts(bucket) values(unixepoch()/60) on conflict(bucket) do update set n=attempts.n+1 returning n").fetch_one(&pool).await?;
+    let attempts: i64 = sqlx::query_scalar(
+        "insert into attempts(bucket) values(unixepoch()/60)
+         on conflict(bucket) do update set n=attempts.n+1 returning n",
+    )
+    .fetch_one(&pool)
+    .await?;
     if attempts > 10 {
         return Err(Error::new(429, "Повторите вход через минуту"));
     }
@@ -74,6 +81,7 @@ pub fn check_header(h: &HeaderMap) -> R<()> {
     }
     Ok(())
 }
+
 pub async fn require(pool: &SqlitePool, h: &HeaderMap) -> R<String> {
     let token = hash(
         hdr(h, "authorization")
@@ -97,6 +105,7 @@ pub async fn require(pool: &SqlitePool, h: &HeaderMap) -> R<String> {
 
     Ok(token)
 }
+
 pub async fn logout(pool: &SqlitePool, token: String, all: bool) -> R<Response> {
     sqlx::query("delete from sessions where token=$1 or $2")
         .bind(token)

@@ -1,7 +1,9 @@
 import { Search, SlidersHorizontal, BookOpen, Repeat2 } from "lucide-react";
 import type { Report, Row, Account } from "./schema";
 import type { Controls } from "./controls";
+
 const canCategorize = (t: Row) => t.kind === "expense" && !t.parts?.length;
+
 type Props = {
   d: Report;
   hidden: boolean;
@@ -30,6 +32,7 @@ type Props = {
   setLimit: React.Dispatch<React.SetStateAction<number>>;
   controls: Controls;
 };
+
 export function Operations({
   d,
   hidden,

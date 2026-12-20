@@ -8,6 +8,7 @@ import {
 import type { Report, Plan, Account } from "./schema";
 import { historyTitle } from "./BalanceHistory";
 import type { Controls } from "./controls";
+
 export const undoTitle = "Отменить последнее действие";
 
 export function UndoDetails({
@@ -67,6 +68,7 @@ type Props = {
   logout: (all?: boolean) => Promise<void>;
   controls: Controls;
 };
+
 export function More({
   styleSwitch,
   theme,

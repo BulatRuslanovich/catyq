@@ -207,3 +207,34 @@ pub fn spend_reserve(b: &mut Book, data: &Value, today: chrono::NaiveDate, loan:
     }
     Ok(())
 }
+
+pub(super) fn link_transfer(b: &mut Book, data: &Value) -> R<()> {
+    let (a, c) = (value(data, "first"), value(data, "second"));
+    let one = b.tx.iter().find(|t| t.id == a).ok_or("Нет операции")?;
+    let two =
+        b.tx.iter()
+            .find(|t| t.id == c)
+            .ok_or("Нет второй операции")?;
+    if [one, two].iter().any(|t| {
+        !t.parts.is_empty()
+            || !t.original.is_empty()
+            || !t.peer.is_empty()
+            || !t.goal.is_empty()
+            || !t.item.is_empty()
+    }) {
+        return Err("Сначала проверьте существующую привязку или разделение чека".into());
+    }
+    if one.amount != -two.amount
+        || one.account == two.account
+        || (one.date - two.date).num_days().abs() > 3
+    {
+        return Err("Переводы не совпадают".into());
+    }
+    for t in b.tx.iter_mut().filter(|t| t.id == a || t.id == c) {
+        t.kind = "transfer".into();
+        t.peer.clear();
+        t.item.clear();
+        t.original = if t.id == a { c } else { a }.into()
+    }
+    Ok(())
+}

@@ -7,12 +7,14 @@ import {
   receipt,
   requestStatus,
 } from "./schema";
+
 export {
   dashboard,
   transactionRequest,
   receipt,
   requestStatus,
 } from "./schema";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -22,7 +24,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
 export class InvalidResponseError extends Error {}
+
 export class NetworkError extends Error {}
 
 export async function api<T = unknown>(
@@ -85,8 +89,10 @@ export async function saveChange(
     !transactionRequest.safeParse(body).success
   )
     throw Error("Проверьте сумму, дату и счёт операции");
+
   const submit = async () =>
     decode(receipt, await api(path, body, method, key));
+
   try {
     return await submit();
   } catch (error) {

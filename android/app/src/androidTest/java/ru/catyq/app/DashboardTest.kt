@@ -33,8 +33,18 @@ class DashboardTest {
             .put("capital", 9600000)
             .put("card", 5085000)
             .put("reserve", 8000000)
-            .put("goals", JSONArray().put(obj("id" to "loan", "name" to "На кредит",
-                "amount" to 7000000, "balance" to 5000000)))
+            .put(
+                "goals",
+                JSONArray()
+                    .put(
+                        obj(
+                            "id" to "loan",
+                            "name" to "На кредит",
+                            "amount" to 7000000,
+                            "balance" to 5000000,
+                        )
+                    ),
+            )
         raw.getJSONObject("day_budget")
             .put("remaining", 125000)
             .put("spent", 75000)
@@ -104,13 +114,14 @@ class DashboardTest {
             }
             ui.onNodeWithText(money(125000)).assertIsDisplayed()
             ui.onNodeWithText("До зарплаты 16 дней").assertIsDisplayed()
-            for ((label, value) in listOf(
-                "На картах" to 5085000L,
-                "На накопительных" to 9600000L,
-                "Резерв на кредит" to 5000000L,
-                "Обязательные платежи" to 3560000L,
-                "Доступно до зарплаты" to 3125000L,
-            )) {
+            for ((label, value) in
+                listOf(
+                    "На картах" to 5085000L,
+                    "На накопительных" to 9600000L,
+                    "Резерв на кредит" to 5000000L,
+                    "Обязательные платежи" to 3560000L,
+                    "Доступно до зарплаты" to 3125000L,
+                )) {
                 ui.onNode(hasText(label) and hasText(money(value))).assertIsDisplayed()
             }
             ui.onNodeWithText("Резерв на кредит").performClick()

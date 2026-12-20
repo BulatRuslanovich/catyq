@@ -1,8 +1,7 @@
 """Run integration checks with temporary SQLite files and synthetic data."""
+
 import argparse
-from contextlib import closing, contextmanager
 import os
-from pathlib import Path
 import secrets
 import socket
 import sqlite3
@@ -10,16 +9,25 @@ import subprocess as sp
 import sys
 import tempfile
 import time
+from contextlib import closing, contextmanager
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "backend/target/debug/catyq-app"
 if os.name == "nt":
     APP = APP.with_suffix(".exe")
-FONT = next((Path(p) for p in [
-    "C:/Windows/Fonts/arial.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/TTF/DejaVuSans.ttf",
-] if Path(p).exists()), None)
+FONT = next(
+    (
+        Path(p)
+        for p in [
+            "C:/Windows/Fonts/arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        ]
+        if Path(p).exists()
+    ),
+    None,
+)
 
 
 def run(*cmd, **kwargs):
@@ -55,8 +63,12 @@ def fixtures(folder):
     if not font:
         raise SystemExit("Install DejaVu Sans or set CATYQ_TEST_FONT")
     pdfs = []
-    for name, flags in [("certificate", []), ("mismatch", ["--mismatch"]),
-                        ("monthly", ["--monthly"]), ("monthly-bad", ["--monthly", "--mismatch"])]:
+    for name, flags in [
+        ("certificate", []),
+        ("mismatch", ["--mismatch"]),
+        ("monthly", ["--monthly"]),
+        ("monthly-bad", ["--monthly", "--mismatch"]),
+    ]:
         path = folder / (name + ".pdf")
         run(sys.executable, "tests/statement.py", path, font, *flags)
         pdfs.append(path)
@@ -78,17 +90,26 @@ def suite(name, args=()):
             port = sock.getsockname()[1]
         address = f"127.0.0.1:{port}"
         password = secrets.token_hex(24)
-        env.update(BIND=address, CATYQ_LOCAL="1", WEB_DIR=str(ROOT / "frontend/out"),
-                   OWNER_HASH=output(APP, "hash", input=password))
+        env.update(
+            BIND=address,
+            CATYQ_LOCAL="1",
+            WEB_DIR=str(ROOT / "frontend/out"),
+            OWNER_HASH=output(APP, "hash", input=password),
+        )
+        script = {"expense": "frontend/expense.mjs", "browser": "frontend/balances.mjs"}.get(
+            name, f"tests/{name}.mjs"
+        )
+        client = dict(
+            os.environ, CATYQ_TEST_API=f"http://{address}/api/v1/", CATYQ_TEST_PASSWORD=password
+        )
         with server(env, port):
             run(APP, "healthcheck", env=env)
-            script = {"expense":"frontend/expense.mjs", "browser":"frontend/balances.mjs"}.get(name, f"tests/{name}.mjs")
-            run("node", script, *args, env=dict(os.environ,
-                CATYQ_TEST_API=f"http://{address}/api/v1/", CATYQ_TEST_PASSWORD=password))
+            run("node", script, *args, env=client)
+
         if name == "balances":
             with server(env, port):
-                run("node", script, "restart", env=dict(os.environ,
-                    CATYQ_TEST_API=f"http://{address}/api/v1/", CATYQ_TEST_PASSWORD=password))
+                run("node", script, "restart", env=client)
+
         if name == "advanced":
             with closing(sqlite3.connect(path)) as db:
                 for table in ("closed_months", "batches", "revisions"):

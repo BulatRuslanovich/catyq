@@ -5,8 +5,10 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { testConfig } from "./test-api.mjs";
+
 const { endpoint, password } = testConfig();
 const headers = { "X-Catyq": "1" };
+
 const req = async (path, body, key, expected = 200) => {
   const r = await fetch(endpoint + path, {
     redirect: "error",
@@ -23,10 +25,13 @@ const req = async (path, body, key, expected = 200) => {
   checkExchange(body ? "POST" : "GET", path, body, r.status, j);
   return j;
 };
+
 await req("dashboard", null, null, 401);
 const { access } = await req("auth/login", { mobile: true, password });
 headers.Authorization = "Bearer " + access;
+
 const dashboard = () => req("dashboard?month=2026-12");
+
 let d = await dashboard();
 assert.equal(d.setup, true, "Use a fresh disposable database");
 await req("setup", {
@@ -40,8 +45,10 @@ await req("setup", {
 });
 d = await dashboard();
 const csv = await readFile(new URL("../fixtures/example.csv", import.meta.url));
+
 const upload = (profile) =>
   "imports?account=t&profile=" + encodeURIComponent(JSON.stringify(profile));
+
 await req(upload({ total_out: 61979 }), csv, null, 422);
 let b = await req(
   upload({ total_out: 61978, total_in: 8300000 }) + "&async=1",
@@ -61,7 +68,9 @@ const body = {
   version: d.version,
   data: { decisions: Object.fromEntries(b.rows.map((r) => [r.id, "new"])) },
 };
+
 const apply = () => req("imports/" + b.id + "/apply", body, key);
+
 const imported = await apply();
 assert.deepEqual(imported, await apply());
 assert.deepEqual(await req("requests/" + key), imported);
@@ -75,7 +84,10 @@ assert.deepEqual(await req("transactions?account=unknown"), []);
 assert.deepEqual(await req("transactions?search=%25"), []);
 assert.deepEqual(await req("transactions?offset=3"), []);
 assert.deepEqual(await req("transactions?month=2026-11"), []);
-assert.equal((await req("transactions?month=2026-13", null, null, 422)).field, "month");
+assert.equal(
+  (await req("transactions?month=2026-13", null, null, 422)).field,
+  "month",
+);
 await req(
   "imports/" + b.id + "/undo",
   { version: after.version, data: {} },
@@ -147,7 +159,9 @@ assert.equal(
   ).field,
   "data",
 );
+
 const send = () => req("transactions", payment, key2);
+
 assert.deepEqual(await req("requests/" + key2), { version: null });
 for (const [field, invalid] of [
   ["amount", 0],

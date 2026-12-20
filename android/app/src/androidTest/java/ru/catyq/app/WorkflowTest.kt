@@ -4,7 +4,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.provider.MediaStore
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -38,15 +38,17 @@ class WorkflowTest {
         server.start()
         try {
             val assets = InstrumentationRegistry.getInstrumentation().context.assets
-            fun fixture(name: String) = assets.open("$name.json").bufferedReader().use { it.readText() }
+            fun fixture(name: String) =
+                assets.open("$name.json").bufferedReader().use { it.readText() }
             fun budget(name: String, daily: Int): String {
                 // Keep the daily amount visible and suppress the time-dependent reaction request.
-                val d = JSONObject(fixture(name))
-                    .put("daily", daily)
-                    .put("free", 50000)
-                    .put("hour", 23)
-                    .put("mood", 6)
-                d.getJSONObject("day_budget").put("remaining",daily)
+                val d =
+                    JSONObject(fixture(name))
+                        .put("daily", daily)
+                        .put("free", 50000)
+                        .put("hour", 23)
+                        .put("mood", 6)
+                d.getJSONObject("day_budget").put("remaining", daily)
                 d.getJSONObject("book").getJSONObject("profiles").put("t:Семейный", JSONObject())
                 return d.toString()
             }
@@ -71,8 +73,12 @@ class WorkflowTest {
             shown("Сохранить")
             val expense = ApiContract.change(fixture("expense"))
             ui.onNodeWithText("Сумма ₽").performTextInput("35,42")
-            ui.onNodeWithText("Дата ГГГГ-ММ-ДД").performScrollTo().performTextReplacement(expense.data.date)
-            ui.onNodeWithText("Описание").performScrollTo().performTextReplacement(expense.data.name)
+            ui.onNodeWithText("Дата ГГГГ-ММ-ДД")
+                .performScrollTo()
+                .performTextReplacement(expense.data.date)
+            ui.onNodeWithText("Описание")
+                .performScrollTo()
+                .performTextReplacement(expense.data.name)
             ui.onNodeWithText("Сохранить").performScrollTo().performClick()
             ui.waitForIdle()
             ui.waitUntil(45000) { !model.busy.value }
@@ -150,7 +156,13 @@ class WorkflowTest {
                 )
                 server.enqueue(reply("""{"version":3}"""))
                 server.enqueue(
-                    reply(JSONObject(fresh).apply {getJSONObject("day_budget").put("remaining",14999)}.put("daily", 14999).put("version", 3).toString())
+                    reply(
+                        JSONObject(fresh)
+                            .apply { getJSONObject("day_budget").put("remaining", 14999) }
+                            .put("daily", 14999)
+                            .put("version", 3)
+                            .toString()
+                    )
                 )
                 ui.onNodeWithText("Применить").performScrollTo().performClick()
                 shown(money(14999))

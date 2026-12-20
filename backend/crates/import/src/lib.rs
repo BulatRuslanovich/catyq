@@ -4,6 +4,7 @@ use chrono::NaiveDate;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::{io::Cursor, sync::LazyLock};
+
 type Result<T> = std::result::Result<T, &'static str>;
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,6 +26,7 @@ pub struct Profile {
     pub total_in: Option<i64>,
     pub total_out: Option<i64>,
 }
+
 #[derive(Serialize, Deserialize)]
 pub struct Row {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -39,6 +41,7 @@ pub struct Row {
     pub time: String,
     pub line: usize,
 }
+
 pub fn clean(s: &str) -> String {
     static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:\+?\d[\s()\d.-]*){7,}").unwrap());
     RE.replace_all(s, "•••• ")
@@ -46,6 +49,7 @@ pub fn clean(s: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+
 pub fn category(s: &str) -> &'static str {
     let s = s.to_lowercase().replace('ё', "е");
     for (name, patterns) in [
@@ -67,6 +71,7 @@ pub fn category(s: &str) -> &'static str {
     }
     "Без категории"
 }
+
 fn money(s: &str) -> Result<i64> {
     let s = s
         .replace([' ', '\u{a0}', '₽', '\u{202f}'], "")
@@ -89,12 +94,14 @@ fn money(s: &str) -> Result<i64> {
         + format!("{b:0<2}").parse::<i64>().map_err(|_| err)?;
     Ok(if s.starts_with('-') { -n } else { n })
 }
+
 fn date(s: &str) -> Result<NaiveDate> {
     let d = s.split_whitespace().next().unwrap_or("");
     NaiveDate::parse_from_str(d, "%Y-%m-%d")
         .or_else(|_| NaiveDate::parse_from_str(d, "%d.%m.%Y"))
         .map_err(|_| "Неверная дата, используйте ДД.ММ.ГГГГ")
 }
+
 fn table(mut data: Vec<Vec<String>>, p: &Profile) -> Result<Vec<Row>> {
     if data.len() > 50001 {
         return Err("Превышено 50 000 строк");
@@ -173,6 +180,7 @@ fn table(mut data: Vec<Vec<String>>, p: &Profile) -> Result<Vec<Row>> {
     }
     Ok(rows)
 }
+
 fn pdf(data: &[u8]) -> Result<Vec<Row>> {
     let pages = pdf_extract::extract_text_from_mem_by_pages(data)
         .map_err(|_| "PDF повреждён или защищён паролем. Выберите таблицу")?;
@@ -203,6 +211,7 @@ fn pdf(data: &[u8]) -> Result<Vec<Row>> {
     }
     Ok(rows)
 }
+
 pub fn parse(data: &[u8], p: &Profile) -> Result<Vec<Row>> {
     if data.len() > 20 * 1024 * 1024 {
         return Err("Файл больше 20 МБ");
@@ -293,11 +302,13 @@ pub fn parse(data: &[u8], p: &Profile) -> Result<Vec<Row>> {
     }
     Ok(rows)
 }
+
 pub fn totals(rows: &[Row]) -> (i64, i64) {
     rows.iter().fold((0, 0), |(a, b), r| {
         (a + r.amount.max(0), b - r.amount.min(0))
     })
 }
+
 #[test]
 fn controls() {
     let bytes = include_bytes!("../../../../fixtures/example.csv");

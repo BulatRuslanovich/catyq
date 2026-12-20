@@ -1,10 +1,12 @@
 import { api } from "./api";
 import { cents } from "./money";
 import type { Draft, Batch } from "./models";
+
 type Job =
   | { status: "processing"; id: string }
   | { status: "error"; message: string }
   | (Batch & { status?: "ready" });
+
 export async function upload(f: Draft, pdfImport: boolean) {
   if (!f.file || !f.account) throw Error("Выберите счёт и файл");
   const { account, file, total_in, total_out, ...settings } = f;

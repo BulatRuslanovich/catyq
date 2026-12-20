@@ -6,24 +6,35 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$OutputEncoding=[Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
 $DataDirectory = [IO.Path]::GetFullPath($DataDirectory)
 $server = Join-Path $PSScriptRoot 'backend/target/release/catyq-app.exe'
+
 function Assert-CatyqSuccess {
   if ($LASTEXITCODE -ne 0) { throw "Команда завершилась с ошибкой $LASTEXITCODE" }
 }
+
 $env:CATYQ_READER = Join-Path $PSScriptRoot 'backend/target/wasm32-wasip1/release/statement-reader.wasm'
 if (!(Get-Command node.exe -ErrorAction SilentlyContinue)) { throw 'Установите Node.js 24 с npm и откройте PowerShell заново.' }
+
 if ($Rebuild -or !(Test-Path $env:CATYQ_READER)) {
   rustup target add wasm32-wasip1
   Assert-CatyqSuccess
-  cargo rustc --manifest-path backend/Cargo.toml --target wasm32-wasip1 --locked --release -p catyq-import --bin statement-reader -- -C link-arg=--max-memory=805306368
+  $readerArgs = @(
+    'rustc', '--manifest-path', 'backend/Cargo.toml',
+    '--target', 'wasm32-wasip1', '--locked', '--release',
+    '-p', 'catyq-import', '--bin', 'statement-reader',
+    '--', '-C', 'link-arg=--max-memory=805306368'
+  )
+  cargo @readerArgs
   Assert-CatyqSuccess
 }
+
 if ($Rebuild -or !(Test-Path $server)) {
   cargo build --manifest-path backend/Cargo.toml --release --locked -p catyq-app
   Assert-CatyqSuccess
 }
+
 if ($Rebuild -or !(Test-Path 'frontend/out/index.html')) {
   $env:NEXT_TELEMETRY_DISABLED = '1'
   npm.cmd ci --prefix frontend --no-audit --no-fund
@@ -31,6 +42,7 @@ if ($Rebuild -or !(Test-Path 'frontend/out/index.html')) {
   npm.cmd run build --prefix frontend
   Assert-CatyqSuccess
 }
+
 [IO.Directory]::CreateDirectory($DataDirectory) | Out-Null
 $env:CATYQ_DB = Join-Path $DataDirectory 'catyq.sqlite'
 $ownerFile = Join-Path $DataDirectory 'owner.hash'
@@ -43,7 +55,9 @@ if (!(Test-Path $ownerFile)) {
     $hash = [Net.NetworkCredential]::new('', $password).Password | & $server hash
     Assert-CatyqSuccess
     [IO.File]::WriteAllText($ownerFile, $hash)
-  } finally { $password.Dispose() }
+  } finally {
+    $password.Dispose()
+  }
 }
 $env:OWNER_HASH = [IO.File]::ReadAllText($ownerFile).Trim()
 try {

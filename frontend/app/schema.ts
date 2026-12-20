@@ -338,12 +338,19 @@ export const dashboard = z.union([
   common.extend({ setup: z.literal(true) }),
   report,
 ]);
+
 export type Report = z.infer<typeof report>;
+
 export type Plan = z.infer<typeof plan>;
+
 export type Item = z.infer<typeof item>;
+
 export type Row = z.infer<typeof row>;
+
 export type Account = z.infer<typeof account>;
+
 export type Goal = z.infer<typeof goal>;
+
 export type Category = z.infer<typeof category>;
 
 const spendingPeriod = z
@@ -384,6 +391,7 @@ export const comparison = z.object({
     )
     .optional(),
 });
+
 export type SpendingPeriod = z.infer<typeof spendingPeriod>;
 
 export type CapitalPoint = NonNullable<

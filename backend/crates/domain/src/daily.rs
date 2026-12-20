@@ -148,6 +148,7 @@ impl Book {
         }
         spent
     }
+
     // Inclusion in a later checkpoint changes the bank balance cut-off, never the
     // original classification. A statement on the opening day defaults to history.
     pub(super) fn in_day(&self, t: &Tx) -> bool {

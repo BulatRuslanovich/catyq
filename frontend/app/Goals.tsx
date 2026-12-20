@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import type { Report, Goal } from "./schema";
 import type { Controls } from "./controls";
+
 type Props = {
   d: Report;
   range: string;
@@ -13,6 +14,7 @@ type Props = {
   savings: React.ReactNode;
   controls: Controls;
 };
+
 export function Goals({
   d,
   range,

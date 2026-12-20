@@ -1,4 +1,5 @@
 import type { Report, Row } from "./schema";
+
 export interface Revision {
   version: number;
   modified: string;
@@ -7,6 +8,7 @@ export interface Revision {
   previous?: Partial<Row>;
   current_data?: Partial<Row>;
 }
+
 export type Stage = {
   name: string;
   date: string;
@@ -14,6 +16,7 @@ export type Stage = {
   cover: string;
   amount: string;
 };
+
 export type Draft = Partial<{
   id: string;
   kind: string;
@@ -91,6 +94,7 @@ export type Draft = Partial<{
   payments: { date: string; amount: string }[];
   lines: Stage[];
 }> & { [field: string]: unknown };
+
 export type ImportRow = {
   id: string;
   name: string;
@@ -108,6 +112,7 @@ export type ImportRow = {
   transfers?: Row[];
   sources?: string[];
 };
+
 export type Batch = {
   id: string;
   account: string;
@@ -119,6 +124,7 @@ export type Batch = {
   closed?: string[];
   rows: ImportRow[];
 };
+
 export type Preview = {
   total?: number;
   reserve?: number;

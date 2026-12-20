@@ -76,7 +76,10 @@ class AnalyticsTest {
             assertEquals(2, created.getJSONArray("accounts").length())
             assertEquals("save", created.getString("reserve_account"))
             assertEquals(5000000, created.getInt("reserve"))
-            assertEquals(8000000, created.getJSONArray("accounts").getJSONObject(1).getInt("opening"))
+            assertEquals(
+                8000000,
+                created.getJSONArray("accounts").getJSONObject(1).getInt("opening"),
+            )
             assertEquals(
                 120050,
                 created.getJSONArray("accounts").getJSONObject(0).getInt("opening"),

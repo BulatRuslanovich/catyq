@@ -15,6 +15,7 @@ const example = (name: string) =>
       "utf8",
     ),
   );
+
 const save = () =>
   saveChange(
     "transactions?month=2026-12",
@@ -22,6 +23,7 @@ const save = () =>
     "POST",
     "test-key",
   );
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

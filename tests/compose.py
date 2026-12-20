@@ -1,13 +1,14 @@
 """Fresh local start, password reset and restart on a disposable volume."""
+
 import json
 import os
-from pathlib import Path
 import secrets
 import shutil
 import subprocess as sp
 import sys
 import tempfile
 import urllib.request
+from pathlib import Path
 from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,17 +20,31 @@ def exercise(folder, tag):
         if os.name == "nt" and name.endswith(".sh"):
             (folder / name).write_bytes((ROOT / name).read_bytes().replace(b"\r\n", b"\n"))
     password = secrets.token_hex(24)
-    env = dict(os.environ, COMPOSE_PROJECT_NAME="catyq-test-" + secrets.token_hex(6),
-               APP_PORT="0", CATYQ_TAG=tag, COMPOSE_PROFILES="")
+    env = dict(
+        os.environ,
+        COMPOSE_PROJECT_NAME="catyq-test-" + secrets.token_hex(6),
+        APP_PORT="0",
+        CATYQ_TAG=tag,
+        COMPOSE_PROFILES="",
+    )
     for key in ("OWNER_HASH", "COMPOSE_FILE"):
         env.pop(key, None)
 
     def dc(*args, **kw):
-        return sp.check_output(["docker", "compose", *args], env=env, cwd=folder, text=True, **kw).strip()
+        return sp.check_output(
+            ["docker", "compose", *args], env=env, cwd=folder, text=True, **kw
+        ).strip()
 
     def api(path, body=None, token=""):
-        req = urllib.request.Request(base + path, json.dumps(body).encode() if body else None,
-            {"X-Catyq": "1", "Authorization": "Bearer " + token, "Idempotency-Key": secrets.token_hex(16)})
+        req = urllib.request.Request(
+            base + path,
+            json.dumps(body).encode() if body else None,
+            {
+                "X-Catyq": "1",
+                "Authorization": "Bearer " + token,
+                "Idempotency-Key": secrets.token_hex(16),
+            },
+        )
         with urllib.request.urlopen(req, timeout=10) as response:
             return json.load(response)
 
@@ -37,7 +52,14 @@ def exercise(folder, tag):
         return api("auth/login", {"mobile": True, "password": password})["access"]
 
     try:
-        sp.run([shutil.which("bash") or "bash", "./catyq.sh"], input=password + "\n", cwd=folder, text=True, env=env, check=True)
+        sp.run(
+            [shutil.which("bash") or "bash", "./catyq.sh"],
+            input=password + "\n",
+            cwd=folder,
+            text=True,
+            env=env,
+            check=True,
+        )
         assert sorted(dc("ps", "--services").splitlines()) == ["backend", "frontend"]
         address = dc("port", "frontend", "8080")
         assert address.startswith("127.0.0.1:")
@@ -49,13 +71,17 @@ def exercise(folder, tag):
         token = login()
         report = api("dashboard?month=2026-12", token=token)
         assert report["setup"]
-        setup = dict(zone="Europe/Moscow", start="2026-12-01", schedules=report["plan"],
-                     accounts=[dict(id="t", name="Test", date="2026-12-01", opening=100000)])
+        setup = {
+            "zone": "Europe/Moscow",
+            "start": "2026-12-01",
+            "schedules": report["plan"],
+            "accounts": [{"id": "t", "name": "Test", "date": "2026-12-01", "opening": 100000}],
+        }
         receipt = api("setup", {"version": report["version"], "data": setup}, token)
         expense = json.loads((ROOT / "fixtures/api/expense.json").read_text())
         expense["version"] = receipt["version"]
         receipt = api("transactions", expense, token)
-        api("plans/2026-12/close", dict(version=receipt["version"], data={}), token)
+        api("plans/2026-12/close", {"version": receipt["version"], "data": {}}, token)
         password = secrets.token_hex(24)
         dc("exec", "-T", "backend", "catyq", "reset-password", input=password)
         try:

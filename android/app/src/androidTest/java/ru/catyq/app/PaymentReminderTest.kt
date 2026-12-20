@@ -40,10 +40,22 @@ class PaymentReminderTest {
         val prefs = preferencesOf(booleanPreferencesKey("bill") to true)
         val manager = app.getSystemService(NotificationManager::class.java)
         fun bill() = manager.activeNotifications.firstOrNull { it.id == "bill".hashCode() }
+
+        // NotificationManager publishes and removes notifications asynchronously.
+        fun awaitBill(present: Boolean) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 3000
+            while (
+                (bill() != null) != present && android.os.SystemClock.elapsedRealtime() < deadline
+            ) {
+                android.os.SystemClock.sleep(20)
+            }
+        }
+
         try {
             cancelReminders(app)
             reminders(app, budget, prefs)
             Reminder().onReceive(app, Intent("bill"))
+            awaitBill(true)
             val n = requireNotNull(bill()).notification
             assertEquals(Notification.VISIBILITY_SECRET, n.visibility)
             assertEquals(
@@ -52,6 +64,7 @@ class PaymentReminderTest {
             )
             budget.put("upcoming", JSONArray())
             reminders(app, budget, prefs)
+            awaitBill(false)
             assertNull(bill())
         } finally {
             cancelReminders(app)

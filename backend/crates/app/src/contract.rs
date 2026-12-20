@@ -46,16 +46,19 @@ impl From<&'static str> for Error {
         Self::new(422, s)
     }
 }
+
 impl From<sqlx::Error> for Error {
     fn from(_: sqlx::Error) -> Self {
         Self::new(500, "Ошибка базы данных")
     }
 }
+
 impl From<serde_json::Error> for Error {
     fn from(_: serde_json::Error) -> Self {
         Self::new(422, "Проверьте поля и формат данных")
     }
 }
+
 impl IntoResponse for Error {
     fn into_response(self) -> Response {
         (StatusCode::from_u16(self.code).unwrap(), Json(self)).into_response()

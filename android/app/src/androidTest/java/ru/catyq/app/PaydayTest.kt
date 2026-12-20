@@ -3,7 +3,7 @@ package ru.catyq.app
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
@@ -27,6 +27,8 @@ class PaydayTest {
         ui.waitUntil(20000) { model.ready.value }
         ui.runOnIdle {
             model.setting("static", true)
+            // This fixture represents a live dashboard even if an earlier mock server has stopped.
+            model.offline.value = false
             model.state.value = DashboardState(report, JSONObject(raw))
         }
         fun shown(label: String) {
@@ -47,7 +49,16 @@ class PaydayTest {
             }
         }
         capture("payday")
-        ui.onNodeWithText("Как посчитано ›").performClick()
+        val calculation =
+            ui.onNode(
+                hasText("Осталось на сегодня") and hasText(money(q.remaining)) and hasClickAction()
+            )
+        val click =
+            calculation
+                .fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsActions.OnClick]
+        assertEquals("Как посчитано", click.label)
+        calculation.performClick()
         shown("На начало дня")
         ui.onNodeWithText("Дневной лимит").performScrollTo().assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()

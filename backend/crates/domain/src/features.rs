@@ -10,6 +10,7 @@ pub struct Preferences {
     pub favorite: String,
     pub categories: Vec<String>,
 }
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LoanPayment {
@@ -59,6 +60,7 @@ impl Item {
         item.date = self.date.map(|d| month.with_day(d.day()).unwrap_or(last));
         vec![item]
     }
+
     fn on_day(&self, date: Date) -> Item {
         let mut item = self.clone();
         item.id = format!("{}@{}", self.id, date);
@@ -75,6 +77,7 @@ impl Book {
             self.preferences.freshness as u64
         }
     }
+
     pub fn validate_extra(&self) -> Result<()> {
         if self.preferences.freshness > 365 || self.loan_payments.len() > 1200 {
             return Err("Проверьте срок актуальности и график");
@@ -110,6 +113,7 @@ impl Book {
         }
         Ok(())
     }
+
     pub fn schedule_for(&self, d: Date) -> Result<Plan> {
         let m = ym(d);
         let mut p = self.schedules.instantiate(d);
@@ -175,6 +179,7 @@ impl Book {
             - p.limits.values().sum::<i64>();
         Ok(p)
     }
+
     pub fn rule_for(&self, account: &str, kind: &str, name: &str) -> Option<&Rule> {
         let name = name.to_lowercase();
         self.rules
@@ -192,12 +197,29 @@ impl Book {
             })
             .min_by_key(|r| r.priority)
     }
+
     pub fn recategorize(&self) -> Vec<Value> {
-        self.tx.iter().filter(|t|!t.manual&&!t.batch.is_empty()&&t.parts.is_empty()&&t.kind=="expense"&&!self.plans.get(&ym(t.date)).is_some_and(|p|p.closed)).filter_map(|t|{
- let rule=self.rule_for(&t.account,&t.kind,&t.name)?;
- (rule.category!=t.category).then(||json!({"id":t.id,"date":t.date,"name":t.name,"before":t.category,"category":rule.category,"amount":t.amount}))
- }).collect()
+        self.tx
+            .iter()
+            .filter(|tx| {
+                !tx.manual
+                    && !tx.batch.is_empty()
+                    && tx.parts.is_empty()
+                    && tx.kind == "expense"
+                    && !self.plans.get(&ym(tx.date)).is_some_and(|plan| plan.closed)
+            })
+            .filter_map(|tx| {
+                let rule = self.rule_for(&tx.account, &tx.kind, &tx.name)?;
+                (rule.category != tx.category).then(|| {
+                    json!({
+                        "id": tx.id, "date": tx.date, "name": tx.name,
+                        "before": tx.category, "category": rule.category, "amount": tx.amount
+                    })
+                })
+            })
+            .collect()
     }
+
     pub fn alerts(&self, m: &str, today: Date, d: &Value) -> Vec<String> {
         let mut a = vec![];
         if d["incomplete"] == true {
@@ -267,6 +289,7 @@ impl Book {
         }
         a
     }
+
     pub fn route(&mut self, mut lines: Vec<Item>, route: &str) -> Result<()> {
         if lines.is_empty() || lines.len() > 100 {
             return Err("Добавьте от одной до ста строк");
@@ -293,6 +316,7 @@ impl Book {
         }
         self.validate()
     }
+
     pub fn rule_categories(&self) -> BTreeSet<String> {
         let mut all: BTreeSet<_> = [
             "Продукты",

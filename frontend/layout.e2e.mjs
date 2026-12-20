@@ -52,6 +52,7 @@ test("one expense after a lost response", async ({ page }) => {
         new URL("../fixtures/api/" + name + ".json", import.meta.url),
       ),
     );
+
   const expense = example("expense");
   const writes = [];
   const lookups = [];
@@ -104,7 +105,9 @@ test("today keeps six amounts visible across widths and respects privacy", async
     total: 8200000,
     reserve: 5000000,
     salary: "2027-01-02",
-    goals: [{ id: "loan", name: "На кредит", amount: 6000000, balance: 5000000 }],
+    goals: [
+      { id: "loan", name: "На кредит", amount: 6000000, balance: 5000000 },
+    ],
   });
   Object.assign(budget.day_budget, {
     days: 14,
@@ -117,7 +120,9 @@ test("today keeps six amounts visible across widths and respects privacy", async
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const overview = page.locator(".day-card");
-  await expect(overview.locator(".daily-caption")).toHaveText("До зарплаты 14 дней");
+  await expect(overview.locator(".daily-caption")).toHaveText(
+    "До зарплаты 14 дней",
+  );
   await expect(overview.locator(".figures em")).toHaveText("1 428,57 ₽");
   const totals = overview.locator(".budget-strip .line");
   for (const [label, amount] of [
@@ -450,8 +455,10 @@ test("browser reminders are opt-in, private and deduplicated", async ({
       close() {}
     };
   });
+
   const notifications = () =>
     page.evaluate(() => localStorage.getItem("mock-events"));
+
   await page.goto("/");
   await page.locator(".bell").click();
   expect(await notifications()).toBe(null);
@@ -464,24 +471,35 @@ test("browser reminders are opt-in, private and deduplicated", async ({
   expect(await notifications()).toBe(body);
 });
 
-test("undo shows the latest change and writes only on confirmation", async ({ page }) => {
-  const before = JSON.parse(readFileSync(new URL("../fixtures/api/before.json", import.meta.url)));
+test("undo shows the latest change and writes only on confirmation", async ({
+  page,
+}) => {
+  const before = JSON.parse(
+    readFileSync(new URL("../fixtures/api/before.json", import.meta.url)),
+  );
   const after = sampleReport();
   const writes = [];
   await page.route("**/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (path.endsWith("/dashboard"))
-      return route.fulfill({ json: writes.length ? { ...before, version: 3 } : after });
+      return route.fulfill({
+        json: writes.length ? { ...before, version: 3 } : after,
+      });
     if (path.endsWith("/undo")) {
-      writes.push({ body: req.postDataJSON(), key: req.headers()["idempotency-key"] });
+      writes.push({
+        body: req.postDataJSON(),
+        key: req.headers()["idempotency-key"],
+      });
       return route.fulfill({ json: { version: 3 } });
     }
     return route.fulfill({ json: {} });
   });
   await page.goto("/");
   await page.locator("nav button").last().click();
-  const undo = page.getByRole("button", { name: /Отменить последнее действие/ });
+  const undo = page.getByRole("button", {
+    name: /Отменить последнее действие/,
+  });
   await undo.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Test shop");
@@ -492,5 +510,7 @@ test("undo shows the latest change and writes only on confirmation", async ({ pa
   await undo.click();
   await dialog.getByRole("button", { name: "Подтвердить отмену" }).click();
   await expect(undo).toBeDisabled();
-  expect(writes).toEqual([{ body: { version: 2, data: {} }, key: expect.any(String) }]);
+  expect(writes).toEqual([
+    { body: { version: 2, data: {} }, key: expect.any(String) },
+  ]);
 });

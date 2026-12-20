@@ -1,5 +1,6 @@
 import type { Report, Item, Category, Row } from "./schema";
 import type { Controls, Fields } from "./controls";
+
 type Props = {
   setManualCategory: React.Dispatch<React.SetStateAction<boolean>>;
   types: Record<string, string>;
@@ -18,6 +19,7 @@ type Props = {
   fields: Fields;
   controls: Controls;
 };
+
 export function ExpenseForm({
   setManualCategory,
   types,

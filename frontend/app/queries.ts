@@ -2,12 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError, getDashboard, NetworkError } from "./api";
 import { comparison } from "./schema";
 import type { Revision } from "./models";
+
 export function temporaryFailure(error: unknown) {
   return (
     error instanceof NetworkError ||
     (error instanceof ApiError && error.status >= 500)
   );
 }
+
 export function useDashboard(month: string) {
   return useQuery({
     queryKey: ["dashboard", month],
@@ -19,6 +21,7 @@ export function useDashboard(month: string) {
         : false,
   });
 }
+
 export function useComparison(
   month: string,
   compare: string,
@@ -37,6 +40,7 @@ export function useComparison(
     retry: false,
   });
 }
+
 export function useHistory(
   version: number | undefined,
   offset: number | undefined,

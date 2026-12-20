@@ -18,6 +18,7 @@ impl Tx {
             0
         }
     }
+
     // A later bank reconciliation must not reset the category allowance chosen at setup.
     pub(super) fn before_limit(&self, since: Option<Date>) -> bool {
         since.is_some_and(|date| {
@@ -25,6 +26,7 @@ impl Tx {
                 || (self.date == date && !self.after_check.unwrap_or(self.batch.is_empty()))
         })
     }
+
     fn included(&self, check: &Checkpoint) -> bool {
         // Later statement rows usually describe earlier purchases. Manual entries are new by default.
         check
@@ -42,6 +44,7 @@ impl Item {
             "cancelled" | "closed" | "draft" | "included"
         )
     }
+
     pub(super) fn salary(&self) -> bool {
         self.kind == "income" && is_salary(&self.id)
     }
@@ -56,6 +59,7 @@ pub(super) struct Entry {
     #[serde(skip)]
     pub account: String,
 }
+
 impl Entry {
     pub fn planned(i: &Item, date: Date, left: i64) -> Self {
         Self {
@@ -66,6 +70,7 @@ impl Entry {
             account: i.account.clone(),
         }
     }
+
     pub fn recorded(t: &Tx) -> Self {
         Self {
             date: t.date,
@@ -76,6 +81,7 @@ impl Entry {
         }
     }
 }
+
 pub(super) struct Schedule {
     pub entries: Vec<Entry>,
     pub late: Vec<Entry>,
@@ -97,6 +103,7 @@ pub(super) struct Flow {
     pub rows: Vec<Value>,
     pub budget: Option<DayBudget>,
 }
+
 impl Book {
     pub fn is_final(&self, month: &str, item: &Item) -> bool {
         self.tx
@@ -186,35 +193,21 @@ impl Book {
         (capital - self.reserve).min(available).max(0)
     }
 
-    pub(super) fn budget_flow(
-        &self,
-        day: Date,
-        end: Date,
-        plan: &Plan,
-        input: Schedule,
-    ) -> Result<Flow> {
-        let Schedule {
-            mut entries,
-            mut late,
-            mut salary,
-            mut cards,
-            funds,
-            card,
-            capital,
-        } = input;
+    // Collect unpaid obligations and find the next payday before simulating the daily flow.
+    fn extend_schedule(&self, day: Date, end: Date, mut schedule: Schedule) -> Result<Schedule> {
         // Index linked payments once. Scanning the whole ledger per historical
         // bill would make the cost of opening home grow quadratically.
         let refunds = self.refunds_through(Date::MAX);
-        let mut linked = HashMap::<_, (i64, bool)>::new();
+        let mut linked = HashMap::<String, HashMap<String, (i64, bool)>>::new();
         for t in self
             .tx
             .iter()
             .filter(|t| !t.item.is_empty() || !t.parts.is_empty())
         {
-            let month = ym(t.date);
+            let month = linked.entry(ym(t.date)).or_default();
             for part in t.net_parts(refunds.get(t.id.as_str()).copied().unwrap_or_default()) {
                 if !part.item.is_empty() {
-                    let state = linked.entry((month.clone(), part.item)).or_default();
+                    let state = month.entry(part.item).or_default();
                     state.0 += part.amount;
                     state.1 |= t.final_payment;
                 }
@@ -222,7 +215,8 @@ impl Book {
         }
         let unpaid = |month: &str, i: &Item| {
             let (paid, closed) = linked
-                .get(&(month.to_string(), i.id.clone()))
+                .get(month)
+                .and_then(|items| items.get(&i.id))
                 .copied()
                 .unwrap_or_default();
             if closed { 0 } else { (i.amount - paid).max(0) }
@@ -249,15 +243,17 @@ impl Book {
                         && date >= self.start
                         && (day - date).num_days() <= 31
                     {
-                        late.push(Entry::planned(i, date, left))
+                        schedule.late.push(Entry::planned(i, date, left))
                     }
                 } else {
-                    entries.push(Entry::planned(i, i.date.unwrap_or(first(m)?), left))
+                    schedule
+                        .entries
+                        .push(Entry::planned(i, i.date.unwrap_or(first(m)?), left))
                 }
             }
         }
         for k in 0..12 {
-            if salary.is_some() {
+            if schedule.salary.is_some() {
                 break;
             }
             let start = end + Days::new(1) + Months::new(k);
@@ -267,9 +263,9 @@ impl Book {
                 t.date >= start && t.date < start + Months::new(1) && t.kind != "transfer"
             }) {
                 if t.kind == "income" && is_salary(&t.item) {
-                    salary = Some(salary.map_or(t.date, |d| d.min(t.date)))
+                    schedule.salary = Some(schedule.salary.map_or(t.date, |d| d.min(t.date)))
                 }
-                entries.push(Entry::recorded(t));
+                schedule.entries.push(Entry::recorded(t));
             }
             for i in next_plan
                 .items
@@ -282,11 +278,31 @@ impl Book {
                     continue;
                 }
                 if i.salary() {
-                    salary = Some(salary.map_or(date, |d| d.min(date)))
+                    schedule.salary = Some(schedule.salary.map_or(date, |d| d.min(date)))
                 }
-                entries.push(Entry::planned(i, date, left));
+                schedule.entries.push(Entry::planned(i, date, left));
             }
         }
+
+        Ok(schedule)
+    }
+
+    pub(super) fn budget_flow(
+        &self,
+        day: Date,
+        end: Date,
+        plan: &Plan,
+        input: Schedule,
+    ) -> Result<Flow> {
+        let Schedule {
+            mut entries,
+            late,
+            salary,
+            mut cards,
+            funds,
+            card,
+            capital,
+        } = self.extend_schedule(day, end, input)?;
         let days = salary.map(|date| (date - day).num_days());
         let until = salary.map(|date| date - Days::new(1)).unwrap_or(end);
         entries.retain(|e| e.date <= end.max(until));

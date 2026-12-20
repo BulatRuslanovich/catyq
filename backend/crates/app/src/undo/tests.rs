@@ -38,9 +38,11 @@ async fn request(
     assert_eq!(code, status, "{path} {result}");
     result
 }
+
 fn date() -> NaiveDate {
     dashboard::owner_time(Utc::now(), "Europe/Moscow").date_naive()
 }
+
 async fn setup() -> SqlitePool {
     setup_with(sqlx::sqlite::SqliteConnectOptions::new().in_memory(true)).await
 }
@@ -62,12 +64,15 @@ async fn setup_with(options: sqlx::sqlite::SqliteConnectOptions) -> SqlitePool {
     request(&pool, "setup", 0, data, "setup", 200).await;
     pool
 }
+
 async fn dashboard(pool: &SqlitePool) -> Value {
     request(pool, "dashboard", 0, json!({}), "", 200).await
 }
+
 fn expense(amount: i64) -> Value {
     json!({"id":"test","name":"Кофе","account":"card","date":date(),"amount":amount,"kind":"expense","category":"Еда"})
 }
+
 #[tokio::test]
 async fn undo_is_atomic_versioned_and_single_use() {
     let pool = setup().await;
@@ -115,6 +120,7 @@ async fn undo_is_atomic_versioned_and_single_use() {
         json!({"label":"Карта","from":100000,"to":96000})
     );
 }
+
 #[tokio::test]
 async fn undo_edits_deletes_and_reserve_spending() {
     let pool = setup().await;
@@ -154,6 +160,7 @@ async fn undo_edits_deletes_and_reserve_spending() {
         assert_eq!(after[k], original[k], "{k}");
     }
 }
+
 #[tokio::test]
 async fn undo_restores_import_state_and_prevents_duplicate_rows() {
     let pool = setup().await;

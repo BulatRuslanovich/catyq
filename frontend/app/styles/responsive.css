@@ -1,0 +1,289 @@
+/* Layout follows the available width after navigation and page gutters. */
+.layout main {
+  container: workspace / inline-size;
+}
+.grid {
+  gap: 24px clamp(22px, 2.3vw, 48px);
+  align-items: start;
+}
+.grid > section {
+  container: column / inline-size;
+}
+.plan {
+  grid-template-areas: "dates" "new" "agenda" "actions";
+  row-gap: 16px;
+}
+.dates {
+  grid-area: dates;
+}
+.agenda {
+  grid-area: agenda;
+}
+.plan-actions {
+  grid-area: actions;
+}
+@container workspace (width < 720px) {
+  .plan-actions {
+    display: contents;
+  }
+  .plan-actions > .primary {
+    grid-area: new;
+  }
+  .plan-actions > div {
+    grid-area: actions;
+  }
+}
+.plan-actions .primary {
+  margin-top: 0;
+}
+.dates .cover {
+  margin-bottom: 0;
+}
+.home {
+  grid-template-areas: "overview" "upcoming" "monthly";
+  row-gap: 24px;
+}
+.overview {
+  grid-area: overview;
+}
+.upcoming {
+  grid-area: upcoming;
+}
+.monthly {
+  grid-area: monthly;
+}
+@container workspace (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plan {
+    grid-template-areas: "dates agenda" "actions agenda";
+    grid-template-rows: auto 1fr;
+  }
+}
+@container workspace (min-width: 1070px) {
+  .layout main > .grid:not(.home) {
+    column-gap: clamp(48px, 5cqi, 88px);
+  }
+  .calendar button {
+    height: clamp(54px, 6.8vh, 80px);
+  }
+  .row strong,
+  .line b,
+  .row b,
+  .record strong {
+    font-size: 16px;
+  }
+  .row small,
+  .record span {
+    font-size: 14px;
+  }
+  .line {
+    font-size: 15px;
+    min-height: 48px;
+  }
+}
+@container column (min-width: 530px) {
+  .totals em {
+    font-size: 27px;
+  }
+}
+.manga .spend {
+  border-block: 1.5px solid var(--fg);
+  background: var(--bg);
+  padding-inline: 0;
+}
+.row:has(.bar) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 16px;
+  row-gap: 4px;
+}
+.row:has(.bar) i {
+  grid-row: 1 / 3;
+}
+.row:has(.bar) b {
+  grid-area: 1 / 3;
+  max-width: 38cqi;
+}
+.row:has(.bar) > svg {
+  grid-area: 1 / 4;
+}
+.row .bar {
+  grid-area: 2 / 2 / 3 / 4;
+  margin: 0;
+  width: 100%;
+}
+.classic .bar {
+  height: 6px;
+  border: 0;
+  background: var(--line);
+}
+.classic .totals {
+  border-bottom: 1px solid var(--line);
+}
+.classic .totals button + button {
+  border-left: 1px solid var(--line);
+}
+.classic .fund > span {
+  flex: 1;
+  min-width: 0;
+}
+.classic .fund em,
+.fund b {
+  margin: 4px 0 0;
+}
+.classic .fund span:last-of-type {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+.classic .fund b {
+  font-size: 21px;
+}
+
+.notice span {
+  flex: 1;
+}
+.classic .spend,
+.classic .fund {
+  padding: 15px 18px;
+}
+.classic .home :is(.spend, .fund) {
+  margin-bottom: 8px;
+}
+.classic .spend button + button {
+  padding-left: 16px;
+}
+.classic .spend button {
+  font-size: 14px;
+  gap: 4px;
+}
+.classic .spend button b {
+  line-height: 1.12;
+}
+.classic .outline {
+  border-color: var(--line);
+}
+.classic h2 button {
+  color: var(--accent);
+  text-decoration: none;
+}
+@container column (max-width: 425px) {
+  .totals em {
+    font-size: clamp(16px, 5.15cqi, 21px);
+  }
+  .spend b,
+  .classic .fund b,
+  .fund em {
+    font-size: clamp(16px, 4.9cqi, 20px);
+  }
+  .fund,
+  .classic .spend,
+  .classic .fund {
+    padding: 12px;
+  }
+  .fund {
+    gap: 8px;
+    font-size: 13px;
+  }
+  .row {
+    column-gap: 8px;
+  }
+  .row small {
+    font-size: 12px;
+  }
+  .row b {
+    font-size: 14px;
+  }
+  h2 {
+    gap: 6px;
+    font-size: 20px;
+  }
+  h2 button {
+    font-size: 12px;
+  }
+  .cover {
+    padding: 14px;
+  }
+  .cover em {
+    font-size: 8cqi;
+  }
+}
+@media (min-width: 1450px) {
+  .layout {
+    font-size: 15px;
+  }
+  h2 {
+    font-size: 24px;
+  }
+  h2 button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 820px) and (min-width: 741px) {
+  .totals {
+    padding-bottom: 12px;
+    margin-top: 12px;
+  }
+}
+
+@container column (max-width: 440px) {
+  .row:has(.bar) > div:first-of-type {
+    display: contents;
+  }
+  .row:has(.bar) strong {
+    grid-column: 2;
+  }
+  .row:has(.bar) small {
+    grid-area: 2 / 2 / 3 / 4;
+    margin: 0;
+  }
+  .row .bar {
+    grid-row: 3;
+  }
+}
+
+@container workspace (min-width: 1210px) {
+  .layout main > .grid.plan {
+    grid-template-areas: "dates agenda actions";
+    grid-template-columns: 1.35fr 1.1fr 1fr;
+    column-gap: clamp(28px, 2.5cqi, 48px);
+    grid-template-rows: auto;
+  }
+  .plan-actions .primary {
+    margin-bottom: 10px;
+  }
+}
+@container workspace (max-width: 660px) {
+  .metrics:has(img) {
+    padding-right: 12px;
+  }
+  .metrics img {
+    display: none;
+  }
+  .metrics em {
+    font-size: clamp(16px, 3.5cqi, 21px);
+  }
+}
+@container workspace (max-width: 460px) {
+  .metrics {
+    display: grid;
+    gap: 5px;
+  }
+  .metrics > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .metrics em {
+    margin: 0;
+    text-align: right;
+  }
+}
+.cover:not(:has(.panel)) > div {
+  max-width: 100%;
+}
+.cover:has(.panel) em {
+  font-size: clamp(23px, 7.4cqi, 44px);
+}

@@ -45,6 +45,7 @@ pub async fn load(db: &mut Db<'_>) -> R<(i64, Book, LockTimer)> {
         .collect::<std::result::Result<_, _>>()?;
     Ok((version, b, timer))
 }
+
 pub async fn save(
     db: &mut Db<'_>,
     old: &Book,

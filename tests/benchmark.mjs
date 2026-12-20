@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { testConfig } from "./test-api.mjs";
+
 const { endpoint: base, password } = testConfig();
 const headers = { "X-Catyq": "1" };
+
 async function req(path, data) {
   const response = await fetch(base + path, {
     redirect: "error",
@@ -19,6 +21,7 @@ async function req(path, data) {
   assert.ok(response.ok, path + " " + j.message);
   return j;
 }
+
 const { access } = await req("auth/login", { mobile: true, password });
 headers.Authorization = "Bearer " + access;
 const d = await req("dashboard");
@@ -50,7 +53,8 @@ const times = [];
 for (let i = 0; i < 53; i++) {
   const start = performance.now();
   const report = await req("dashboard");
-  if (i === 0) console.log("first dashboard after apply ms", performance.now() - start);
+  if (i === 0)
+    console.log("first dashboard after apply ms", performance.now() - start);
   if (i >= 3) times.push(performance.now() - start);
   assert.equal(report.rows.length, 20000);
 }

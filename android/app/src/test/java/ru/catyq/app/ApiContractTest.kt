@@ -13,11 +13,11 @@ class ApiContractTest {
         val before = ApiContract.dashboard(fixture("before"))
         val after = ApiContract.dashboard(fixture("after"))
         val expense = ApiContract.change(fixture("expense"))
-        assertEquals(7692L,before.daily)
-        assertEquals(7419L,after.daily)
-        assertEquals(7419L,after.dayBudget!!.remaining)
-        assertEquals(96458L,after.card)
-        assertEquals(80000L,after.free)
+        assertEquals(7692L, before.daily)
+        assertEquals(7419L, after.daily)
+        assertEquals(7419L, after.dayBudget!!.remaining)
+        assertEquals(96458L, after.card)
+        assertEquals(80000L, after.free)
         assertEquals(before.version, expense.version)
         assertEquals(expense.data, after.rows!!.single().copy(id = null))
         assertEquals(before.actual!! - expense.data.amount, after.actual!!)
@@ -35,7 +35,9 @@ class ApiContractTest {
         val hint = requireNotNull(ApiContract.dashboard(withHint).loanHint)
         assertEquals("На досрочный взнос собрано 75%", hint.summary())
         assertEquals(2500000L, hint.target - hint.saved)
-        assertTrue(hint.copy(saved = hint.target, percent = 100).summary().contains("цель достигнута"))
+        assertTrue(
+            hint.copy(saved = hint.target, percent = 100).summary().contains("цель достигнута")
+        )
         val unset = hint.copy(target = 0, percent = null)
         assertEquals("На досрочный взнос отложено ${money(hint.saved)}", unset.summary())
         assertThrows(IllegalArgumentException::class.java) { hint.copy(percent = 101) }
@@ -48,17 +50,23 @@ class ApiContractTest {
         assertNull(ApiContract.dashboard(raw).cardHint)
         val withHint = raw.replaceFirst("{", "{\"card_hint\":${fixture("card-hint")},")
         val hint = requireNotNull(ApiContract.dashboard(withHint).cardHint)
-        val accounts = listOf(
-            ApiContract.Account("a", "Карта", kind = "card"),
-            ApiContract.Account("b", "Вклад", kind = "saving"),
-            ApiContract.Account("c", "Кошелёк", kind = "cash"),
-        )
+        val accounts =
+            listOf(
+                ApiContract.Account("a", "Карта", kind = "card"),
+                ApiContract.Account("b", "Вклад", kind = "saving"),
+                ApiContract.Account("c", "Кошелёк", kind = "cash"),
+            )
         assertEquals(
             "На карте 350 ₽. С накопительного можно перевести до ${money(1200000)}, сохранив резерв.",
             hint.summary(accounts),
         )
         val multiple = accounts + accounts.take(2).map { it.copy(id = it.id + "2") }
-        assertTrue(hint.copy(card = 0).summary(multiple).startsWith("На картах 0 ₽. С накопительных счетов"))
+        assertTrue(
+            hint
+                .copy(card = 0)
+                .summary(multiple)
+                .startsWith("На картах 0 ₽. С накопительных счетов")
+        )
         assertThrows(IllegalArgumentException::class.java) { hint.copy(available = 0) }
     }
 
@@ -111,10 +119,11 @@ class ApiContractTest {
     fun loanReserveUsesRemainingFundsOnly() {
         val budget = ApiContract.dashboard(fixture("payday"))
         assertEquals(0L, budget.copy(goals = emptyList()).loanReserve)
-        val goals = listOf(
-            ApiContract.Goal("loan", " На КРЕДИТ ", 5_000_000, 8_000_000),
-            ApiContract.Goal("buffer", "Финансовая подушка", 3_000_000, 3_000_000),
-        )
+        val goals =
+            listOf(
+                ApiContract.Goal("loan", " На КРЕДИТ ", 5_000_000, 8_000_000),
+                ApiContract.Goal("buffer", "Финансовая подушка", 3_000_000, 3_000_000),
+            )
         assertEquals(5_000_000L, budget.copy(goals = goals).loanReserve)
     }
 
@@ -137,14 +146,16 @@ class ApiContractTest {
         assertEquals(196000L, d.selected.merchants.first().amount)
         assertEquals(-5000L, d.selected.daily[17])
         assertThrows(IllegalArgumentException::class.java) {
-            ApiContract.comparison(fixture("comparison").replace("493500","493501"))
+            ApiContract.comparison(fixture("comparison").replace("493500", "493501"))
         }
     }
 
     @Test
     fun incompleteResponsesCannotConfirmWritesOrReplaceTheBudget() {
         assertThrows(IllegalArgumentException::class.java) { ApiContract.status("{}") }
-        assertThrows(IllegalArgumentException::class.java) { ApiContract.receipt(fixture("pending")) }
+        assertThrows(IllegalArgumentException::class.java) {
+            ApiContract.receipt(fixture("pending"))
+        }
         for (field in listOf("version", "daily", "rows", "amount")) {
             val broken = fixture("after").replace("\"$field\":", "\"missing\":")
             assertThrows(IllegalArgumentException::class.java) { ApiContract.dashboard(broken) }

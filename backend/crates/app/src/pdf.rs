@@ -31,6 +31,7 @@ struct Page {
     used: BTreeMap<u16, (char, i64)>,
     ops: String,
 }
+
 impl Page {
     fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, color: &str) {
         writeln!(
@@ -40,6 +41,7 @@ impl Page {
         )
         .unwrap()
     }
+
     fn glyph(&self, c: char) -> (u16, i64) {
         let g = self
             .face
@@ -52,6 +54,7 @@ impl Page {
                 / i64::from(self.face.units_per_em()),
         )
     }
+
     // A negative width right-aligns the label. Only encoded glyph IDs enter the PDF stream.
     fn label(&mut self, x: f64, y: f64, width: f64, size: f64, color: &str, text: &str) {
         let mut chars: Vec<_> = text.chars().take(180).collect();
@@ -82,6 +85,7 @@ impl Page {
         }
         self.ops.push_str("> Tj ET\n");
     }
+
     fn finish(self) -> std::io::Result<Vec<u8>> {
         let mut doc = Document::with_version("1.7");
         let mut cmap = String::from(
@@ -158,9 +162,11 @@ fn money(v: i64) -> String {
 fn amount(v: &Value) -> i64 {
     v.as_i64().unwrap_or_default()
 }
+
 fn list(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }
+
 pub fn render(report: &Value) -> std::io::Result<Vec<u8>> {
     let a = &report["selected"];
     let month = a["month"].as_str().unwrap();

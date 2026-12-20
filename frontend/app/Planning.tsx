@@ -1,5 +1,6 @@
 import type { Report, Plan, Item } from "./schema";
 import type { Controls } from "./controls";
+
 type Props = {
   calendar: { date: string }[];
   items: Item[];
@@ -26,6 +27,7 @@ type Props = {
   item: (i: Item) => React.ReactNode;
   controls: Controls;
 };
+
 export function Planning({
   calendar,
   items,

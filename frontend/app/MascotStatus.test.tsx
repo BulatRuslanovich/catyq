@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { MascotStatus } from "./Today";
-import { report } from "./schema";
+import { MascotStatus } from "./MascotStatus";
 import { rub } from "./money";
+import { report } from "./schema";
 
 const fixture = (name: string) =>
   JSON.parse(
@@ -12,12 +12,14 @@ const fixture = (name: string) =>
       "utf8",
     ),
   );
+
 const hint = fixture("category-hint");
 const budget = report.parse({
   ...fixture("after"),
   stale: false,
   category_hint: hint,
 });
+
 function render(d = budget, hidden = false) {
   return renderToStaticMarkup(
     <MascotStatus
@@ -35,6 +37,7 @@ function render(d = budget, hidden = false) {
     />,
   ).replace(/\s/g, " ");
 }
+
 test("a mascot status explains spending over matching days", () => {
   const view = render();
   expect(view).toContain("Всё по плану");
@@ -45,6 +48,7 @@ test("a mascot status explains spending over matching days", () => {
     render({ ...budget, category_hint: { ...hint, percent: -25, days: 1 } }),
   ).toContain("на 25% меньше обычного");
 });
+
 test("a payday estimate shows free money, zero or a shortfall without hiding the category", () => {
   const payday_hint = fixture("payday-hint");
   const d = report.parse({

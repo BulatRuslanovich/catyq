@@ -1,4 +1,4 @@
-# Exercise the extracted package on a disposable Windows runner.
+﻿# Exercise the extracted package on a disposable Windows runner.
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
 Expand-Archive (Get-Item release/*-windows-x64.zip).FullName $root
@@ -8,7 +8,7 @@ $password = [guid]::NewGuid().ToString('N')
 $hash = $password | & .\backend\target\release\catyq-app.exe hash
 if ($LASTEXITCODE) { throw 'hash failed' }
 [IO.File]::WriteAllText("$data/owner.hash", $hash)
-$process = Start-Process powershell.exe -PassThru -ArgumentList "-NoProfile -File .\Start-Catyq.ps1 -DataDirectory `"$data`""
+$process = Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -File .\Start-Catyq.ps1 -DataDirectory `"$data`""
 try {
   $url = 'http://127.0.0.1:8787'
   for ($i = 0; $i -lt 120; $i++) {

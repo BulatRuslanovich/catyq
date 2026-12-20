@@ -1,7 +1,7 @@
 package ru.catyq.app
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -26,7 +26,7 @@ class BalanceTest {
         assertEquals(40200L, fresh.card)
         assertEquals(8100000L, fresh.reserve)
         assertEquals(expected, fresh.dayBudget!!.remaining)
-        ui.onNodeWithText(money(expected)).assertIsDisplayed()
+        ui.onNode(hasText("Осталось на сегодня") and hasText(money(expected))).assertIsDisplayed()
     }
 
     @Test
@@ -53,15 +53,16 @@ class BalanceTest {
         assertEquals(540200L, d.free)
         assertEquals(args.getString("salary"), d.salary)
         assertEquals(args.getString("untilPay")!!.toLong(), d.salaryDaily)
-        val purchase = obj(
-            "date" to d.today,
-            "account" to d.book.accounts.first().id,
-            "name" to "Кофе",
-            "amount" to -15000L,
-            "kind" to "expense",
-            "category" to "Быт",
-            "after_check" to true,
-        )
+        val purchase =
+            obj(
+                "date" to d.today,
+                "account" to d.book.accounts.first().id,
+                "name" to "Кофе",
+                "amount" to -15000L,
+                "kind" to "expense",
+                "category" to "Быт",
+                "after_check" to true,
+            )
         ui.runOnIdle { model.save("transactions", purchase) }
         ui.waitUntil(45000) {
             !model.busy.value && model.state.value?.dashboard?.dayBudget?.spent == 15000L
@@ -81,7 +82,11 @@ class BalanceTest {
         ui.onNodeWithText("Сверить счета и резерв").performScrollTo().performClick()
         shown("Оставить в резерве ₽")
         ui.onNodeWithText("Оставить в резерве ₽").performScrollTo().performTextReplacement("81000")
-        ui.onNodeWithText("Проверить расчёт").performScrollTo().performClick()
+        // Wait until the IME has released the bottom of the sheet before tapping the preview.
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        ui.waitForIdle()
+        ui.onNodeWithText("81000").assertExists()
+        ui.onNodeWithText("Проверить расчёт").performScrollTo().assertIsDisplayed().performClick()
         shown("Сохранить")
         ui.onNodeWithText("Сохранить").performScrollTo().performClick()
         ui.waitUntil(45000) { model.state.value?.dashboard?.reserve == 8100000L }

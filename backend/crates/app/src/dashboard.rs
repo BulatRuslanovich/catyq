@@ -4,27 +4,10 @@ pub fn owner_time(instant: chrono::DateTime<Utc>, zone: &str) -> chrono::DateTim
     instant.with_timezone(&zone.parse().unwrap_or(chrono_tz::Europe::Moscow))
 }
 
-#[test]
-fn rollover_uses_owner_midnight() {
-    let before = "2026-12-19T20:59:59Z".parse().unwrap();
-    let after = before + chrono::Duration::seconds(1);
-    let mut b:Book=serde_json::from_value(json!({"zone":"Europe/Moscow","accounts":[{"date":"2026-12-19","name":"Card","id":"t","kind":"card","opening":1800200}],"schedules":{"items":[{"kind":"income","name":"Salary","id":"salary","date":"2026-12-04","amount":100}]}})).unwrap();
-    b.tx.push(Tx {
-        date: owner_time(before, &b.zone).date_naive(),
-        kind: "expense".into(),
-        account: "t".into(),
-        amount: -65000,
-        ..Default::default()
-    });
-    let view = |time| {
-        let d = owner_time(time, &b.zone);
-        b.dashboard(&ym(d.date_naive()), d.date_naive(), d.hour())
-            .unwrap()
-    };
-    assert_eq!(view(before)["day_budget"]["remaining"], 47512);
-    assert_eq!(view(after)["day_budget"]["remaining"], 115680);
-    assert_eq!(view(after)["day_budget"]["spent"], 0);
-}
+mod reports;
+
+#[cfg(test)]
+mod tests;
 
 // One owner per process. Authentication and the committed database version
 // are checked on every hit. Bound memory to one encoded monthly report.
@@ -51,6 +34,7 @@ pub async fn dashboard(
     auth::require(&pool, &h).await?;
     read(pool, "dashboard", &q).await
 }
+
 pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> R<Response> {
     let parts: Vec<_> = path.split('/').collect();
     let minute = Utc::now().timestamp().div_euclid(60);
@@ -123,25 +107,15 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
         } else {
             other.as_ref()
         };
-        let mut report = b.comparison(&m, compare, today, [frozen.as_ref(), reference])?;
-        report["history"] = json!(b.capital_history(&m, today, &saved)?);
-        if pdf {
-            let bytes =
-                pdf::render(&report).map_err(|_| Error::new(500, "Не удалось создать отчёт"))?;
-            return Ok((
-                [
-                    (header::CONTENT_TYPE, "application/pdf".to_string()),
-                    (
-                        header::CONTENT_DISPOSITION,
-                        format!("attachment; filename=catyq-{m}.pdf"),
-                    ),
-                    (header::CACHE_CONTROL, "private, no-store".to_string()),
-                ],
-                bytes,
-            )
-                .into_response());
-        }
-        return Ok(Json(report).into_response());
+        return reports::comparison(
+            &b,
+            &m,
+            compare,
+            today,
+            [frozen.as_ref(), reference],
+            &saved,
+            pdf,
+        );
     }
     let show_hint = path == "dashboard"
         && m == ym(today)
@@ -231,39 +205,29 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
                     d["payday_hint"] = hint;
                 }
             }
-            d["imports"]=json!(sqlx::query_scalar::<_,Value>("select json_object('id',id,'account',account,'applied',json(case when applied then 'true' else 'false' end),'created',strftime('%FT%TZ',created),'count',json_array_length(data,'$.rows')) from batches where applied or created>datetime('now','-1 day') order by rowid desc limit 25").fetch_all(&pool).await?);
+            let imports = sqlx::query_scalar::<_, Value>(
+                "select json_object(
+                    'id', id, 'account', account,
+                    'applied', json(case when applied then 'true' else 'false' end),
+                    'created', strftime('%FT%TZ',created),
+                    'count', json_array_length(data,'$.rows'))
+                 from batches
+                 where applied or created>datetime('now','-1 day')
+                 order by rowid desc limit 25",
+            )
+            .fetch_all(&pool)
+            .await?;
+            d["imports"] = Value::Array(imports);
             d
         }
         ["cashflow"] => d["flow"].take(),
         ["plans", month] => json!(b.plan(month)?),
-        ["accounts" | "goals" | "rules" | "schedules"] => json!(b)[path].take(),
+        ["accounts" | "goals" | "rules" | "schedules"] => d["book"][path].take(),
         ["loans"] => {
             json!({"loan_end":b.loan_end,"debt":b.debt,"last_payment":b.last_payment,"raised":b.raised})
         }
         ["export"] if q.get("format").is_some_and(|s| s == "csv") => {
-            let mut s = String::from("\u{feff}Дата;Счёт;Описание;Копейки;Категория\r\n");
-            let field = |s: &str| format!("\"'{}\"", s.replace('"', "\"\""));
-            for t in &b.tx {
-                s.push_str(&format!(
-                    "{};{};{};{};{}\r\n",
-                    t.date,
-                    field(&t.account),
-                    field(&t.name),
-                    t.amount,
-                    field(&t.category)
-                ))
-            }
-            return Ok((
-                [
-                    (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
-                    (
-                        header::CONTENT_DISPOSITION,
-                        "attachment; filename=catyq.csv",
-                    ),
-                ],
-                s,
-            )
-                .into_response());
+            return Ok(reports::csv(&b));
         }
         ["export"] => json!({"schema":1,"book":b,"transactions":b.tx}),
         _ => return Err(Error::new(404, "Раздел не найден")),
@@ -288,70 +252,5 @@ pub async fn read(pool: SqlitePool, path: &str, q: &HashMap<String, String>) -> 
 pub fn invalidate() {
     if let Ok(mut cache) = DASHBOARD.lock() {
         *cache = None;
-    }
-}
-
-#[tokio::test]
-async fn mascot_hints_only_on_the_current_dashboard() {
-    let pool = persistence::open(sqlx::sqlite::SqliteConnectOptions::new().in_memory(true))
-        .await
-        .unwrap();
-    sqlx::query("insert into owner(id,password) values(1,'unused')")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let today = owner_time(Utc::now(), "Europe/Moscow").date_naive();
-    let month = first(&ym(today)).unwrap();
-    let start = month - chrono::Months::new(1);
-    let mut b: Book = from_value(json!({
-        "start":start, "zone":"Europe/Moscow", "reserve":7500,
-        "goals":[{"id":"loan","name":"На кредит","amount":10000,"allocated":7500}],
-        "schedules":{"items":[{"kind":"income","name":"Зарплата","id":"salary",
-            "date":today.succ_opt().unwrap(),"amount":4500000}]},
-        "accounts":[{"date":start,"name":"Карта","kind":"card","id":"card","opening":100000},
-                    {"date":start,"name":"Вклад","kind":"saving","id":"save","opening":1207500}]
-    }))
-    .unwrap();
-    for (date, amount) in [(start, -10000), (month, -11800)] {
-        b.tx.push(
-            from_value(
-                json!({"id":ym(date),"name":"Магазин","account":"card","date":date,
-            "amount":amount,"kind":"expense","category":"Продукты"}),
-            )
-            .unwrap(),
-        );
-    }
-    b.tx.push(
-        from_value(
-            json!({"id":"coffee","name":"Кофе","account":"card","date":today.pred_opt().unwrap(),
-        "amount":-700,"kind":"expense","category":"Кафе"}),
-        )
-        .unwrap(),
-    );
-    let mut db = pool.begin().await.unwrap();
-    persistence::save(&mut db, &Book::default(), &b, "setup", "", "")
-        .await
-        .ok()
-        .unwrap();
-    db.commit().await.unwrap();
-    for period in [month, start] {
-        let q = HashMap::from([("month".into(), ym(period)), ("days".into(), "31".into())]);
-        let res = read(pool.clone(), "dashboard", &q).await.ok().unwrap();
-        let body = axum::body::to_bytes(res.into_body(), 1024 * 1024)
-            .await
-            .unwrap();
-        let data: Value = serde_json::from_slice(&body).unwrap();
-        if period == month {
-            assert_eq!(data["loan_hint"]["percent"], 75);
-            assert_eq!(data["card_hint"], json!({"card":77500,"available":1200000}));
-            assert_eq!(data["category_hint"]["percent"], 18);
-            assert_eq!(data["payday_hint"]["days"], 7);
-            assert!(data["payday_hint"]["remaining"].is_number());
-        } else {
-            assert!(data.get("loan_hint").is_none());
-            assert!(data.get("card_hint").is_none());
-            assert!(data.get("category_hint").is_none());
-            assert!(data.get("payday_hint").is_none());
-        }
     }
 }

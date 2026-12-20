@@ -1,5 +1,6 @@
 use super::*;
 use chrono::{Datelike, Days, Months, NaiveDate};
+
 pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, today: NaiveDate) -> R<()> {
     let mut events = vec![];
     let previous: HashSet<_> = old
@@ -76,7 +77,8 @@ pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, today: NaiveDate) -> 
 }
 
 pub async fn claim(db: &mut Db<'_>) -> R<Option<i32>> {
-    Ok(sqlx::query_scalar::<_,i32>("update reactions set seen=true where not seen and created>datetime('now','-1 day') returning mood").fetch_all(&mut **db).await?.into_iter().max())
+    Ok(sqlx::query_scalar::<_,i32>("update reactions set seen=true where not seen and created>datetime('now','-1 day') returning mood")
+.fetch_all(&mut **db).await?.into_iter().max())
 }
 
 #[cfg(test)]

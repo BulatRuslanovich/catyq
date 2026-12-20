@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { testConfig } from "./test-api.mjs";
+
 const { endpoint: url, password } = testConfig();
 assert.equal(
   process.argv.length,
@@ -10,6 +11,7 @@ assert.equal(
   "Expected four PDFs: certificate, mismatch, monthly, monthly mismatch",
 );
 const headers = { "X-Catyq": "1" };
+
 async function req(
   path,
   data,
@@ -32,9 +34,12 @@ async function req(
   checkExchange(method, path, data, res.status, j);
   return j;
 }
+
 headers.Authorization =
   "Bearer " + (await req("auth/login", { mobile: true, password })).access;
+
 const home = () => req("dashboard?month=2026-12");
+
 let d = await home();
 assert.ok(d.setup, "Use a fresh disposable database");
 const accounts = ["t", "s"].map((id) => ({
@@ -54,12 +59,15 @@ await req("setup", {
   },
 });
 d = await home();
+
 const save = async (path, data = {}, key = randomUUID()) => {
   const r = await req(path, { version: d.version, data }, 200, key);
   d = await home();
   assert.equal(d.version, r.version);
 };
+
 const preview = async (path, data) => req(path, { version: d.version, data });
+
 const route = {
   lines: [
     { date: "2026-12-31", name: "Туда", amount: 110000 },
@@ -105,8 +113,10 @@ await req(
 );
 const frozen = d.closed_version;
 assert.ok(frozen);
+
 const upload = async (path, expected = 200) =>
   req("imports?account=t", await readFile(path), expected);
+
 await upload(process.argv[3], 422);
 const batch = await upload(process.argv[2]);
 assert.ok(batch.verified);

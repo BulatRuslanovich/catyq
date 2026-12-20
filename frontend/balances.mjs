@@ -8,13 +8,17 @@ const url = new URL(endpoint);
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 page.setDefaultTimeout(20000);
+
 const field = (name) => page.getByLabel(name, { exact: true });
+
 const press = (name) => page.getByRole("button", { name }).click();
+
 const dashboard = async () => {
   const d = await (await page.request.get(endpoint + "dashboard")).json();
   checkResponse("GET", "dashboard", 200, d);
   return d;
 };
+
 try {
   await page.goto(url.origin);
   await field("Пароль владельца").fill(password);
@@ -80,11 +84,13 @@ try {
   await expect(page.getByRole("dialog")).toContainText("80 000 ₽");
   await page.keyboard.press("Escape");
   const serial = process.env.CATYQ_TEST_EMULATOR;
+
   const adb = (...args) =>
     execFileSync("adb", ["-s", serial, ...args], {
       encoding: "utf8",
       timeout: 180000,
     });
+
   const port = "tcp:" + url.port;
   if (serial) {
     expect(serial).toMatch(/^emulator-\d+$/);
@@ -120,7 +126,9 @@ try {
       adb("reverse", "--remove", port);
     }
     // The open tab must pick up the mobile change on its own.
-    await expect(page.locator(".upcoming")).toContainText("22 002 ₽", {timeout: 75000});
+    await expect(page.locator(".upcoming")).toContainText("22 002 ₽", {
+      timeout: 75000,
+    });
     expect((await dashboard()).reserve).toBe(8100000);
     console.log("PASS Android read and reserve change reflected in Chromium");
   }
@@ -150,7 +158,9 @@ try {
         "ru.catyq.app.test/androidx.test.runner.AndroidJUnitRunner",
       );
       expect(result).toContain("OK (1 test)");
-      console.log("PASS Android restored the browser reconciliation after process restart");
+      console.log(
+        "PASS Android restored the browser reconciliation after process restart",
+      );
     } finally {
       adb("reverse", "--remove", port);
     }

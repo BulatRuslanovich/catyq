@@ -5,6 +5,7 @@ import { testConfig } from "./test-api.mjs";
 
 const { endpoint, password } = testConfig();
 const headers = { "X-Catyq": "1" };
+
 async function request(path, body, key = randomUUID(), status = 200) {
   const method = body ? "POST" : "GET";
   const response = await fetch(endpoint + path, {
@@ -17,13 +18,16 @@ async function request(path, body, key = randomUUID(), status = 200) {
   checkExchange(method, path, body, status, result);
   return result;
 }
+
 headers.Authorization =
   "Bearer " + (await request("auth/login", { mobile: true, password })).access;
+
 const home = () => request("dashboard");
+
 let d = await home();
 if (process.argv[2] === "restart") {
   assert.equal(d.plan.closed, true);
-  assert.equal(d.day_budget.spent,10000);
+  assert.equal(d.day_budget.spent, 10000);
   assert.equal(d.card, 40200);
   assert.equal(d.reserve, 10000);
   assert.equal(d.book.reserve, 20000);
@@ -33,7 +37,9 @@ if (process.argv[2] === "restart") {
 }
 assert.equal(d.setup, true);
 const date = d.today;
+
 const payload = (data) => ({ version: d.version, data });
+
 async function save(path, data) {
   const body = payload(data);
   const key = randomUUID();
@@ -43,6 +49,7 @@ async function save(path, data) {
   d = await home();
   assert.equal(d.version, receipt.version);
 }
+
 const setup = {
   start: date,
   zone: "Europe/Moscow",
@@ -52,7 +59,7 @@ const setup = {
 await request("setup/preview", payload(setup));
 await save("setup", setup);
 assert.equal(d.balances[0].balance, null);
-assert.equal(d.day_budget,null);
+assert.equal(d.day_budget, null);
 const check = { date, reserve: 10000, accounts: [{ id: "t", amount: 50200 }] };
 const preview = await request("reconcile/preview", payload(check));
 assert.equal(preview.available, 40200);
@@ -63,11 +70,13 @@ const csv = Buffer.from(
     date.split("-").reverse().join(".") +
     ";-42,75;Test;late\n",
 );
+
 const upload = () => request("imports?account=t", csv);
+
 const batch = await upload();
 await save("imports/" + batch.id + "/apply", {});
 assert.equal(d.gross, 4275);
-assert.equal(d.day_budget.spent,0);
+assert.equal(d.day_budget.spent, 0);
 assert.equal(d.card, 50200);
 assert.equal((await upload()).applied, true);
 await save("imports/" + batch.id + "/undo", {});
@@ -82,14 +91,14 @@ await save("transactions", {
   category: "Быт",
 });
 assert.equal(d.card, 40200);
-assert.equal(d.day_budget.spent,10000);
-const daily=d.day_budget;
+assert.equal(d.day_budget.spent, 10000);
+const daily = d.day_budget;
 const review = await request("reconcile/preview", payload(check));
 assert.equal(review.reviews[0].difference, 10000);
 check.accounts[0].included = { [d.rows[0].id]: false };
 await save("reconcile", check);
 assert.equal(d.balances[0].difference, 0);
-assert.deepEqual(d.day_budget,daily);
+assert.deepEqual(d.day_budget, daily);
 assert.equal(d.card, 40200);
 // An imported payment can satisfy the remainder after a manual partial payment.
 // Removing the batch must restore only that remainder.
@@ -130,7 +139,7 @@ await save("imports/" + deposit.id + "/apply", {
   after_check: { [row.id]: true },
 });
 assert.equal(d.expected, 0);
-assert.equal(d.day_budget.expected,0);
+assert.equal(d.day_budget.expected, 0);
 assert.equal(d.card, 840200);
 assert.equal(d.forecast, expectedForecast);
 await save("imports/" + deposit.id + "/undo", {});
@@ -151,13 +160,23 @@ await save("plans/" + d.month + "/close", {});
 const comparePath = "reports/comparison?month=" + d.month + "&compare=2024-01";
 const afterClose = await request(comparePath);
 checkResponse("GET", comparePath, 200, afterClose);
-assert.equal(afterClose.selected.gross, afterClose.selected.daily.reduce((sum, n) => sum + n, 0));
+assert.equal(
+  afterClose.selected.gross,
+  afterClose.selected.daily.reduce((sum, n) => sum + n, 0),
+);
 assert.equal(afterClose.selected.gross, d.gross);
 assert.equal(afterClose.history.at(-1).total, d.total);
-const pdf = await fetch(endpoint + "reports/monthly.pdf?month=" + d.month, { headers });
+const pdf = await fetch(endpoint + "reports/monthly.pdf?month=" + d.month, {
+  headers,
+});
 assert.equal(pdf.status, 200);
 assert.equal(pdf.headers.get("content-type"), "application/pdf");
-assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(), "%PDF-");
+assert.equal(
+  Buffer.from(await pdf.arrayBuffer())
+    .subarray(0, 5)
+    .toString(),
+  "%PDF-",
+);
 await save("reconcile", { reserve: 20000 });
 assert.deepEqual(await request(comparePath), afterClose);
 assert.equal(d.available, 30200);

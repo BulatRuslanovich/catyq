@@ -3,6 +3,7 @@
 use super::{Result, Row, clean, date, money, totals};
 use pdf_extract::{Document, MediaBox, OutputDev, OutputError, Transform};
 use std::collections::BTreeMap;
+
 type Cells = [String; 6];
 type Lines = BTreeMap<i32, Cells>;
 #[derive(Default)]
@@ -13,6 +14,7 @@ struct Table {
     count: usize,
     monthly: bool,
 }
+
 type Written = std::result::Result<(), OutputError>;
 impl OutputDev for Table {
     fn begin_page(&mut self, _: u32, b: &MediaBox, _: Option<(f64, f64, f64, f64)>) -> Written {
@@ -21,18 +23,23 @@ impl OutputDev for Table {
         self.pages.push(Lines::new());
         Ok(())
     }
+
     fn end_page(&mut self) -> Written {
         Ok(())
     }
+
     fn begin_word(&mut self) -> Written {
         Ok(())
     }
+
     fn end_word(&mut self) -> Written {
         Ok(())
     }
+
     fn end_line(&mut self) -> Written {
         Ok(())
     }
+
     fn output_character(&mut self, t: &Transform, _: f64, _: f64, _: f64, ch: &str) -> Written {
         self.count += ch.len();
         if self.count > 16_000_000 {
@@ -66,6 +73,7 @@ const STRUCTURE: &str = "Не удалось прочитать все коло�
 fn compact(s: &str) -> String {
     s.chars().filter(|x| !x.is_whitespace()).collect()
 }
+
 fn read(pages: &[Lines]) -> Result<Option<Vec<Row>>> {
     let mut rows: Vec<Row> = vec![];
     let mut income = None;
@@ -257,6 +265,7 @@ fn monthly(pages: &[Lines]) -> Result<Option<Vec<Row>>> {
             {
                 return Err(MONTHLY);
             }
+
             // Only credits carry a plus. The last column is in account currency.
             let value = rubles(&c[4])?;
             let credit = c[4].trim_start().starts_with('+');
@@ -284,6 +293,7 @@ fn monthly(pages: &[Lines]) -> Result<Option<Vec<Row>>> {
     }
     Ok(Some(rows))
 }
+
 pub(super) fn statement(data: &[u8]) -> Result<Option<Vec<Row>>> {
     let doc = Document::load_mem(data)
         .map_err(|_| "PDF повреждён или защищён паролем. Выберите таблицу")?;
@@ -315,12 +325,14 @@ pub(super) fn statement(data: &[u8]) -> Result<Option<Vec<Row>>> {
     pdf_extract::output_doc(&doc, &mut statement).map_err(|_| STRUCTURE)?;
     monthly(&statement.pages)
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
     fn line(values: [&str; 6]) -> Cells {
         values.map(String::from)
     }
+
     #[test]
     fn monthly_statement_requires_balances_and_both_totals() {
         let mut first = Lines::from([
@@ -387,6 +399,7 @@ mod tests {
         last.get_mut(&70).unwrap()[4] = "+1.00 $".into();
         assert!(monthly(&[first, last]).is_err());
     }
+
     #[test]
     fn six_columns_and_totals() {
         let header = line(["Дата и время", "Дата", "", "", "Описание", ""]);

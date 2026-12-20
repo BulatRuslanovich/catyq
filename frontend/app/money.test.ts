@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import { cents, loanReserve, rub } from "./money";
+
 test("Копейки", () => {
   expect(cents("309,89")).toBe(30989);
   expect(cents("90.11")).toBe(9011);

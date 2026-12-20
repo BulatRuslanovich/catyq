@@ -145,6 +145,7 @@ pub async fn restore(db: &mut Db<'_>, current: &mut Book, version: i64) -> R<()>
     for previous in changes.into_values() {
         prior.tx.push(from_value(previous)?);
     }
+
     // An unapplied batch may already have expired during maintenance.
     sqlx::query(
         "insert into batches(id,account,file,data,applied,created)

@@ -2,6 +2,8 @@
 .PHONY: help setup check rust-check web-check deploy-check test-db smoke benchmark android-check layout test-expense container-check benchmark-release
 
 help:
+	@echo 'make format         Format Rust, Web, Android, Python and test scripts'
+	@echo 'make format-check   Verify source formatting without rewriting files'
 	@echo 'make setup          Install web dependencies, API test dependencies and Python tools'
 	@echo 'make check          Rust, web, deployment configuration and test guards'
 	@echo 'make test-db        SQLite transaction tests'
@@ -69,3 +71,24 @@ container-check: images
 
 benchmark-release: images
 	$(PYTHON) tests/performance.py check
+
+
+.PHONY: format format-check
+KTFMT_JAR ?= output/ktfmt.jar
+RUFF ?= $(if $(wildcard output/venv/bin/ruff),output/venv/bin/ruff,ruff)
+KOTLIN_SOURCES := android/app/src android/app/build.gradle.kts android/settings.gradle.kts
+SCRIPT_SOURCES := "tests/**/*.mjs" backend/crates/app/src/reader.cjs
+
+format:
+	cd backend && cargo fmt --all
+	npm --prefix frontend run format
+	frontend/node_modules/.bin/prettier --write $(SCRIPT_SOURCES)
+	$(RUFF) format --line-length 100 tests deploy
+	java -jar "$(KTFMT_JAR)" --kotlinlang-style $(KOTLIN_SOURCES)
+
+format-check:
+	cd backend && cargo fmt --all --check
+	npm --prefix frontend run format:check
+	frontend/node_modules/.bin/prettier --check $(SCRIPT_SOURCES)
+	$(RUFF) format --check --line-length 100 tests deploy
+	java -jar "$(KTFMT_JAR)" --kotlinlang-style --dry-run --set-exit-if-changed $(KOTLIN_SOURCES)

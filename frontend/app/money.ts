@@ -8,6 +8,7 @@ export function cents(s = "") {
   if (n > 10000000000) throw Error("Слишком большая сумма");
   return match[1] ? -n : n;
 }
+
 export function rub(n: number) {
   const s = Math.abs(n).toString().padStart(3, "0");
   return (

@@ -1,5 +1,6 @@
 use super::*;
 use std::collections::BTreeMap;
+
 type Records = BTreeMap<(String, String), Value>;
 fn records(b: &Book) -> Records {
     let mut r = Records::new();
@@ -34,12 +35,19 @@ fn records(b: &Book) -> Records {
             r.insert(("limits".into(), format!("{month}/{cat}")), json!(limit));
         }
     }
-    r.insert(("loans".into(),"auto".into()),json!({"end":b.loan_end,"raised":b.raised,"debt":b.debt,"last":b.last_payment,"payments":b.loan_payments}));
+    r.insert(
+        ("loans".into(), "auto".into()),
+        json!({
+            "end": b.loan_end, "raised": b.raised, "debt": b.debt,
+            "last": b.last_payment, "payments": b.loan_payments
+        }),
+    );
     r.insert(("preferences".into(), "owner".into()), json!(b.preferences));
     r.insert(("schedules".into(), "template".into()), json!(b.schedules));
     r.insert(("profiles".into(), "owner".into()), json!(b.profiles));
     r
 }
+
 pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, version: i64) -> R<()> {
     let before = records(old);
     let after = records(b);
@@ -61,11 +69,19 @@ pub async fn record(db: &mut Db<'_>, old: &Book, b: &Book, version: i64) -> R<()
         }
     }
     for part in changes.chunks(500) {
-        sqlx::query("insert into revisions(section,entity,version,previous,current_data) select value->>'section',value->>'entity',$1,value->'previous',value->'current_data'
-            from json_each($2)").bind(version).bind(json!(part)).execute(&mut **db).await?;
+        sqlx::query(
+            "insert into revisions(section,entity,version,previous,current_data)
+            select value->>'section',value->>'entity',$1,value->'previous',value->'current_data'
+            from json_each($2)",
+        )
+        .bind(version)
+        .bind(json!(part))
+        .execute(&mut **db)
+        .await?;
     }
     Ok(())
 }
+
 pub async fn matches(
     db: &mut Db<'_>,
     parts: &[&str],
@@ -93,15 +109,38 @@ pub async fn matches(
     } else {
         key.to_string()
     };
-    Ok(sqlx::query_scalar("select exists(select 1 from revisions where section=$1 and entity=$2 and version<=$3) and not exists(select 1 from revisions where section=$1 and entity=$2 and version>$3)").bind(section).bind(id).bind(requested).fetch_one(&mut **db).await?)
+    Ok(sqlx::query_scalar(
+        "select exists(select 1 from revisions where section=$1 and entity=$2 and version<=$3)
+        and not exists(select 1 from revisions where section=$1 and entity=$2 and version>$3)",
+    )
+    .bind(section)
+    .bind(id)
+    .bind(requested)
+    .fetch_one(&mut **db)
+    .await?)
 }
+
 pub async fn list(db: &SqlitePool, q: &HashMap<String, String>) -> R<Value> {
-    let rows=sqlx::query_scalar::<_,Value>("select json_object(
+    let rows = sqlx::query_scalar::<_, Value>(
+        "select json_object(
         'section',section,'entity',entity,'version',version,'modified',modified,
         'previous',json(previous),'current_data',json(current_data))
-        from revisions where ($1 is null or section=$1) and ($2 is null or entity=$2) order by version desc,section,entity limit 100 offset $3").bind(q.get("section")).bind(q.get("id")).bind(q.get("offset").and_then(|v|v.parse::<i64>().ok()).unwrap_or_default().max(0)).fetch_all(db).await?;
+        from revisions where ($1 is null or section=$1) and ($2 is null or entity=$2)
+        order by version desc,section,entity limit 100 offset $3",
+    )
+    .bind(q.get("section"))
+    .bind(q.get("id"))
+    .bind(
+        q.get("offset")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or_default()
+            .max(0),
+    )
+    .fetch_all(db)
+    .await?;
     Ok(json!(rows))
 }
+
 pub async fn close(
     db: &mut Db<'_>,
     b: &Book,
@@ -121,6 +160,7 @@ pub async fn close(
         .await?;
     Ok(())
 }
+
 pub async fn frozen(db: &mut Db<'_>, m: &str) -> R<Option<Value>> {
     Ok(sqlx::query_scalar(
         "select snapshot from closed_months where month=$1 order by version desc limit 1",
@@ -129,6 +169,7 @@ pub async fn frozen(db: &mut Db<'_>, m: &str) -> R<Option<Value>> {
     .fetch_optional(&mut **db)
     .await?)
 }
+
 pub fn apply_rules(b: &mut Book, ids: &Value) -> R<()> {
     let wanted: HashSet<_> = ids
         .as_array()
@@ -152,6 +193,7 @@ pub fn apply_rules(b: &mut Book, ids: &Value) -> R<()> {
     }
     Ok(())
 }
+
 pub fn rebuild_loan(b: &mut Book, today: chrono::NaiveDate) -> R<()> {
     let months: Vec<_> = b
         .plans

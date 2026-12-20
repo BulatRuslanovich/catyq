@@ -1,10 +1,12 @@
 use catyq_domain::*;
 use chrono::NaiveDate;
 use serde_json::{Value, from_value, json};
+
 const M: &str = "2026-12";
 fn date(s: &str) -> NaiveDate {
     s.parse().unwrap()
 }
+
 fn book() -> Book {
     let mut b:Book=from_value(json!({"accounts":[{"id":"t","name":"Карта","kind":"card","date":"2026-12-01","opening":200000},{"id":"save","name":"Капитал","kind":"saving","date":"2026-12-01","opening":9500000}]})).unwrap();
     b.schedules = Plan::template(date("2026-12-01"));
@@ -29,6 +31,7 @@ fn book() -> Book {
     b.reserve = 3800000;
     b
 }
+
 fn add(b: &mut Book, n: i64, category: &str, item: &str) {
     b.tx.push(Tx {
         id: b.tx.len().to_string(),
@@ -41,16 +44,19 @@ fn add(b: &mut Book, n: i64, category: &str, item: &str) {
         ..Default::default()
     })
 }
+
 fn dash(b: &Book) -> Value {
     b.validate().unwrap();
     b.dashboard(M, date("2026-12-19"), 12).unwrap()
 }
+
 fn check(b: &Book, v: Value) {
     let d = dash(b);
     for (k, v) in v.as_object().unwrap() {
         assert_eq!(d[k], *v, "{k}")
     }
 }
+
 fn event(b: &mut Book, n: i64, c: i64) {
     let mut p = b.plan(M).unwrap();
     p.items.push(Item {
@@ -64,6 +70,7 @@ fn event(b: &mut Book, n: i64, c: i64) {
     });
     b.plans.insert(M.into(), p);
 }
+
 #[test]
 fn b01_g01() {
     let b = book();
@@ -75,6 +82,7 @@ fn b01_g01() {
     assert_eq!(d["three"][12], 72500000);
     assert_eq!(d["two"][12], 75500000);
 }
+
 #[test]
 fn b02() {
     let mut b = book();
@@ -85,6 +93,7 @@ fn b02() {
         json!({"pending":560000,"target":6000000,"forecast":14240000,"free":12280000}),
     )
 }
+
 #[test]
 fn b03() {
     let mut b = book();
@@ -97,6 +106,7 @@ fn b03() {
         json!({"actual":4635000,"pending":560000,"variable":600000,"days":13,"daily":738846,"free":9005000}),
     )
 }
+
 #[test]
 fn b04() {
     let mut b = book();
@@ -105,6 +115,7 @@ fn b04() {
         check(&b, json!({"income":8900000}))
     }
 }
+
 #[test]
 fn b05() {
     let mut b = book();
@@ -126,6 +137,7 @@ fn b05() {
         json!({"shortage":{"date":"2026-12-20","amount":100000}}),
     )
 }
+
 #[test]
 fn b06() {
     let mut b = book();
@@ -139,6 +151,7 @@ fn b06() {
     assert_eq!(d["unknown_accounts"], 2);
     assert!(d["low"].is_null())
 }
+
 #[test]
 fn e01() {
     for c in [0, 1200, 3000] {
@@ -147,6 +160,7 @@ fn e01() {
         check(&b, json!({"free":(89800+c)*100}))
     }
 }
+
 #[test]
 fn e02() {
     let mut b = book();
@@ -158,6 +172,7 @@ fn e02() {
     b.plans.get_mut(M).unwrap().items.last_mut().unwrap().status = "closed".into();
     check(&b, json!({"free":9010000}))
 }
+
 #[test]
 fn e03_e04() {
     let mut b = book();
@@ -168,6 +183,7 @@ fn e03_e04() {
         check(&b, json!({"free":9280000}))
     }
 }
+
 #[test]
 fn m01_m04() {
     for (n, k) in [(3419, 0), (3420, 3), (3800, 3), (3801, 4)] {
@@ -189,6 +205,7 @@ fn m01_m04() {
         assert_eq!(b.dashboard(M, date("2026-12-19"), 22).unwrap()["mood"], 6)
     }
 }
+
 #[test]
 fn g02() {
     let mut b = book();
@@ -205,6 +222,7 @@ fn g02() {
     check(&b, json!({"free":6780000,"gross":2500000,"actual":0}));
     assert_eq!(dash(&b)["goals"][0]["balance"], 0)
 }
+
 #[test]
 fn i03_i04() {
     let mut b = book();
@@ -218,6 +236,7 @@ fn i03_i04() {
     b.tx[2].amount = -30989;
     check(&b, json!({"saved":9011,"actual":30989,"cash":8460000}))
 }
+
 #[test]
 fn i07() {
     let mut b = book();
@@ -230,6 +249,7 @@ fn i07() {
     b.tx[1].amount += 1;
     assert!(b.validate().is_err())
 }
+
 #[test]
 fn fuel() {
     let t = Trip {
