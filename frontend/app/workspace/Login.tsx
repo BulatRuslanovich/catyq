@@ -24,13 +24,13 @@ export function Login({ model }: { model: ScreenState }) {
               });
             }}
           >
-            <h2>Вход</h2>
+            <h1>Вход в Catyq</h1>
             {field("password", "Пароль владельца", "password", true)}
             {fail}
             {primary("Войти")}
           </form>
         ) : (
-          <>
+          <div className="connection-error">
             {fail || (
               <p role="alert">
                 {dash.error instanceof InvalidResponseError ||
@@ -42,7 +42,7 @@ export function Login({ model }: { model: ScreenState }) {
               </p>
             )}
             {primary("Повторить", () => dash.refetch())}
-          </>
+          </div>
         )}
       </div>
     </main>

@@ -4,11 +4,11 @@
 }
 .topbar,
 .layout main {
-  width: min(1240px, 100% - 2 * var(--gutter));
+  width: min(1220px, 100% - 2 * var(--gutter));
   margin-inline: auto;
 }
 aside {
-  background: var(--bg);
+  background: var(--canvas);
   border-bottom: 1px solid var(--line);
 }
 .topbar,
@@ -19,37 +19,46 @@ nav,
   align-items: center;
 }
 .topbar {
-  min-height: 84px;
+  min-height: 76px;
   justify-content: space-between;
   gap: 12px;
+}
+.topbar :is(.logo, .month-toggle, nav button) {
+  white-space: nowrap;
 }
 .logo {
   gap: 7px;
   font-size: 34px;
   letter-spacing: -0.075em;
-  font-weight: 870;
+  font-weight: 900;
   font-style: italic;
 }
-.logo svg {
-  color: var(--brand);
+.logo::before {
+  content: "";
+  display: block;
+  width: 0.83em;
+  aspect-ratio: 1;
+  background: url("/catyq-classic.svg") center/contain no-repeat;
+  flex: none;
+}
+.manga .logo::before {
+  background-image: url("/catyq-manga.svg");
 }
 .manga .logo {
   transform: skew(-4deg);
-  font-weight: 900;
-}
-.manga :is(h1, h2) {
-  font-weight: 850;
 }
 nav {
-  gap: clamp(4px, 1vw, 18px);
+  gap: clamp(4px, 1.4vw, 24px);
+  margin-right: auto;
+  margin-left: clamp(12px, 4vw, 64px);
 }
 nav button {
   position: relative;
   color: var(--dim);
-  min-height: 82px;
+  min-height: 74px;
   padding-inline: 6px;
-  font-weight: 540;
-  font-size: 15px;
+  font-weight: 500;
+  font-size: 16px;
 }
 nav button svg,
 .quick-actions svg {
@@ -57,7 +66,7 @@ nav button svg,
   height: 21px;
 }
 nav button[aria-current] {
-  font-weight: 710;
+  font-weight: 700;
   color: var(--brand);
 }
 nav button[aria-current]::before {
@@ -80,7 +89,7 @@ nav button[aria-current]::before {
 .quick-actions .add {
   width: auto;
   padding-inline: 16px;
-  font-weight: 650;
+  font-weight: 700;
   margin-left: 6px;
 }
 .classic.dark .add {
@@ -104,10 +113,11 @@ nav button[aria-current]::before {
   padding-bottom: 44px;
 }
 main > header {
-  min-height: clamp(86px, 11vh, 113px);
+  min-height: clamp(80px, 10vh, 100px);
+  gap: 22px;
 }
 main > header h1 {
-  font-size: clamp(26px, 2.5vw, 36px);
+  font-size: clamp(29px, 3vw, 40px);
   letter-spacing: -0.05em;
 }
 header .month {
@@ -115,20 +125,28 @@ header .month {
   color: var(--dim);
 }
 .month button {
-  font-weight: 550;
+  font-weight: 600;
 }
 .month button svg {
   width: 18px;
 }
 .import {
   margin-left: auto;
-  font-weight: 620;
+  font-weight: 600;
   padding: 0 10px;
   border-radius: var(--radius);
+  flex-wrap: wrap;
+  justify-content: end;
+  max-width: 310px;
+  column-gap: 8px;
+  row-gap: 0;
+  color: var(--brand);
 }
 .import span {
+  width: 100%;
+  text-align: right;
   color: var(--dim);
-  font-weight: 450;
+  font-weight: 500;
   font-size: 13px;
 }
 #pick-month {
@@ -148,17 +166,6 @@ header .month {
   border-bottom: none;
   justify-content: center;
 }
-@media (min-width: 1240px) {
-  .appearance {
-    display: block;
-  }
-  .appearance .switch button {
-    flex: auto;
-    white-space: nowrap;
-    padding: 0 9px;
-    font-size: 13px;
-  }
-}
 @media (max-width: 1099px) {
   .layout {
     --gutter: 24px;
@@ -172,6 +179,7 @@ header .month {
     padding: 0;
   }
   nav {
+    margin: 0;
     gap: 0;
   }
 }
@@ -195,7 +203,7 @@ header .month {
     border: none;
   }
   .topbar {
-    min-height: 78px;
+    min-height: 70px;
     gap: 8px;
   }
   .logo {
@@ -244,7 +252,7 @@ header .month {
     flex-direction: column;
     gap: 5px;
     font-size: clamp(10px, 2.85vw, 11px);
-    min-height: 71px;
+    min-height: 67px;
     padding: 0 0 4px;
     letter-spacing: -0.02em;
   }
@@ -256,16 +264,13 @@ header .month {
     scroll-padding-bottom: calc(78px + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 365px) {
+@media (max-width: 379px) {
   .layout {
     --gutter: 12px;
   }
   .topbar .logo {
     font-size: 25px;
     gap: 4px;
-  }
-  .logo svg {
-    width: 21px;
   }
   .quick-actions .add {
     margin-left: 0;
@@ -274,8 +279,129 @@ header .month {
     font-size: 12px;
   }
 }
-@media (max-width: 344px) {
-  .topbar .logo svg {
+.month-compact {
+  display: none;
+}
+@media (max-width: 405px) {
+  .topbar {
+    gap: 4px;
+  }
+  .month-toggle {
+    gap: 1px;
+    margin-left: 10px;
+  }
+  .month-compact {
+    display: inline;
+  }
+  .month-long {
     display: none;
+  }
+}
+@media (max-width: 344px) {
+  .topbar .logo::before {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1229px) {
+  nav {
+    margin: 0;
+    gap: 2px;
+  }
+  nav button {
+    font-size: 15px;
+    gap: 6px;
+  }
+}
+@media (min-width: 1230px) {
+  nav {
+    margin-left: clamp(6px, 2.4vw, 48px);
+    gap: clamp(5px, 1vw, 18px);
+  }
+  nav button {
+    gap: 7px;
+  }
+}
+@media (min-width: 741px) {
+  .manga nav button[aria-current] svg {
+    color: var(--brand);
+  }
+  .quick-actions .add {
+    min-height: 42px;
+  }
+  .manga nav button[aria-current]::before {
+    height: 6px;
+    bottom: 13px;
+    clip-path: var(--stroke);
+    transform: rotate(-2deg);
+  }
+  .manga nav button[aria-current] {
+    color: var(--fg);
+  }
+  .manga nav button[aria-current]::before {
+    background: var(--brand);
+  }
+  .classic nav button[aria-current]::before {
+    width: 7px;
+    height: 7px;
+    bottom: 12px;
+  }
+  .manga aside {
+    border-bottom: 2px solid var(--fg);
+  }
+  .manga .logo {
+    font-size: 37px;
+  }
+  .classic .quick-actions .add {
+    border-radius: 24px;
+  }
+}
+@media (min-width: 741px) and (max-width: 900px) {
+  .topbar nav button {
+    min-height: 74px;
+    font-size: 14px;
+    padding: 0 6px;
+  }
+  .topbar {
+    gap: 4px;
+  }
+  .topbar nav button[aria-current]::before {
+    bottom: 4px;
+  }
+  .quick-actions {
+    gap: 0;
+  }
+}
+@media (max-width: 740px) {
+  .classic nav {
+    box-shadow: 0 -6px 24px #1727380a;
+  }
+  .manga nav {
+    border-top: 2px solid var(--fg);
+  }
+  .manga nav button[aria-current]::before {
+    height: 5px;
+    top: -2px;
+    clip-path: var(--stroke);
+  }
+  .classic .quick-actions .add {
+    border-radius: 50%;
+  }
+}
+
+nav button svg path:first-child {
+  opacity: 0.12;
+}
+nav button[aria-current] svg path:first-child {
+  opacity: 0.72;
+}
+.manga nav button svg {
+  transform: skew(-6deg);
+  stroke-width: 2;
+}
+@media (max-width: 740px) {
+  nav button svg {
+    width: 24px;
+    height: 24px;
   }
 }

@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import type { Report } from "./schema";
 import type { Controls } from "./controls";
 
-export function usePayments(report: Report | undefined, enabled: boolean) {
+export function usePayments(
+  report: Report | undefined,
+  enabled: boolean,
+  icon: string,
+) {
   const due = (report?.upcoming ?? []).filter((v) => v.days <= 3);
   const today = report?.server_date;
   const count = due.filter((v) => v.days <= 1).length;
@@ -21,6 +25,7 @@ export function usePayments(report: Report | undefined, enabled: boolean) {
     try {
       const alert = new Notification("Catyq", {
         body: "Проверьте платежи на сегодня и завтра",
+        icon,
         tag: "catyq-payments",
       });
       alert.onclick = () => {
@@ -31,19 +36,21 @@ export function usePayments(report: Report | undefined, enabled: boolean) {
     } catch {
       /* Some mobile browsers only support notifications from service workers. */
     }
-  }, [count, today, enabled]);
+  }, [count, today, enabled, icon]);
 
   return due;
 }
 
 export function PaymentAlerts({
   due,
+  icon,
   controls,
   visit,
   enabled,
   toggle,
 }: {
   due: NonNullable<Report["upcoming"]>;
+  icon: string;
   controls: Controls;
   visit: (id: string, date: string) => void;
   enabled: boolean;
@@ -66,6 +73,7 @@ export function PaymentAlerts({
         if (!due.some((v) => v.days <= 1)) {
           const test = new Notification("Catyq", {
             body: "Напоминания о платежах включены",
+            icon,
             tag: "catyq-start",
           });
           setTimeout(() => test.close(), 3000);

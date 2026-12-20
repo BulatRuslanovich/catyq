@@ -1,3 +1,5 @@
+import { Landscape, weather } from "./Landscape";
+import { WeekAhead } from "./WeekAhead";
 import {
   ArrowRight,
   Banknote,
@@ -35,13 +37,11 @@ type Props = {
   gallery: () => void;
   moods: string[];
   mood: number;
-  src: (k: number, s?: number, t?: number) => string;
   reaction: number | undefined;
   items: Item[];
   event: (i?: Partial<Item>) => void;
   nav: (i: number) => void;
   pending: Item[];
-  item: (i: Item) => React.ReactNode;
   editPlan: (p: Plan, title: string) => void;
   plan: Plan;
   cats: Category[];
@@ -65,13 +65,11 @@ export function Today({
   gallery,
   moods,
   mood,
-  src,
   reaction,
   items,
   event,
   nav,
   pending,
-  item,
   editPlan,
   plan,
   cats,
@@ -81,7 +79,7 @@ export function Today({
   listing,
   controls,
 }: Props) {
-  const { cash, fmt, open, line, row, monthName } = controls;
+  const { cash, fmt, open, line, monthName } = controls;
   const q = d.day_budget;
   const source = d.book.reserve_account;
   const savedBalance = source ? controls.balance(source) : null;
@@ -105,11 +103,41 @@ export function Today({
       /^(salary|advance)(@|$)/.test(i.id) &&
       i.left > 0,
   );
+  const scene = weather(d.server_date, d.hour);
+  const payment = (
+    id: string,
+    name: string,
+    date: string,
+    value: number | undefined,
+    onClick: () => void,
+    detail?: string,
+  ) => (
+    <button className="row payment" key={id + date} onClick={onClick}>
+      {date && (
+        <time dateTime={date}>
+          <span>{Number(date.slice(8))}</span>
+          {fmt(date, { month: "short" }).replace(".", "")}
+        </time>
+      )}
+      <div>
+        <strong>{name}</strong>
+        <small>
+          {detail || (date ? fmt(date, { weekday: "long" }) : "Без даты")}
+        </small>
+      </div>
+      {value != null && (
+        <b className={!hidden && value > 0 ? "incoming" : ""}>
+          {value > 0 && !hidden ? "+" : ""}
+          {cash(value)}
+        </b>
+      )}
+    </button>
+  );
   const showMeter = q && (hidden || q.limit > 0 || q.spent !== 0 || !q.risk);
   return (
     <div className="grid home">
       <section className="overview">
-        <div className="day-card">
+        <div className="day-card" data-time={scene.time}>
           <div
             className={
               "hero " +
@@ -131,7 +159,7 @@ export function Today({
               </span>
               <em
                 style={{
-                  fontSize: `min(var(--headline-max), ${Math.min(30, 165 / headline.length)}cqi)`,
+                  fontSize: `min(var(--headline-max), ${Math.min(37, 185 / headline.length)}cqi)`,
                 }}
               >
                 {headline.endsWith("₽") ? (
@@ -164,7 +192,11 @@ export function Today({
               onClick={gallery}
               aria-label={hidden ? "Маскот" : moods[mood]}
             >
-              <img key={art ? mood : "classic"} alt="" src={src(mood)} />
+              {art ? (
+                <img key={mood} alt="" src={"/m" + mood + ".webp"} />
+              ) : (
+                <Landscape mood={mood} {...scene} />
+              )}
               {!hidden && reaction != null && (
                 <span
                   className={"celebration reaction" + reaction}
@@ -185,6 +217,24 @@ export function Today({
               )}
             </button>
           </div>
+          {!pastMonth && !hidden && q?.risk && (
+            <button className="shortfall notice" onClick={forecast}>
+              <CircleAlert size={20} />
+              <span>
+                <b>
+                  {fmt(q.risk.date)} не хватит {cash(q.risk.amount)}
+                </b>
+                {q.guide > 0 && (
+                  <>
+                    При расходах по {cash(q.guide)} в день.{" "}
+                    {q.limit < q.guide && "Лимит снижен. "}
+                  </>
+                )}
+                Проверить платежи
+              </span>
+              <ChevronRight size={17} />
+            </button>
+          )}
           {currentMonth && (
             <MascotStatus
               d={d}
@@ -196,7 +246,9 @@ export function Today({
           {!pastMonth && q && (
             <>
               <div
-                className="budget-strip"
+                className={
+                  "budget-strip" + (q.balance < 0 && !hidden ? " deficit" : "")
+                }
                 role="group"
                 aria-label="Счета и бюджет"
               >
@@ -204,13 +256,14 @@ export function Today({
                 {line("На накопительных", d.capital, () => open("Счета"))}
                 {line("Резерв на кредит", loanReserve(d.goals), reserveDetails)}
                 {line("Обязательные платежи", q.pending, calc)}
-                {line(
-                  d.salary
-                    ? "Доступно до зарплаты"
-                    : "Доступно до конца месяца",
-                  q.balance,
-                  calc,
-                )}
+                {(hidden || !q.risk || q.balance !== -q.risk.amount) &&
+                  line(
+                    d.salary
+                      ? "Доступно до зарплаты"
+                      : "Доступно до конца месяца",
+                    q.balance,
+                    calc,
+                  )}
               </div>
               {showMeter && (
                 <button className="day-meter" onClick={calc}>
@@ -230,30 +283,9 @@ export function Today({
                   )}
                 </button>
               )}
-              {!hidden && q.risk && (
-                <button className="shortfall notice" onClick={forecast}>
-                  <CircleAlert size={20} />
-                  <span>
-                    <b>
-                      {fmt(q.risk.date)} не хватит {cash(q.risk.amount)}
-                    </b>
-                    {q.guide > 0 && (
-                      <>
-                        При расходах по {cash(q.guide)} в день.{" "}
-                        {q.limit < q.guide && "Лимит снижен. "}
-                      </>
-                    )}
-                    Проверить платежи
-                  </span>
-                  <ChevronRight size={17} />
-                </button>
-              )}
             </>
           )}
         </div>
-        {currentMonth && !d.plan.closed && (
-          <BudgetLinks d={d} controls={controls} />
-        )}
         {!pastMonth && q && (
           <>
             {!hidden &&
@@ -312,6 +344,15 @@ export function Today({
             Весь план <ArrowRight size={15} />
           </button>
         </h2>
+        {currentMonth && !pastMonth && (
+          <WeekAhead
+            today={d.server_date}
+            items={items}
+            events={events}
+            salary={d.salary}
+            onChoose={(date) => visit("", date)}
+          />
+        )}
         <div className="payments">
           {q && !pastMonth ? (
             <>
@@ -319,36 +360,38 @@ export function Today({
                 const local = items.find(
                   (i) => i.id === e.id && e.date.startsWith(d.month),
                 );
-                return local
-                  ? item(local)
-                  : row(
-                      e.id + e.date,
-                      e.amount > 0 ? Banknote : Wallet,
-                      e.name,
-                      fmt(e.date),
-                      e.amount > 0 && !hidden
-                        ? "+" + cash(e.amount)
-                        : cash(e.amount),
-                      () => visit(e.id, e.date),
-                    );
+                return payment(
+                  e.id,
+                  e.name,
+                  e.date,
+                  e.amount,
+                  () => (local ? event(local) : visit(e.id, e.date)),
+                  local?.overdue
+                    ? "Просрочено"
+                    : local?.fact
+                      ? "Оплачено " + cash(local.fact)
+                      : undefined,
+                );
               })}
               {d.salary &&
-                row(
-                  "next-payday",
-                  Banknote,
-                  "Зарплата",
-                  fmt(d.salary),
-                  salary
-                    ? hidden
-                      ? cash(salary.left)
-                      : "+" + cash(salary.left)
-                    : "",
-                  () => visit(salary?.id ?? "", d.salary!),
+                payment("next-payday", "Зарплата", d.salary, salary?.left, () =>
+                  visit(salary?.id ?? "", d.salary!),
                 )}
               {!events.length && !d.salary && <p>Нет предстоящих платежей</p>}
             </>
           ) : (
-            pending.slice(0, 3).map(item)
+            pending
+              .slice(0, 3)
+              .map((i) =>
+                payment(
+                  i.id,
+                  i.name,
+                  i.date ?? "",
+                  -i.left,
+                  () => event(i),
+                  i.overdue ? "Просрочено" : undefined,
+                ),
+              )
           )}
           <button className="outline" onClick={() => event()}>
             <Plus size={19} /> Запланировать
@@ -358,8 +401,10 @@ export function Today({
           <details className="forecast-panel">
             <summary>
               <CalendarDays size={20} />
-              {period}
-              <b>{cash(q.balance)}</b>
+              {d.salary ? "Прогноз до зарплаты" : "Прогноз до конца месяца"}
+              <b>
+                {q.days} {daysLabel(q.days)}
+              </b>
               <ChevronDown size={17} />
             </summary>
             <div>
@@ -479,6 +524,9 @@ export function Today({
           </section>
         </div>
       </div>
+      {currentMonth && !d.plan.closed && (
+        <BudgetLinks d={d} controls={controls} />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 body {
-  font-family: "Onest Variable", Arial, sans-serif;
+  font-family: Onest, Arial, sans-serif;
   font-size: 14px;
 }
 button:disabled.primary {
@@ -39,7 +39,6 @@ h2 {
   padding: 10px 0;
   min-height: 44px;
 }
-.appearance,
 .calendar,
 .columns {
   display: none;
@@ -223,30 +222,4 @@ dialog .history {
   max-width: 580px;
   margin: 16px auto;
   overflow: visible;
-}
-.metrics {
-  border-radius: var(--radius);
-  position: relative;
-  overflow: hidden;
-  padding: 18px 22px;
-  background: var(--soft);
-  isolation: isolate;
-}
-.manga .metrics {
-  border: 2px solid;
-  box-shadow: var(--shadow);
-  background: var(--bg);
-}
-.metrics > div {
-  flex: 1;
-}
-.metrics:has(img) {
-  padding-right: 26%;
-}
-.metrics .panel {
-  width: 24%;
-  border-left: 2px solid;
-}
-.metrics em {
-  font-size: clamp(21px, 2.1vw, 32px);
 }

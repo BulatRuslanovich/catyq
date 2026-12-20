@@ -1,3 +1,5 @@
+import { paymentIcon } from "../categoryIcon";
+import { Landscape, weather } from "../Landscape";
 import { ArrowDownLeft, Check, Route } from "lucide-react";
 import type { Item } from "../schema";
 import type { Actions } from "./actions";
@@ -35,7 +37,6 @@ export function dashboard(model: BudgetState & Actions) {
     submit,
     line,
     artwork,
-    icon,
     row,
     defaultDate,
     card,
@@ -75,9 +76,7 @@ export function dashboard(model: BudgetState & Actions) {
           ? ArrowDownLeft
           : i.route
             ? Route
-            : icon(
-                i.id === "home" || i.id === "net" ? i.id : i.id + " " + i.name,
-              ),
+            : paymentIcon(i.id, i.name),
       i.name,
       fmt(i.date) +
         (missingIncome(i)
@@ -108,10 +107,25 @@ export function dashboard(model: BudgetState & Actions) {
       {line("Накоплено ранее", d.previous_capital)}
     </>
   );
-  const styleSwitch = buttons(
-    { classic: "Классика", manga: "Манга" },
-    style,
-    setStyle,
+  const styleSwitch = (
+    <div className="style-choice" role="group" aria-label="Стиль приложения">
+      <button
+        type="button"
+        aria-pressed={style === "classic"}
+        onClick={() => setStyle("classic")}
+      >
+        <Landscape {...weather(today, d.hour)} mood={0} />
+        Классика
+      </button>
+      <button
+        type="button"
+        aria-pressed={style === "manga"}
+        onClick={() => setStyle("manga")}
+      >
+        <img src="/m0.webp" alt="" />
+        Манга
+      </button>
+    </div>
   );
   const calendar = Array.from(
     { length: new Date(+m.slice(0, 4), +m.slice(5), 0).getDate() },

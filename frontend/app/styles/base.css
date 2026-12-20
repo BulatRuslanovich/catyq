@@ -9,66 +9,138 @@ p {
   margin: 0;
 }
 body {
-  line-height: 1.4;
+  line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
 .classic,
 .manga {
-  --canvas: #f4f6fb;
-  --bg: #fff;
-  --fg: #15233d;
-  --accent: #305dea;
+  --canvas: #fcfdff;
+  --bg: white;
+  --fg: #142b46;
+  --dim: #516880;
+  --accent: #145dba;
   --brand: var(--accent);
-  --dim: #586780;
-  --line: #e3e8f2;
-  --soft: #e9efff;
-  --radius: 15px;
-  --panel: 21px;
+  --line: #dce6ed;
+  --soft: #eaf3fb;
+  --alert: #ab401d;
+  --warning: #fff2e5;
+  --positive: #047464;
+  --sky: #e3f2ff;
+  --radius: 14px;
+  --panel: 24px;
   --weight: 0px;
   --display: normal;
-  --shadow: none;
-  --sky: #dcecff;
-  --alert: #a6451c;
-  --warning: #fff2e5;
+  --head: Nunito, sans-serif;
+  --shadow: 0 12px 34px -12px #163c6529, 0 2px 6px #163c650b;
   background: var(--canvas);
   color: var(--fg);
   min-height: 100dvh;
   overflow-wrap: anywhere;
   letter-spacing: -0.018em;
 }
-.dark {
-  color-scheme: dark;
-  --canvas: #101622;
-  --bg: #1a2334;
-  --fg: #f1f5ff;
-  --dim: #aab8cf;
-  --accent: #9ab7ff;
-  --line: #313e54;
-  --soft: #293a5a;
-  --sky: #202f55;
-  --alert: #ffc291;
-  --warning: #412d27;
+.classic.dark {
+  --canvas: #0e1929;
+  --bg: #16263b;
+  --fg: #f1f7ff;
+  --dim: #aec2da;
+  --accent: #92caff;
+  --line: #2d4159;
+  --soft: #203651;
+  --sky: #1b365a;
+  --shadow: 0 8px 26px #050d1c66;
 }
 .manga {
-  --canvas: #f8f7f3;
+  --canvas: #faf9f5;
   --bg: #fffefa;
-  --fg: #1a1918;
-  --dim: #6e6964;
-  --line: #e7e4dc;
-  --soft: #edeae4;
+  --fg: #171716;
+  --dim: #676460;
   --accent: var(--fg);
-  --brand: #bc3528;
-  --panel: 9px;
-  --radius: 8px;
-  --weight: 1px;
+  --brand: #bc271c;
+  --line: #dbd9d2;
+  --soft: #eeece5;
+  --alert: #b52719;
+  --warning: #ffeae1;
+  --positive: var(--fg);
+  --radius: 4px;
+  --panel: 3px;
+  --weight: 1.5px;
   --display: italic;
+  --head: Oswald, Onest, sans-serif;
+  --shadow: 3px 4px 0 var(--fg);
+  --dots: radial-gradient(currentColor 0.85px, transparent 1.1px) 0 0/4px 4px;
+  --stroke: polygon(
+    0 26%,
+    16% 12%,
+    12% 27%,
+    83% 0,
+    100% 11%,
+    96% 60%,
+    100% 65%,
+    42% 78%,
+    52% 85%,
+    1% 100%,
+    4% 72%
+  );
 }
 .manga.dark {
-  --canvas: #191817;
-  --bg: #252422;
-  --fg: #fbf9f4;
-  --dim: #c1bdb7;
-  --line: #403e39;
-  --soft: #35332f;
-  --brand: #ff8974;
+  --canvas: #181817;
+  --bg: #232321;
+  --fg: #fffdf6;
+  --dim: #c7c4be;
+  --line: #454540;
+  --soft: #33332e;
+  --brand: #ff8878;
+  --alert: #ffab97;
+  --warning: #492824;
+  --shadow: 3px 4px 0 #020202;
+}
+.dark {
+  color-scheme: dark;
+  --positive: #82dbc2;
+}
+.classic.dark {
+  --alert: #ffb791;
+  --warning: #3c2925;
+}
+:where(.classic, .manga) :is(h1, h2, h3) {
+  font-family: var(--head);
+  line-height: 1.2;
+}
+:is(.classic, .manga) :is(h1, h2) button {
+  font-family: Onest, sans-serif;
+  font-style: normal;
+}
+.classic :is(h1, h2, h3) {
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+.manga :is(h1, h2) {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.24;
+}
+.manga h3 {
+  letter-spacing: 0;
+  font-weight: 700;
+  font-size: 19px;
+}
+.classic .logo {
+  font-family: var(--head);
+  font-weight: 900;
+}
+.manga :is(.primary, .square.add) {
+  box-shadow:
+    2px 2px 0 var(--bg),
+    3px 3px 0 var(--fg);
+}
+.manga .primary {
+  font-weight: 800;
+}
+.classic .primary {
+  font-family: var(--head);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.manga :is(.primary, .square.add):is(:active, [data-touching]) {
+  box-shadow: 1px 1px 0 var(--fg);
 }

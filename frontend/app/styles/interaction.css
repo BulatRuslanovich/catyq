@@ -54,10 +54,12 @@ form select {
   border-radius: var(--control-radius);
   outline-offset: 0;
 }
-:is(.switch, .calendar, .week, .steps, .hero) button:focus-visible {
+:is(.switch, .calendar, .week, .week-ahead, .steps, .hero)
+  button:focus-visible {
   outline-offset: -3px;
 }
-:is(.switch, .calendar, .week) button[aria-pressed="true"]:focus-visible {
+:is(.switch, .calendar, .week, .week-ahead)
+  button[aria-pressed="true"]:focus-visible {
   outline-color: var(--bg);
   outline-offset: -4px;
 }
@@ -152,7 +154,7 @@ nav button::after {
     color: var(--brand);
   }
   @container column (max-width: 479px) {
-    .figures:hover .daily-label {
+    .color .figures:hover .daily-label {
       color: var(--brand);
     }
   }
@@ -173,7 +175,7 @@ nav button::after {
   .hero .picture:hover {
     filter: brightness(0.94) contrast(1.06);
   }
-  .shortfall:hover {
+  .home .shortfall:hover {
     background-color: color-mix(in srgb, var(--alert) 9%, var(--warning));
   }
   .home .outline:hover,
@@ -181,7 +183,7 @@ nav button::after {
     background-color: var(--highlight);
   }
   .quick-actions .square:not(.add):hover,
-  :is(.switch, .chips, .calendar, .week)
+  :is(.switch, .chips, .calendar, .week, .week-ahead)
     button:enabled:not([aria-current], [aria-pressed="true"]):hover,
   :is(
     .month-toggle,
@@ -239,7 +241,7 @@ nav button::after {
   ):not(:disabled):is(:active, [data-touching]) {
   --highlight-fill: var(--highlight-down);
 }
-.shortfall:is(:active, [data-touching]) {
+.home .shortfall:is(:active, [data-touching]) {
   background-color: color-mix(in srgb, var(--alert) 16%, var(--warning));
 }
 .home .outline:is(:active, [data-touching]),
@@ -275,7 +277,7 @@ nav button::after {
   .mobile .pair > button,
   .pair a
 ):is(:active, [data-touching]),
-:is(.switch, .chips, .calendar, .week)
+:is(.switch, .chips, .calendar, .week, .week-ahead)
   button:enabled:not([aria-current], [aria-pressed="true"]):is(
     :active,
     [data-touching]
@@ -285,7 +287,7 @@ nav button::after {
 }
 button.primary:enabled:is(:active, [data-touching]),
 .square.add:is(:active, [data-touching]),
-:is(.calendar, .week, .switch, .chips)
+:is(.calendar, .week, .week-ahead, .switch, .chips)
   button[aria-pressed="true"]:is(:active, [data-touching]) {
   background: var(--action-pressed);
 }
@@ -301,4 +303,32 @@ input[type="checkbox"]:enabled:is(:active, [data-touching]),
 }
 .classic.dark .add:is(:active, [data-touching]) {
   background: #203ea2;
+}
+
+@media (hover: hover) {
+  .week-ahead :where([aria-current]):hover {
+    filter: brightness(0.88);
+  }
+}
+.week-ahead button:enabled:is(:active, [data-touching]) {
+  filter: brightness(0.72);
+}
+
+.plan .week button[aria-current]:is(:active, [data-touching]) {
+  filter: brightness(0.7);
+  background-color: var(--pressed);
+  color: var(--fg);
+}
+.ink button.figures:enabled:is(:active, [data-touching]),
+.day-card[data-time="3"] .color .figures:enabled:is(:active, [data-touching]) {
+  color: white;
+  opacity: 0.76;
+}
+.hero .picture:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -6px;
+}
+.hero .picture:focus-visible svg {
+  outline: 2px solid #142b46;
+  outline-offset: -9px;
 }

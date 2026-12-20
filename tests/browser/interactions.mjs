@@ -1,14 +1,22 @@
 export async function checkWidths(page, issues) {
   const widths = [
-    320, 360, 375, 390, 412, 540, 740, 741, 768, 900, 960, 966, 1024, 1100,
-    1120, 1280, 1366, 1440, 1536, 1893, 1920, 2560,
+    320, 345, 360, 366, 375, 390, 405, 406, 412, 540, 740, 741, 768, 900, 901,
+    960, 966, 1024, 1099, 1100, 1120, 1150, 1229, 1230, 1280, 1366, 1440, 1536,
+    1893, 1920, 2560,
   ];
   for (const style of ["classic", "manga"]) {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator("nav button").last().click();
+    if (!(await page.locator(".appearance-panel[open]").count()))
+      await page.locator(".appearance-panel summary").click();
     await page
-      .locator("aside .appearance button")
-      .nth(style === "classic" ? 0 : 1)
+      .locator(".appearance-panel")
+      .getByRole("button", {
+        name: style === "classic" ? "Классика" : "Манга",
+        exact: true,
+      })
       .click();
+    await page.locator("." + style + " .appearance-panel").waitFor();
     for (let tab = 0; tab < 5; tab++) {
       await page.locator("nav button").nth(tab).click();
       await page
@@ -36,6 +44,20 @@ export async function checkWidths(page, issues) {
               );
           }
 
+          const bar = document.querySelector(".topbar");
+          if (bar.scrollWidth > bar.clientWidth + 3) errors.push("toolbar");
+          for (const el of bar.querySelectorAll(
+            ".logo, .month-toggle, nav button",
+          )) {
+            for (const node of el.childNodes) {
+              if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim())
+                continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              if (range.getClientRects().length > 1)
+                errors.push("wrapped " + el.textContent);
+            }
+          }
           const lines = (el) =>
             el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight);
 

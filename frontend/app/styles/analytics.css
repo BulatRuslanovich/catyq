@@ -1,6 +1,6 @@
 .setup-mode {
   color: var(--brand);
-  font-weight: 680;
+  font-weight: 700;
   margin-top: 12px;
 }
 .quick-start .setup-mode {
@@ -49,7 +49,7 @@
 .coverage,
 .plot-caption {
   font-size: 13px;
-  font-weight: 510;
+  font-weight: 500;
   color: var(--dim);
 }
 .periods,
@@ -108,7 +108,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  font-weight: 580;
+  font-weight: 600;
   font-size: 13px;
   color: var(--dim);
 }
@@ -195,6 +195,7 @@
   width: 52px;
 }
 .plot span {
+  white-space: nowrap;
   transform: translateX(-50%);
   top: 100%;
 }
@@ -265,7 +266,7 @@
 .breakdown span {
   flex: 1;
   min-width: 0;
-  font-weight: 640;
+  font-weight: 600;
 }
 .breakdown small {
   display: block;
@@ -396,7 +397,7 @@
 }
 .heatmap button {
   border-radius: var(--radius);
-  font-weight: 650;
+  font-weight: 700;
   min-height: 42px;
 }
 .heatmap button[aria-pressed="true"] {
@@ -427,7 +428,7 @@
   gap: 5px;
   align-items: center;
   color: var(--brand);
-  font-weight: 650;
+  font-weight: 700;
   font-size: 14px;
   padding: 4px 6px;
   border-radius: var(--radius);
@@ -551,4 +552,63 @@
     font-size: 13px;
     padding: 4px 0;
   }
+}
+
+.analytics h3 {
+  font-size: clamp(19px, 4.4cqi, 23px);
+}
+.manga .analytics h3 {
+  font-style: italic;
+  letter-spacing: 0;
+}
+.manga .summary-stats {
+  border-block: 2px solid var(--fg);
+  background: none;
+  border-radius: 0;
+}
+.manga .summary-stats em {
+  color: var(--fg);
+}
+.manga .wealth-summary {
+  background: none;
+  border: 1px solid var(--fg);
+  box-shadow: var(--shadow);
+}
+.manga .analytics {
+  --teal: #276b74;
+  --violet: #716382;
+  --ocean: #537997;
+  --gold: #ab763b;
+}
+.manga.dark .analytics {
+  --teal: #95ded6;
+  --violet: #c3b0ed;
+  --ocean: #98c9ee;
+  --gold: #f3be7d;
+}
+.manga .analytics h3:before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 0.9em;
+  background: var(--brand);
+  margin-right: 10px;
+  transform: skew(-12deg);
+}
+.manga .wealth-chart i,
+.manga .shops i {
+  border-radius: 0;
+}
+.analytics .periods strong {
+  font-family: var(--head);
+  letter-spacing: -0.02em;
+}
+.classic .summary-stats {
+  background: linear-gradient(115deg, var(--sky), var(--soft));
+}
+.summary-stats em {
+  letter-spacing: -0.045em;
+}
+.analytics .coverage {
+  max-width: 70ch;
 }

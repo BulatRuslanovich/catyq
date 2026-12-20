@@ -51,7 +51,6 @@ export function Tabs({ model }: { model: DashboardModel }) {
     defaultDate,
     tx,
     event,
-    src,
     mood,
     gallery,
     nav,
@@ -121,17 +120,14 @@ export function Tabs({ model }: { model: DashboardModel }) {
             visit,
             headline,
             hidden,
-
             gallery,
             moods,
             mood,
-            src,
             reaction,
             items,
             event,
             nav,
             pending,
-            item,
             editPlan,
             plan,
             cats,
@@ -238,7 +234,8 @@ export function Tabs({ model }: { model: DashboardModel }) {
       <div className="mobile">
         <div className="pair">
           <button onClick={openImport}>
-            <Upload size={17} /> Выписка · {importStatus}
+            <Upload size={17} /> {d.last_import && "Выписка · "}
+            {importStatus}
           </button>
         </div>
       </div>

@@ -1,8 +1,44 @@
-import { Search, SlidersHorizontal, BookOpen, Repeat2 } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  BookOpen,
+  CircleAlert,
+  Repeat2,
+  Search,
+  SlidersHorizontal,
+  Undo2,
+} from "lucide-react";
+import { categoryIcon } from "./categoryIcon";
 import type { Report, Row, Account } from "./schema";
 import type { Controls } from "./controls";
 
 const canCategorize = (t: Row) => t.kind === "expense" && !t.parts?.length;
+
+function Category({
+  row,
+  flagged,
+  label,
+}: {
+  row: Row;
+  flagged: boolean;
+  label: string;
+}) {
+  const Mark = flagged
+    ? CircleAlert
+    : row.kind === "income"
+      ? ArrowDownLeft
+      : row.kind === "transfer"
+        ? ArrowLeftRight
+        : row.kind === "refund"
+          ? Undo2
+          : categoryIcon(row.category ?? "");
+  return (
+    <span className={"record-category" + (flagged ? " needs-review" : "")}>
+      <Mark size={16} aria-hidden />
+      {flagged ? "Проверить" : row.category || label}
+    </span>
+  );
+}
 
 type Props = {
   d: Report;
@@ -64,7 +100,7 @@ export function Operations({
   const { cash, artwork, buttons, line, acc, primary, open, fmt } = controls;
   return (
     <>
-      <div className="metrics">
+      <div className="metrics" role="group" aria-label="За месяц">
         {(
           [
             ["Расходы", d.gross],
@@ -84,7 +120,7 @@ export function Operations({
           <Search size={18} />
           <input
             aria-label="Поиск"
-            placeholder="Поиск"
+            placeholder="Поиск операций"
             value={hidden ? "" : search}
             onChange={(e) => {
               filter(e.target.value);
@@ -211,18 +247,22 @@ export function Operations({
               onClick={() => (selecting ? togglePick(t.id) : tx(t))}
             >
               <span>{fmt(t.date, { day: "2-digit", month: "short" })}</span>
-              <strong>{t.name || types[t.kind]}</strong>
-              <span>
-                {review(t) ? "Проверить" : t.category || types[t.kind]}
-              </span>
+              <strong className={review(t) ? "needs-review" : ""}>
+                {t.name || types[t.kind]}
+              </strong>
+              <Category row={t} flagged={review(t)} label={types[t.kind]} />
               <span>{acc(t.account)}</span>
-              <b>
+              <b className={!hidden && t.amount > 0 ? "incoming" : ""}>
                 {t.amount > 0 && !hidden ? "+" : ""}
                 {cash(t.amount)}
               </b>
             </button>
             {!selecting && (
-              <button title="Повторить" onClick={() => tx(t, true)}>
+              <button
+                title="Повторить"
+                aria-label={"Повторить · " + (t.name || types[t.kind])}
+                onClick={() => tx(t, true)}
+              >
                 <Repeat2 />
               </button>
             )}

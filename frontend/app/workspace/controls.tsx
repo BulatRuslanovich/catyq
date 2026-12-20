@@ -1,14 +1,6 @@
-import {
-  Building2,
-  Car,
-  ChevronRight,
-  CircleParking,
-  Fuel,
-  House,
-  ShoppingBasket,
-  Wallet,
-  Wifi,
-} from "lucide-react";
+import { Landscape, weather } from "../Landscape";
+import { BrowserTab } from "./BrowserTab";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import React, { useRef } from "react";
 import type { Draft } from "../models";
 import { rub } from "../money";
@@ -164,35 +156,24 @@ export function useControls(state: Workspace & Editor) {
 
   const artwork = (index: number) =>
     motion !== "hide" &&
-    manga && (
+    (manga ? (
       <img
         className="panel"
         data-scene={index}
         alt=""
         src={"/m" + index + ".webp"}
       />
-    );
-
-  const icon = (name: string) =>
-    name === "Продукты"
-      ? ShoppingBasket
-      : name === "Топливо"
-        ? Fuel
-        : name === "Парковки"
-          ? CircleParking
-          : name === "net" || /интернет|связь/i.test(name)
-            ? Wifi
-            : name === "home"
-              ? Building2
-              : /кредит|loan|поезд|авто/i.test(name)
-                ? Car
-                : /коммун|дом/i.test(name)
-                  ? Building2
-                  : Wallet;
+    ) : (
+      <Landscape
+        className="panel"
+        {...weather(today, typeof data?.hour === "number" ? data.hour : 12)}
+        mood={index === 7 ? undefined : index}
+      />
+    ));
 
   const row = (
     id: string,
-    Icon: typeof House,
+    Icon: LucideIcon,
     name: string,
     sub: string,
     n: number | string | null | undefined,
@@ -247,6 +228,7 @@ export function useControls(state: Workspace & Editor) {
       onPointerCancelCapture={release}
       onLostPointerCapture={release}
     >
+      <BrowserTab workspace={state} />
       {children}
     </div>
   );
@@ -293,7 +275,6 @@ export function useControls(state: Workspace & Editor) {
     submit,
     line,
     artwork,
-    icon,
     row,
     shell,
     fail,

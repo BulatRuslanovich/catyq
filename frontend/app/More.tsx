@@ -1,5 +1,7 @@
 import {
   ChartColumn,
+  CreditCard,
+  PiggyBank,
   Settings,
   SlidersHorizontal,
   Wallet,
@@ -87,7 +89,7 @@ export function More({
 }: Props) {
   const { artwork, buttons, line, row, open, fmt, cash, amount } = controls;
   return (
-    <div className="grid">
+    <div className="grid settings">
       <section>
         <div className="cover slim">
           <h2>Настройки</h2>
@@ -111,6 +113,7 @@ export function More({
           )}
           {line("Галерея реакций", "", gallery)}
         </details>
+        <h2>Бюджет</h2>
         {row("r", ChartColumn, "Отчёты", "", "", () => open("Отчёты"))}
         {row("s", Settings, "Шаблон месяца", "", "", () =>
           editPlan(b.schedules, "Шаблон месяца"),
@@ -125,6 +128,7 @@ export function More({
           }),
         )}
         {line("Сверка месяца", "", () => open("Сверка месяца"))}
+        <h2>История</h2>
         {line(
           undoTitle,
           d.undo ? "" : "Нет изменений",
@@ -150,7 +154,11 @@ export function More({
         {accounts.map((a) =>
           row(
             a.id,
-            Wallet,
+            a.kind === "card"
+              ? CreditCard
+              : a.kind === "saving"
+                ? PiggyBank
+                : Wallet,
             a.name,
             a.checked ? "Сверка · " + fmt(a.checked) : "Нет сверки",
             cash(controls.balance(a.id)),
@@ -179,6 +187,7 @@ export function More({
             </a>
           ))}
         </div>
+        <h2>Сеансы</h2>
         {line("Выйти", "", () => logout())}
         {line("Выйти на всех устройствах", "", () => logout(true))}
       </section>

@@ -1,4 +1,5 @@
-import { ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, ShieldCheck } from "lucide-react";
 import type { Report, Goal } from "./schema";
 import type { Controls } from "./controls";
 
@@ -27,90 +28,145 @@ export function Goals({
   savings,
   controls,
 }: Props) {
-  const { cash, artwork, buttons, fmt, line, open, amount, row, primary } =
-    controls;
+  const { cash, artwork, buttons, fmt, line, open, amount, primary } = controls;
+  const [selected, select] = useState<number>();
+  const last = timeline.length - 1;
+  const index = Math.min(selected ?? last, last);
+  const period = (i: number) =>
+    i > 0 && d.timeline[i - 1]
+      ? controls.monthName(d.timeline[i - 1].month)
+      : "Сейчас";
   return (
-    <div className="grid">
+    <div className="grid goals">
       <section>
         <div className="cover">
           <div>
             Всего накоплено<em>{cash(d.capital)}</em>
-            <small>Через полгода · {cash(d.projection[6])}</small>
+            <small>На накопительных счетах</small>
           </div>
           {artwork(5)}
         </div>
+        <h2>Прогноз накоплений</h2>
         {buttons(
           { "3": "3 мес.", "6": "6 мес.", "12": "Год" },
           range,
-          setRange,
+          (value) => {
+            select(undefined);
+            setRange(value);
+          },
         )}
-        {!hidden && (
-          <svg
-            className="chart"
-            viewBox="0 0 360 148"
-            role="img"
-            aria-label="Прогноз накоплений"
-          >
-            {[20, 55, 90, 120].map((y) => (
-              <path
-                key={y}
-                d={"M10 " + y + "h340"}
-                stroke="currentColor"
-                opacity=".25"
-                strokeDasharray="4"
-              />
-            ))}
-            <polygon
-              points={
-                "10,120 " +
-                points.map((p) => p.join(",")).join(" ") +
-                " 350,120"
-              }
-              fill="currentColor"
-              opacity=".12"
-            />
-            <polyline
-              points={points.map((p) => p.join(",")).join(" ")}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            />
-            {points.map(([x, y], i) => (
-              <g key={i}>
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={4}
-                  fill="var(--bg)"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <title>{cash(timeline[i])}</title>
-                </circle>
-                {(Number(range) < 12 || i % 2 === 0) && (
-                  <text
-                    x={x}
-                    y="140"
-                    fontSize="10"
-                    textAnchor={
-                      i === 0
-                        ? "start"
-                        : i === timeline.length - 1
-                          ? "end"
-                          : "middle"
-                    }
-                    fill="currentColor"
+        {!hidden && last >= 0 && (
+          <div className="projection">
+            <div className="projection-value">
+              <span>{period(index)}</span>
+              <b>{cash(timeline[index])}</b>
+            </div>
+            <div className="projection-plot">
+              <svg
+                className="chart"
+                viewBox="0 0 360 148"
+                role="img"
+                aria-label="Прогноз накоплений"
+              >
+                <defs>
+                  <linearGradient id="capital-fill" x2="0" y2="1">
+                    <stop stopColor="currentColor" stopOpacity=".23" />
+                    <stop
+                      offset="1"
+                      stopColor="currentColor"
+                      stopOpacity=".01"
+                    />
+                  </linearGradient>
+                  <pattern
+                    id="capital-ink"
+                    patternUnits="userSpaceOnUse"
+                    width="4"
+                    height="4"
                   >
-                    {i === 0
-                      ? "Сейчас"
-                      : fmt(d.timeline[i - 1].month + "-01", {
-                          month: "short",
-                        }).slice(0, 3)}
-                  </text>
-                )}
-              </g>
-            ))}
-          </svg>
+                    <circle cx="2" cy="2" fill="currentColor" r=".85" />
+                  </pattern>
+                </defs>
+                {[20, 55, 90, 120].map((y) => (
+                  <path
+                    key={y}
+                    d={"M10 " + y + "h340"}
+                    stroke="currentColor"
+                    opacity=".25"
+                    strokeDasharray="4"
+                  />
+                ))}
+                <polygon
+                  points={
+                    "10,120 " +
+                    points.map((p) => p.join(",")).join(" ") +
+                    " 350,120"
+                  }
+                  className="projection-area"
+                  fill="url(#capital-fill)"
+                />
+                <polyline
+                  points={points.map((p) => p.join(",")).join(" ")}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                />
+                {points.map(([x, y], i) => (
+                  <g key={i}>
+                    {index === i && (
+                      <path
+                        d={"M" + x + " " + y + "V120"}
+                        stroke="var(--brand)"
+                        strokeDasharray="3 2"
+                      />
+                    )}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={index === i ? 5 : 3}
+                      fill={i === index ? "var(--brand)" : "var(--bg)"}
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <title>{cash(timeline[i])}</title>
+                    </circle>
+                    {(Number(range) < 12 || i % 2 === 0) && (
+                      <text
+                        x={x}
+                        y="140"
+                        fontSize="10"
+                        textAnchor={
+                          i === 0
+                            ? "start"
+                            : i === timeline.length - 1
+                              ? "end"
+                              : "middle"
+                        }
+                        fill="var(--dim)"
+                      >
+                        {i === 0
+                          ? "Сейчас"
+                          : fmt(
+                              d.timeline[i - 1]?.month
+                                ? d.timeline[i - 1].month + "-01"
+                                : null,
+                              { month: "short" },
+                            ).slice(0, 3)}
+                      </text>
+                    )}
+                  </g>
+                ))}
+              </svg>
+              <input
+                type="range"
+                min={0}
+                max={last}
+                value={index}
+                aria-label="Месяц прогноза"
+                aria-valuetext={period(index) + ", " + cash(timeline[index])}
+                onChange={(e) => select(Number(e.target.value))}
+              />
+            </div>
+          </div>
         )}
         {line("Прогноз на год", d.projection[12], () =>
           open("Прогноз капитала"),
@@ -130,17 +186,55 @@ export function Goals({
       </section>
       <section>
         <h2>Мои цели</h2>
-        {d.goals.map((g) =>
-          row(
-            g.id,
-            ShieldCheck,
-            g.name,
-            g.amount ? "Из " + cash(g.amount) : "Часть резерва",
-            g.balance,
-            () => goal(g),
-            g.amount ? g.balance / g.amount : undefined,
-          ),
+        {!d.goals.length && (
+          <p className="partial">
+            Добавьте цель и укажите, сколько хотите отложить.
+          </p>
         )}
+        {d.goals.map((g) => {
+          const percent =
+            !hidden && g.amount > 0
+              ? Math.max(
+                  0,
+                  Math.min(100, Math.floor((g.balance * 100) / g.amount)),
+                )
+              : null;
+          return (
+            <button
+              type="button"
+              className="row goal"
+              key={g.id}
+              onClick={() => goal(g)}
+            >
+              {percent != null ? (
+                <span className="completion">
+                  <svg viewBox="0 0 52 52" aria-hidden="true">
+                    <circle cx="26" cy="26" r="23" stroke="var(--line)" />
+                    <circle
+                      cx="26"
+                      cy="26"
+                      r="23"
+                      pathLength="100"
+                      stroke="var(--brand)"
+                      strokeDasharray={percent + " 100"}
+                    />
+                  </svg>
+                  {percent}%
+                </span>
+              ) : (
+                <ShieldCheck />
+              )}
+              <div>
+                <strong>{g.name}</strong>
+                <small>
+                  {g.amount ? "Из " + cash(g.amount) : "Часть резерва"}
+                </small>
+              </div>
+              <b>{cash(g.balance)}</b>
+              <ChevronRight size={16} />
+            </button>
+          );
+        })}
         {d.server_date.startsWith(d.month) &&
           !d.plan.closed &&
           line("Мой резерв", d.reserve, () =>

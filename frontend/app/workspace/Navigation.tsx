@@ -11,7 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { DashboardModel } from "./dashboard";
-import { icons, Logo, titles } from "./labels";
+import { TabMark, Logo, titles } from "./labels";
 import { fmt, monthName, shift } from "../dates";
 
 export function Navigation({ model }: { model: DashboardModel }) {
@@ -27,7 +27,6 @@ export function Navigation({ model }: { model: DashboardModel }) {
     tx,
     nav,
     openImport,
-    styleSwitch,
     currentMonth,
   } = model;
   const { plan } = model;
@@ -40,7 +39,16 @@ export function Navigation({ model }: { model: DashboardModel }) {
           popoverTarget="pick-month"
           aria-label={"Выбрать месяц · " + monthName(m)}
         >
-          {currentMonth ? fmt(m + "-01", { month: "long" }) : monthName(m)}{" "}
+          {currentMonth ? (
+            fmt(m + "-01", { month: "long" })
+          ) : (
+            <>
+              <span className="month-long">{monthName(m)}</span>
+              <span className="month-compact">
+                {m.slice(5) + "." + m.slice(0, 4)}
+              </span>
+            </>
+          )}
           <ChevronDown size={15} />
         </button>
         <div popover="auto" id="pick-month">
@@ -57,24 +65,23 @@ export function Navigation({ model }: { model: DashboardModel }) {
         </div>
         <nav aria-label="Разделы">
           {titles.map((s, i) => {
-            const Icon = icons[i];
             return (
               <button
                 key={i}
                 aria-current={tab === i ? "page" : undefined}
                 onClick={() => nav(i)}
               >
-                <Icon />
+                <TabMark tab={i} />
                 {s}
               </button>
             );
           })}
         </nav>
-        <div className="appearance">{styleSwitch}</div>
         <div className="quick-actions">
           <button
             className="square desktop"
             title="Тема"
+            aria-label={dark ? "Включить светлую тему" : "Включить тёмную тему"}
             onClick={() => paint(dark ? "light" : "dark")}
           >
             {dark ? <Sun /> : <Moon />}
@@ -82,6 +89,7 @@ export function Navigation({ model }: { model: DashboardModel }) {
           <button
             className="square"
             title="Приватность"
+            aria-label={hidden ? "Показать суммы" : "Скрыть суммы"}
             onClick={() => hide(hidden ? "off" : "on")}
           >
             {hidden ? <EyeOff /> : <Eye />}
@@ -90,6 +98,7 @@ export function Navigation({ model }: { model: DashboardModel }) {
             <div className="bankstrip">
               <button
                 className="square bell"
+                title="Уведомления"
                 aria-label={
                   hidden || !alertCount
                     ? "Уведомления"
@@ -105,6 +114,7 @@ export function Navigation({ model }: { model: DashboardModel }) {
           <button
             disabled={plan.closed}
             className="square add"
+            aria-label={plan.closed ? "Месяц закрыт" : "Добавить операцию"}
             title={
               plan.closed
                 ? "Сначала откройте месяц для пересмотра"
@@ -113,7 +123,7 @@ export function Navigation({ model }: { model: DashboardModel }) {
             onClick={() => tx()}
           >
             <Plus />
-            <span className="desktop">Операция</span>
+            <span className="desktop">Добавить операцию</span>
           </button>
         </div>
       </div>
@@ -136,7 +146,7 @@ export function MonthPicker({ model }: { model: DashboardModel }) {
       <button title="Предыдущий месяц" onClick={() => choose(shift(m, -1))}>
         <ChevronLeft />
       </button>
-      <button onClick={() => choose("")}>
+      <button title="Вернуться к текущему месяцу" onClick={() => choose("")}>
         {monthName(m)}
         {plan.closed ? " · закрыт" : ""}
       </button>

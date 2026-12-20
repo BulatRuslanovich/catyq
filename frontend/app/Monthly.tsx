@@ -34,7 +34,10 @@ export function DownloadReport({ month }: { month: string }) {
       <button
         type="button"
         className="pdf-action"
-        aria-label="Скачать отчёт за месяц в PDF"
+        aria-label={
+          state === "busy" ? undefined : "Скачать PDF с отчётом за месяц"
+        }
+        aria-busy={state === "busy"}
         disabled={state === "busy"}
         onClick={download}
       >

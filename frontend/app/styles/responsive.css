@@ -253,34 +253,6 @@
     margin-bottom: 10px;
   }
 }
-@container workspace (max-width: 660px) {
-  .metrics:has(img) {
-    padding-right: 12px;
-  }
-  .metrics img {
-    display: none;
-  }
-  .metrics em {
-    font-size: clamp(16px, 3.5cqi, 21px);
-  }
-}
-@container workspace (max-width: 460px) {
-  .metrics {
-    display: grid;
-    gap: 5px;
-  }
-  .metrics > div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13px;
-    gap: 8px;
-  }
-  .metrics em {
-    margin: 0;
-    text-align: right;
-  }
-}
 .cover:not(:has(.panel)) > div {
   max-width: 100%;
 }

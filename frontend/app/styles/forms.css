@@ -196,7 +196,8 @@ dialog form .pair,
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
-.gallery img {
+.gallery :is(img, svg) {
+  width: 100%;
   display: block;
   aspect-ratio: 1;
   object-fit: cover;
@@ -210,11 +211,11 @@ dialog form .pair,
 .classic form select {
   border-color: color-mix(in srgb, var(--dim) 60%, var(--line));
 }
-.classic form input::placeholder {
+input::placeholder {
   color: var(--dim);
-  opacity: 0.85;
+  opacity: 1;
 }
-.classic .welcome .cover:not(:has(img)) {
+.classic .welcome .cover:not(:has(.panel)) {
   min-height: auto;
   background: none;
   padding: 0;
@@ -395,7 +396,7 @@ dialog form > .line + footer {
   margin-top: 3px;
   color: var(--fg);
   font-size: clamp(17px, 5.6cqi, 25px);
-  font-weight: 760;
+  font-weight: 800;
   letter-spacing: -0.03em;
 }
 .summary-list summary svg:first-child {
@@ -473,7 +474,7 @@ dialog form > .line + footer {
   margin: 8px 0 0;
 }
 .purchase-options small {
-  font-weight: 450;
+  font-weight: 500;
 }
 @container column (max-width: 440px) {
   .summary-body {
@@ -517,4 +518,241 @@ dialog .partial {
 }
 .balance-history > :is(button, p) {
   margin-top: 16px;
+}
+
+/* First run and sign in */
+.welcome {
+  --space: clamp(20px, 4vw, 36px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.classic .welcome {
+  background: linear-gradient(180deg, var(--sky), var(--canvas) 66%);
+}
+.manga .welcome {
+  background:
+    radial-gradient(var(--line) 0.9px, transparent 1px) 0 0/5px 5px,
+    var(--canvas);
+}
+.welcome :is(.setup, .login) {
+  container: welcome / inline-size;
+  border-radius: var(--panel);
+  padding: var(--space);
+}
+.welcome .cover {
+  margin: calc(-1 * var(--space)) calc(-1 * var(--space)) 24px;
+  padding: var(--space);
+  border-radius: var(--panel) var(--panel) 0 0;
+  border: none;
+  box-shadow: none;
+  min-height: clamp(135px, 44cqi, 215px);
+}
+.classic .welcome .cover:not(:has(.panel)) {
+  margin: 0 auto 15px;
+}
+.welcome .cover .logo {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(36px, 13cqi, 60px);
+}
+.welcome .cover .logo::before {
+  width: clamp(24px, 9cqi, 38px);
+}
+.welcome .login {
+  width: min(100%, 480px);
+}
+.login h1 {
+  font-size: clamp(24px, 6cqi, 32px);
+  margin-bottom: 20px;
+}
+.classic .login .primary {
+  border-radius: 24px;
+}
+@media (min-width: 850px) {
+  .welcome .login:has(form, .connection-error):has(.panel) {
+    width: min(940px, 100%);
+    display: grid;
+    grid-template-columns: 1.04fr 1fr;
+    column-gap: var(--space);
+    align-items: center;
+  }
+  .login:has(form, .connection-error) .cover:has(.panel) {
+    margin: calc(-1 * var(--space)) 0 calc(-1 * var(--space))
+      calc(-1 * var(--space));
+    border-radius: var(--panel) 0 0 var(--panel);
+    min-height: 430px;
+    align-self: stretch;
+    align-items: flex-start;
+  }
+  .login:has(form, .connection-error) .cover:has(.panel) .panel {
+    width: 100%;
+    height: 100%;
+    clip-path: none;
+    mask-image: none;
+    object-position: center 25%;
+  }
+  .manga .login .cover:has(.panel)::before {
+    display: none;
+  }
+  .manga .login .cover:has(.panel) .logo {
+    padding: 7px 20px 11px;
+    background: #141414;
+    font-size: 46px;
+    transform: rotate(-5deg) skew(-7deg);
+    align-self: flex-end;
+  }
+  .classic .login .cover:has(.panel) .logo {
+    color: #122e56;
+    font-size: 42px;
+  }
+  .login:has(.panel) form {
+    padding: 18px 12px;
+  }
+}
+.setup .steps button {
+  padding-inline: 6px;
+  line-height: 1.25;
+}
+.setup .steps button[aria-current] {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.setup .quick-start > p {
+  line-height: 1.55;
+}
+/* Shared editing surface */
+dialog::backdrop {
+  background: #07172870;
+  backdrop-filter: blur(5px);
+}
+.manga dialog::backdrop {
+  background:
+    radial-gradient(#0005 0.85px, transparent 1px) 0 0/4px 4px,
+    #17171780;
+  backdrop-filter: blur(2px);
+}
+.classic dialog {
+  border-radius: var(--panel);
+  box-shadow: 0 25px 90px #041d4352;
+}
+dialog header h2 {
+  font-size: clamp(22px, 6vw, 27px);
+  line-height: 1.18;
+}
+dialog header .square {
+  border: none;
+  background: none;
+  border-radius: 50%;
+  color: var(--dim);
+}
+.manga dialog header {
+  border-bottom: 2px solid var(--fg);
+}
+.manga dialog header h2:before {
+  content: "";
+  width: 6px;
+  height: 1.05em;
+  flex: none;
+  background: var(--brand);
+  transform: skew(-12deg);
+}
+dialog :is(label, .category-title),
+.setup label {
+  font-weight: 600;
+  font-size: 14px;
+}
+dialog form .amount {
+  padding: 12px 0 2px;
+}
+dialog form .amount label {
+  margin: 0;
+  color: var(--dim);
+}
+dialog form .amount input:not([type="checkbox"]) {
+  background: none;
+  color: var(--fg);
+  font-size: clamp(32px, 8vw, 42px);
+  line-height: 1.2;
+  padding: 4px 0 8px;
+  letter-spacing: -0.05em;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  border-radius: 0;
+}
+.manga dialog .amount input {
+  font-style: italic;
+}
+dialog form .amount input:not([type="checkbox"]):focus {
+  border-bottom-color: var(--brand);
+  outline: none;
+}
+dialog .amount + small.input-tip {
+  margin: 6px 0 18px;
+  font-size: 13px;
+}
+dialog form > .switch:first-child {
+  margin-bottom: 6px;
+}
+dialog form .chips[role="group"] button {
+  font-weight: 600;
+  padding: 7px 12px;
+}
+.classic .chips button,
+.classic .file-picker span {
+  border-radius: 16px;
+}
+.classic
+  form
+  :is(select, input:not([type="checkbox"], [type="range"], [type="file"])) {
+  border-color: color-mix(in srgb, var(--dim) 42%, var(--line));
+  border-radius: 11px;
+}
+.classic .amount input:not([type="checkbox"]) {
+  border-radius: 0;
+}
+.classic .result,
+.classic .calculation {
+  border-left: 4px solid var(--accent);
+}
+.manga :is(.result, .calculation, .money-math, .reserve-goals, .start-preview) {
+  background: var(--bg);
+  border: 1.5px solid var(--fg);
+  box-shadow: var(--shadow);
+}
+.manga .file-picker span {
+  border: 2px dashed var(--dim);
+  background: var(--soft);
+}
+.gallery > div {
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+.manga .gallery :is(img, svg) {
+  border: 1px solid var(--fg);
+  box-shadow: 2px 2px 0 var(--fg);
+}
+.gallery + button.outline {
+  font-size: 14px;
+}
+@media (max-width: 740px) {
+  .classic dialog {
+    border-radius: var(--panel) var(--panel) 0 0;
+  }
+  dialog form .chips[role="group"] button {
+    padding: 6px 10px;
+    min-height: 42px;
+  }
+  dialog header h2 {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate dialog[open] {
+    animation: present 0.16s ease-out;
+  }
+  @keyframes present {
+    from {
+      opacity: 0.55;
+    }
+  }
 }

@@ -15,7 +15,7 @@ function layoutCase(width, height, style, theme) {
     });
     test("screens and controls", async ({ page }) => {
       const result = await checkLayout(page, style, theme);
-      if (width === 1893) expect(result.cases).toBe(220);
+      if (width === 1893) expect(result.cases).toBe(310);
       if (theme) {
         expect(result.tested).toBeGreaterThan(0);
         expect(result.captures).toBeGreaterThan(0);
@@ -441,7 +441,7 @@ test("monthly report, capital points and a payment across the month boundary", a
   await expect(page.locator(".wealth-summary")).toContainText("97 000 ₽");
   const download = page.waitForEvent("download");
   await page
-    .getByRole("button", { name: "Скачать отчёт за месяц в PDF" })
+    .getByRole("button", { name: "Скачать PDF с отчётом за месяц" })
     .click();
   expect((await download).suggestedFilename()).toBe("catyq-2026-12.pdf");
 });
@@ -467,6 +467,7 @@ test("browser reminders are opt-in, private and deduplicated", async ({
         return Promise.resolve("granted");
       }
       constructor(name, options) {
+        localStorage.setItem("mock-icon", options.icon);
         localStorage.setItem(
           "mock-events",
           (localStorage.getItem("mock-events") || "") + options.body,
@@ -485,6 +486,9 @@ test("browser reminders are opt-in, private and deduplicated", async ({
   await page.getByText("Напоминания в браузере").click();
   const body = "Проверьте платежи на сегодня и завтра";
   await expect.poll(notifications).toBe(body);
+  expect(await page.evaluate(() => localStorage.getItem("mock-icon"))).toBe(
+    "/catyq-manga.png",
+  );
   await loadApp(page, { reload: true });
   await page.locator(".bell").click();
   await expect(page.getByText("Завтра · Кредит")).toBeVisible();
@@ -533,4 +537,170 @@ test("undo shows the latest change and writes only on confirmation", async ({
   expect(writes).toEqual([
     { body: { version: 2, data: {} }, key: expect.any(String) },
   ]);
+});
+
+test("the seven-day agenda opens the selected day across a year boundary", async ({
+  page,
+}) => {
+  const budget = sampleReport();
+  budget.server_date = budget.today = "2026-12-30";
+  budget.salary = "2027-01-03";
+  const planned = { amount: 500000, left: 500000, fact: 0 };
+  budget.items = [
+    {
+      ...planned,
+      id: "salary",
+      name: "Январская зарплата",
+      kind: "income",
+      date: "2027-01-03",
+    },
+    {
+      ...planned,
+      id: "bonus",
+      name: "Премия",
+      kind: "income",
+      date: "2027-01-04",
+    },
+    {
+      ...planned,
+      id: "bill",
+      name: "Оплаченный счёт",
+      kind: "expense",
+      date: "2027-01-01",
+      left: 0,
+      fact: 500000,
+    },
+    { ...planned, id: "trip", name: "Билеты", kind: "expense", date: null },
+  ];
+  await page.route("**/api/v1/**", (route) => {
+    const url = new URL(route.request().url());
+    const month = url.searchParams.get("month") || budget.month;
+    return route.fulfill({ json: { ...budget, month } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadApp(page);
+  const days = page.locator(".week-ahead button");
+  await expect(days).toHaveCount(7);
+  await expect(days.nth(4)).toHaveAccessibleName(/3 января, есть события/);
+  await days.nth(4).click();
+  await expect(page.locator(".agenda h2").first()).toContainText("3 января");
+  await expect(page.getByLabel("День плана")).toHaveValue("2027-01-03");
+  await expect(page.locator(".week button[aria-pressed=true] b")).toHaveText(
+    "3",
+  );
+  const rows = page.locator(".agenda .row");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Январская зарплата");
+  await page.getByRole("button", { name: "Весь месяц", exact: true }).click();
+  await expect(rows).toHaveCount(4);
+});
+
+test("projection supports keyboard navigation and stays hidden in private mode", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  d.projection = Array.from({ length: 13 }, (_, i) => 100000 * (i + 1));
+  d.goals = [{ id: "g", name: "Поездка", balance: 430000, amount: 1000000 }];
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: d }));
+  await loadApp(page);
+  await page.locator("nav button").nth(3).click();
+  const month = page.getByRole("slider", { name: "Месяц прогноза" });
+  await expect(page.locator(".completion")).toHaveText("43%");
+  await expect(page.locator(".projection-value b")).toHaveText("7 000 ₽");
+  await month.press("ArrowLeft");
+  await expect(page.locator(".projection-value b")).toHaveText("6 000 ₽");
+  await page.getByText("3 мес.", { exact: true }).click();
+  await expect(month).toHaveValue("3");
+  await expect(page.locator(".projection-value b")).toHaveText("4 000 ₽");
+  await page.getByTitle("Приватность").click();
+  await expect(month).toHaveCount(0);
+  await expect(page.locator(".completion")).toHaveCount(0);
+  await expect(page.locator(".goals")).not.toContainText("₽");
+});
+
+test("appearance persists, supports mixed artwork, and respects reduced motion", async ({
+  page,
+}) => {
+  const budget = sampleReport();
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: budget }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loadApp(page);
+  const nav = page.locator("nav button");
+  await nav.last().click();
+  await page.locator(".appearance-panel summary").click();
+  await page.getByText("Классика", { exact: true }).click();
+  await page.getByText("Тёмная", { exact: true }).click();
+  await loadApp(page, { reload: true });
+  await expect(page.locator(".classic.dark .picture > svg")).toBeVisible();
+  expect(
+    await page
+      .locator(".picture")
+      .evaluate((el) => el.getAnimations({ subtree: true }).length),
+  ).toBe(0);
+  await page.locator(".picture").click();
+  await expect(page.locator(".gallery svg")).toHaveCount(7);
+  await page.getByLabel("Сезон").selectOption("2");
+  await page.getByLabel("Время").selectOption("3");
+  await page.getByText("Манга", { exact: true }).click();
+  await expect(page.locator(".gallery img")).toHaveCount(7);
+  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await expect(page.locator(".classic.dark .ink img")).toBeVisible();
+  await page.locator(".picture").click();
+  await page.getByText("Как в оформлении сайта").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".classic.dark .picture > svg")).toBeVisible();
+  await nav.last().click();
+  await page.locator(".appearance-panel summary").click();
+  await page.getByText("Скрыть", { exact: true }).click();
+  await nav.first().click();
+  await expect(page.locator(".picture")).toBeHidden();
+  await expect(page.locator(".mascot-status")).toHaveCount(0);
+});
+
+test("browser tabs show the current section and the selected app icon", async ({
+  page,
+}) => {
+  const d = sampleReport();
+  await page.route("**/api/v1/**", (r) => r.fulfill({ json: d }));
+  await loadApp(page);
+  const mark = page.locator('head link[rel="icon"]');
+  const shortcut = page.locator('head link[rel="apple-touch-icon"]');
+  const color = page.locator('head meta[name="theme-color"]');
+  await expect(page.locator("head title")).toHaveCount(1);
+  await expect(page).toHaveTitle("Сегодня · Catyq");
+  await expect(mark).toHaveAttribute("href", "/catyq-manga.svg");
+  await expect(shortcut).toHaveAttribute("href", "/catyq-manga.png");
+  await expect(color).toHaveAttribute("content", "#faf9f5");
+  await page.locator(".square.add").click();
+  await expect(page).toHaveTitle("Операция · Catyq");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveTitle("Сегодня · Catyq");
+  for (const screen of ["Операции", "План", "Цели", "Ещё"]) {
+    await page.locator("nav").getByRole("button", { name: screen }).click();
+    await expect(page).toHaveTitle(screen + " · Catyq");
+  }
+  await page.locator(".appearance-panel summary").click();
+  await page.getByText("Классика", { exact: true }).click();
+  await page.getByText("Тёмная", { exact: true }).click();
+  await expect(mark).toHaveAttribute("href", "/catyq-classic.svg");
+  await expect(shortcut).toHaveAttribute("href", "/catyq-classic.png");
+  await expect(color).toHaveAttribute("content", "#0e1929");
+  for (const style of ["classic", "manga"]) {
+    for (const ext of ["svg", "png"]) {
+      const size = await page.evaluate(
+        async (src) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          return [image.naturalWidth, image.naturalHeight];
+        },
+        "/catyq-" + style + "." + ext,
+      );
+      expect(size).toEqual(ext === "svg" ? [32, 32] : [180, 180]);
+    }
+  }
+  await page.getByText("Отчёты", { exact: true }).click();
+  await expect(page).toHaveTitle("Отчёты · Catyq");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveTitle("Ещё · Catyq");
 });

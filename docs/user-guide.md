@@ -8,6 +8,12 @@ For a quick start, enter the full balance on your main card and, optionally, the
 
 On **Сегодня**, the top card shows how much you can still spend today and the days until payday. Below that, check card and savings balances, the **На кредит** portion of the reserve, unpaid bills and the budget for the period. If no payday is set, the period ends on the last day of the month. Select **Как посчитано** to see all balances and the full reserve used in the calculation.
 
+## Personalize the website
+
+Open **Ещё → Внешний вид** to switch between **Классика** and **Манга**. Each style supports a light and a dark theme. The browser remembers these choices on this device. The tab icon follows the chosen style. Its title identifies the current section without showing financial amounts. Choose **Статично** to stop the mascot animation or **Скрыть** to hide it. Select the mascot on **Сегодня** to preview reactions. You can mix the drawing style with the interface style. **Как в оформлении сайта** restores the matching artwork.
+
+The seven dates on **Сегодня** open the selected day in **План**, even when the week crosses into a new month. A dot marks days with upcoming events. Choose **Весь месяц** to see all entries again, including undated payments. Open the forecast below the list to check the full balance for the period. On **Цели**, drag across the savings chart or use the arrow keys to inspect a month. Hiding amounts also hides the chart and goal percentages.
+
 ## Read the mascot's status
 
 On **Сегодня** in the current month, the label next to the mascot shows its current reaction. When enough spending history is available, the mascot shows which category changed most in rubles. For example, spending 11,800 ₽ on groceries against an average of 10,000 ₽ gives **«Продукты» — на 18% больше обычного**.
@@ -65,7 +71,7 @@ Choose **Подробная настройка** to set a different start date o
 
 ## Reconcile a running budget
 
-Open **Ещё → Счета → Сверить счета и резерв**. Choose the date and fill only the balances that need updating. Check the operations included in each bank balance. Review the difference and the resulting balances before confirming. Reconciliation preserves transaction history. A manual entry on that date normally counts as new. An imported row for that day normally counts as included. Change the selection if needed. Importing an earlier purchase updates the report without spending the money again.
+On the website, open **Ещё → Счета и резерв → Сверить счета и резерв**. Choose the date and fill only the balances that need updating. Check the operations included in each bank balance. Review the difference and the resulting balances before confirming. Reconciliation preserves transaction history. A manual entry on that date normally counts as new. An imported row for that day normally counts as included. Change the selection if needed. Importing an earlier purchase updates the report without spending the money again.
 
 Transfer between your own accounts by choosing **Перевод** and the destination. If both statements have already been imported, link the two sides. The combined balance, reserve and daily allowance stay the same.
 
@@ -89,7 +95,7 @@ On the web, enable **Напоминания в браузере** in the bell me
 
 ## Daily spending
 
-**Осталось на сегодня** shows how much you can still spend today. Tap the amount to review each account, bill, expected deposit and purchase. Expand **На счетах** to see how much is on cards, in savings and in reserve. Expand **До зарплаты** or **До конца месяца** for the forecast and **По дням**. On a phone, tap the month at the top of **Сегодня** to change months or import a statement. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
+**Осталось на сегодня** shows how much you can still spend today. Tap the amount to review each account, bill, expected deposit and purchase. On the website, expand **Прогноз до зарплаты** or **Прогноз до конца месяца** for totals, the reserve and **По дням**. On Android, expand **На счетах** for balances and **До зарплаты** or **До конца месяца** for the forecast. On a phone, tap the month at the top of **Сегодня** to change months or import a statement. Change one payday in the corresponding month's **План**. Change future paydays in **Ещё → Шаблон месяца**.
 
 1. Catyq totals known balances, including savings and cash. It sets aside the global reserve once and deducts unpaid bills through the day before the next salary or advance. Unpaid bills in earlier saved open months also count. **Доступно сейчас** excludes expected income.
 2. The forecast adds other dated receipts, including scholarships. The next salary itself stays out. If a salary is due today or late, confirm its receipt or move it. Overdue income stays out. Without a future payday Catyq temporarily uses the last day of the month.
@@ -114,7 +120,7 @@ Catyq supports the original text PDFs for a monthly statement (**Выписка*
 1. Open **Выписка**, choose the account and attach the file.
 2. Select **Проверить**. Catyq reads the amount in the account currency once and checks credits and debits separately. Review the page, date, time and description in **Строки документа**.
 3. Confirm matches and resolve possible duplicates. An unclassified deposit changes the account balance only if it falls outside the confirmed balance. It counts as budget income once you confirm its type.
-4. Check the date range and account. If the import affects a closed month, preview the changes and explicitly confirm reopening it. Find import history and undo under **Счета**.
+4. Check the date range and account. If the import affects a closed month, preview the changes and explicitly confirm reopening it. On the website, open **Ещё → Данные → История импорта** to review past imports and **Ещё → История → Отменить последнее действие** to undo the most recent change.
 
 ### Monthly statements and overlapping files
 

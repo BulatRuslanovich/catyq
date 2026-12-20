@@ -3,6 +3,7 @@ import type { DashboardModel } from "../dashboard";
 
 type Model = Pick<
   DashboardModel,
+  | "mark"
   | "reminderMode"
   | "toggleReminders"
   | "modal"
@@ -37,6 +38,7 @@ export function PreferencesDialogs({ model }: { model: Model }) {
         <>
           <PaymentAlerts
             due={due}
+            icon={model.mark + ".png"}
             controls={controls}
             visit={visit}
             enabled={reminderMode === "on"}

@@ -126,7 +126,7 @@ try {
       adb("reverse", "--remove", port);
     }
     // The open tab must pick up the mobile change on its own.
-    await expect(page.locator(".upcoming")).toContainText("22 002 ₽", {
+    await expect(page.locator(".budget-strip")).toContainText("22 002 ₽", {
       timeout: 75000,
     });
     expect((await dashboard()).reserve).toBe(8100000);

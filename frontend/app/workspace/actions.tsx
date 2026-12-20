@@ -1,3 +1,5 @@
+import { categoryIcon } from "../categoryIcon";
+import { weather } from "../Landscape";
 import { QueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { repeatTransaction } from "../expense";
@@ -23,7 +25,6 @@ export function createActions(
     plan = d.plan;
   const {
     hidden,
-    art,
     setBank,
     go,
     setMonth,
@@ -50,7 +51,6 @@ export function createActions(
     cash,
     amount,
     input,
-    icon,
     row,
   } = model;
   const currentAmount = rows.find((row) => row.id === f.id)?.amount || 0;
@@ -112,16 +112,9 @@ export function createActions(
       both: r.trip?.both,
     });
 
-  const season = Math.floor((+today.slice(5, 7) % 12) / 3),
-    time =
-      d.hour < 6 || d.hour >= 22 ? 3 : d.hour < 10 ? 0 : d.hour < 18 ? 1 : 2;
-
-  const src = (k: number, s = season, t = time) =>
-    "/" + (art ? "m" + k : "c" + k + s + t) + ".webp";
-
   const mood = hidden || d.stale ? 0 : (reaction ?? d.mood);
 
-  const gallery = () => open("Реакции маскота", { season, time });
+  const gallery = () => open("Реакции маскота", weather(today, d.hour));
 
   const nav = (i: number) => {
     go(i);
@@ -163,7 +156,7 @@ export function createActions(
   const category = (c: Category) =>
     row(
       c.name,
-      icon(c.name),
+      categoryIcon(c.name),
       c.name,
       (c.over ? "Превышение на " + cash(c.over) : "Осталось " + cash(c.left)) +
         " из " +
@@ -263,7 +256,6 @@ export function createActions(
     card,
     tx,
     event,
-    src,
     mood,
     gallery,
     nav,

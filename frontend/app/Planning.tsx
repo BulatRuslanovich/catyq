@@ -49,15 +49,23 @@ export function Planning({
   controls,
 }: Props) {
   const { fmt, cash, artwork, primary, line, open } = controls;
+  const due = pending.filter((i) => i.date && (!day || i.date === day));
+  const undated = day ? [] : pending.filter((i) => !i.date);
+  const scheduled = items.filter(
+    (i) => (!day || i.date === day) && (i.amount || i.fact),
+  );
+  const income = scheduled.filter((i) => i.kind === "income");
+  const completed = scheduled.filter((i) => !i.left && i.kind !== "income");
   return (
     <div className="grid plan">
       <section className="dates">
+        <h2 className="desktop">Календарь</h2>
         <div className="calendar">
           {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((x) => (
             <b key={x}>{x}</b>
           ))}
           {calendar.map(({ date }, i) => {
-            const due = items.filter((x) => x.date === date && x.left);
+            const marked = items.filter((x) => x.date === date && x.left);
             return (
               <button
                 key={date}
@@ -69,14 +77,15 @@ export function Planning({
                       }
                     : undefined
                 }
+                aria-label={fmt(date) + (marked.length ? ", есть события" : "")}
                 className={date === today ? "today" : ""}
                 aria-pressed={day === date}
                 onClick={() => selectDay(day === date ? "" : date)}
               >
                 {i + 1}
                 <small>
-                  {due.length
-                    ? due
+                  {marked.length
+                    ? marked
                         .map((x) => (x.kind === "income" ? "+" : "●"))
                         .slice(0, 3)
                         .join(" ")
@@ -90,12 +99,13 @@ export function Planning({
           {calendar.slice(offset, offset + 7).map((r) => (
             <button
               key={r.date}
-              aria-pressed={(day || today) === r.date}
+              aria-current={today === r.date ? "date" : undefined}
+              aria-pressed={day === r.date}
               onClick={() => setDay(day === r.date ? "" : r.date)}
             >
               {fmt(r.date, { weekday: "short" })}
               <b>{+r.date.slice(8)}</b>
-              {items.some((i) => i.date === r.date) ? "•" : ""}
+              {items.some((i) => i.date === r.date && i.left) && <i />}
             </button>
           ))}
         </div>
@@ -111,10 +121,7 @@ export function Planning({
         </div>
       </section>
       <section className="plan-actions">
-        <p>
-          Здесь укажите будущие платежи. Чтобы отметить оплату, откройте её в
-          плане и выберите «Записать оплату».
-        </p>
+        <h2>Планирование</h2>
         {today.startsWith(d.month) && !plan.closed && (
           <>
             {line("Обязательный платёж", "Добавить", () =>
@@ -158,25 +165,27 @@ export function Planning({
           {day ? fmt(day) : "Предстоит"}
           {day && <button onClick={() => selectDay("")}>Весь месяц</button>}
         </h2>
-        {!pending.some((i) => i.date && (!day || i.date === day)) && (
-          <small>На эти даты нет платежей</small>
+        <label className="date-filter">Перейти к дате{fieldCalendar()}</label>
+        {!due.length &&
+          !income.length &&
+          !completed.length &&
+          !undated.length && (
+            <p className="input-tip">
+              {day ? "На этот день событий нет" : "На этот месяц событий нет"}
+            </p>
+          )}
+        {due.map(item)}
+        {due.length > 0 && (
+          <p className="input-tip">
+            Откройте платёж и выберите «Записать оплату», когда оплатите его.
+          </p>
         )}
-        <div className="mobile">{fieldCalendar()}</div>
-        {pending.filter((i) => i.date && (!day || i.date === day)).map(item)}
-        {pending.some((i) => !i.date) && <h2>Без даты</h2>}
-        {pending.filter((i) => !i.date).map(item)}
-        {items.some((i) => i.kind === "income" && (i.amount || i.fact)) && (
-          <h2>Поступления</h2>
-        )}
-        {items
-          .filter((i) => i.kind === "income" && (i.amount || i.fact))
-          .map(item)}
-        {items.some(
-          (i) => !i.left && i.kind !== "income" && (i.amount || i.fact),
-        ) && <h2>Завершено</h2>}
-        {items
-          .filter((i) => !i.left && i.kind !== "income" && (i.amount || i.fact))
-          .map(item)}
+        {undated.length > 0 && <h2>Без даты</h2>}
+        {undated.map(item)}
+        {income.length > 0 && <h2>Поступления</h2>}
+        {income.map(item)}
+        {completed.length > 0 && <h2>Завершено</h2>}
+        {completed.map(item)}
       </section>
     </div>
   );

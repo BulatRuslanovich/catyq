@@ -1,13 +1,39 @@
-import {
-  ArrowRightLeft,
-  CalendarDays,
-  Ellipsis,
-  House,
-  Target,
-} from "lucide-react";
-
 export const titles = ["Сегодня", "Операции", "План", "Цели", "Ещё"];
-export const icons = [House, ArrowRightLeft, CalendarDays, Target, Ellipsis];
+// A sunrise, receipt, desk calendar, summit flag and grid. The second
+// path fills in when the corresponding section is open.
+const marks = [
+  [
+    "M2 16h20M6 16a6 6 0 0 1 12 0M12 3v3M4 6l2 2m14-2-2 2M2 11l1.5.5M22 11l-1.5.5M6 20h12",
+    "M6 16a6 6 0 0 1 12 0z",
+  ],
+  ["M5 2h14v20l-3-2-4 2-4-2-3 2z M8 8h8m-8 4h4m-4 4h8", "M5 2h14v3H5z"],
+  ["M3 5h18v16H3z M3 9h18M8 3v4m8-4v4M8 14l3 3 5-5", "M3 5h18v4H3z"],
+  [
+    "M2 21l8-10 4 5 3-3 5 8zM10 11V2l10 3-10 3",
+    "M10 2l10 3-10 3z M3 21l7-9-3 9z",
+  ],
+  [
+    "M3 4h7v7H3z M14 4h7v7h-7z M3 15h7v6H3z M14 15h7v6h-7z",
+    "M14 4h7v7h-7z M3 15h7v6H3z",
+  ],
+];
+export function TabMark({ tab }: { tab: number }) {
+  const [outline, detail] = marks[tab];
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <path d={detail} stroke="none" fill="currentColor" />
+      <path d={outline} />
+    </svg>
+  );
+}
 export const moods = [
   "Всё по плану",
   "Экономия за неделю",
@@ -26,31 +52,7 @@ export const types: Record<string, string> = {
 };
 
 export function Logo() {
-  return (
-    <div className="logo">
-      <svg
-        width="26"
-        height="32"
-        viewBox="0 0 26 32"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinejoin="round"
-        aria-hidden
-      >
-        <path d="M5 8V3h14v5l5 7v14H2V15z" fill="currentColor" />
-        <path d="M5 8h14l-4 7H2m13 0v14" stroke="var(--bg)" strokeWidth="1.6" />
-        <path
-          d="M7 21q1.6 2 3.2 0"
-          stroke="var(--bg)"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-        <path d="M5 8V3h14v5l5 7v14H2V15z" />
-      </svg>
-      Catyq
-    </div>
-  );
+  return <div className="logo">Catyq</div>;
 }
 
 export const uid = () => crypto.randomUUID();

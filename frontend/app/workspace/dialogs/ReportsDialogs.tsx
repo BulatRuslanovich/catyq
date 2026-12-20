@@ -1,3 +1,4 @@
+import { Landscape } from "../../Landscape";
 import { Analytics } from "../../Analytics";
 import type { DashboardModel } from "../dashboard";
 import { moods } from "../labels";
@@ -17,7 +18,6 @@ type Model = Pick<
   | "action"
   | "write"
   | "tx"
-  | "src"
   | "nav"
   | "listing"
   | "review"
@@ -44,7 +44,6 @@ export function ReportsDialogs({ model }: { model: Model }) {
     action,
     write,
     tx,
-    src,
     nav,
     listing,
     review,
@@ -148,19 +147,36 @@ export function ReportsDialogs({ model }: { model: Model }) {
             art ? "manga" : "classic",
             draw,
           )}
-          <div className="fields">
-            {select("season", "Сезон", ["Зима", "Весна", "Лето", "Осень"])}
-            {select("time", "Время", ["Утро", "День", "Вечер", "Ночь"])}
-          </div>
+          {!art && (
+            <div className="fields">
+              {select("season", "Сезон", ["Зима", "Весна", "Лето", "Осень"])}
+              {select("time", "Время", ["Утро", "День", "Вечер", "Ночь"])}
+            </div>
+          )}
           <div className="gallery">
             {moods.map((s, i) => (
               <div key={s}>
-                <img alt="" src={src(i, Number(f.season), Number(f.time))} />
+                {art ? (
+                  <img alt="" src={"/m" + i + ".webp"} />
+                ) : (
+                  <Landscape
+                    mood={i}
+                    season={Number(f.season)}
+                    time={Number(f.time)}
+                  />
+                )}
                 {s}
               </div>
             ))}
           </div>
-          {primary("Автоматически", close)}
+          <button
+            className="outline"
+            type="button"
+            onClick={() => draw("auto")}
+          >
+            Как в оформлении сайта
+          </button>
+          {primary("Готово", close)}
         </>
       )}
     </>

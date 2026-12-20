@@ -51,6 +51,7 @@ function useAppearance() {
     draw,
     dark,
     manga,
+    mark: manga ? "/catyq-manga" : "/catyq-classic",
     hidden,
     art,
     setStyle,
@@ -98,6 +99,7 @@ export function useWorkspace() {
   const due = usePayments(
     dash.error ? undefined : report,
     reminderMode === "on",
+    appearance.mark + ".png",
   );
   const alertCount = due.length + (report?.alerts.length ?? 0);
   const [scope, setScope] = useState("all");
