@@ -3,32 +3,43 @@ import React from "react";
 import type { DashboardModel } from "../dashboard";
 import { fmt } from "../../dates";
 
-export function AccountsDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "modal"
+  | "busy"
+  | "preview"
+  | "today"
+  | "accounts"
+  | "previewData"
+  | "action"
+  | "resultLines"
+  | "accountEdit"
+  | "reconcileData"
+  | "controls"
+  | "d"
+  | "b"
+  | "fields"
+>;
+
+export function AccountsDialogs({ model }: { model: Model }) {
   const {
     modal,
-    f,
     busy,
     preview,
     today,
     accounts,
     previewData,
-    put,
-    open,
     action,
-    cash,
-    amount,
-    acc,
-    field,
-    primary,
-    submit,
-    line,
-    row,
     resultLines,
     accountEdit,
     reconcileData,
     controls,
+    d,
+    b,
+    fields,
   } = model;
-  const { d, b } = model;
+  const { open, cash, amount, acc, primary, line, row } = controls;
+  const { f, put, field, submit } = fields;
   return (
     <>
       {" "}

@@ -67,11 +67,15 @@ make layout
 make test-expense
 ```
 
-Keep port 8795 free or set `CATYQ_LAYOUT_PORT` to another free port. Set `CATYQ_LAYOUT_WORKERS` to run multiple independent themes in parallel if the host has enough resources. The default is one worker. Playwright starts a local server, mocks the API and writes screenshots under `output/playwright` when run from the project root.
+Keep port 8795 free or set `CATYQ_LAYOUT_PORT` to another free port. Set `CATYQ_LAYOUT_WORKERS` to run multiple independent themes in parallel if the host has enough resources. The default is one worker. Playwright starts a [loopback Node server](../tests/browser/serve.mjs) that reads the built export once at startup. Run `make web-check` before testing a new build. Each viewport gets its own browser context and test timeout. The [navigation helper](../tests/browser/load.mjs) reports failed Next.js assets separately from expected API failures. Running from the project root writes screenshots under `output/playwright`.
+
+To stress the chart flow without changing the configured timeout or retrying failed tests, run `npx --no-install --prefix frontend playwright test -c frontend/playwright.config.mjs -g "expense chart" --workers=6 --repeat-each=24`.
 
 The separate [browser integration test](../frontend/expense.mjs) interrupts one purchase after commit and a second purchase before the server sees it. The browser should recover the first by looking up its key and replay the second exactly once. The test checks the transaction count and spending total after each purchase.
 
 For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `ANDROID_HOME`. CI builds the instrumentation APK. To run the UI tests, start a test emulator and run `./gradlew connectedDebugAndroidTest` from `android`.
+
+[TabLayoutTest](../android/app/src/androidTest/java/ru/catyq/app/TabLayoutTest.kt) selects all five tabs for each style and theme using the synthetic dashboard. To save PNGs on a disposable emulator with both debug APKs installed, run `adb shell am instrument -w -e class ru.catyq.app.TabLayoutTest -e captureTabs true ru.catyq.app.test/androidx.test.runner.AndroidJUnitRunner`. The app's private `cache/test-tabs` directory holds the captures. Regular runs do not write screenshots.
 
 The [balance workflow](../frontend/balances.mjs) also runs under `make test-expense`. To include the native Android round trip, use a fresh disposable emulator with both debug APKs installed, adb on PATH and `CATYQ_TEST_EMULATOR` set to its serial (for example `emulator-5554`). The test forwards the disposable server to emulator loopback, signs in, compares the totals, changes the reserve on Android and reloads the browser. The ordinary instrumentation suite skips this case without the temporary server arguments.
 

@@ -1,21 +1,41 @@
+import { loadApp } from "../tests/browser/load.mjs";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import checkLayout from "../tests/responsive.mjs";
 
-for (const mode of [
-  "layout",
-  "classic-light",
-  "classic-dark",
-  "manga-light",
-  "manga-dark",
-]) {
-  test(mode, async ({ page }) => {
-    await page.goto("about:blank#" + mode);
-    const { cases, counts } = await checkLayout(page);
-    if (mode === "layout") expect(cases).toBe(220);
-    console.log(mode, counts);
+// Each viewport gets its own Playwright context, timeout and failure trace.
+function layoutCase(width, height, style, theme) {
+  const name = theme ? style + "-" + theme : "layout " + style;
+  test.describe(name + " " + width, () => {
+    test.use({
+      viewport: { width, height },
+      hasTouch: width < 741,
+      isMobile: width < 741,
+      reducedMotion: "reduce",
+    });
+    test("screens and controls", async ({ page }) => {
+      const result = await checkLayout(page, style, theme);
+      if (width === 1893) expect(result.cases).toBe(220);
+      if (theme) {
+        expect(result.tested).toBeGreaterThan(0);
+        expect(result.captures).toBeGreaterThan(0);
+      }
+    });
   });
 }
+
+for (const style of ["classic", "manga"]) {
+  for (const theme of ["light", "dark"]) {
+    layoutCase(1536, 920, style, theme);
+    layoutCase(360, 800, style, theme);
+  }
+}
+
+layoutCase(360, 800, "classic");
+layoutCase(1893, 942, "classic");
+layoutCase(320, 680, "manga");
+layoutCase(390, 844, "manga");
+layoutCase(1366, 768, "manga");
 
 test("incompatible dashboard, connection loss and recovery", async ({
   page,
@@ -33,7 +53,7 @@ test("incompatible dashboard, connection loss and recovery", async ({
     if (state === "old") delete json.day_budget;
     return route.fulfill({ json });
   });
-  await page.goto("/");
+  await loadApp(page);
   const retry = page.getByRole("button", { name: "Повторить" });
   const alert = page.getByRole("main").getByRole("alert");
   await expect(alert).toContainText("Не удалось прочитать данные бюджета");
@@ -76,7 +96,7 @@ test("one expense after a lost response", async ({ page }) => {
     }
     return route.fulfill({ json: {} });
   });
-  await page.goto("/");
+  await loadApp(page);
   await page.locator(".square.add").click({ timeout: 10000 });
   const form = page.getByRole("dialog");
   await form.getByLabel("Сумма ₽", { exact: true }).fill("35,42");
@@ -118,7 +138,7 @@ test("today keeps six amounts visible across widths and respects privacy", async
   });
   await page.route("**/api/v1/**", (route) => route.fulfill({ json: budget }));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await loadApp(page);
   const overview = page.locator(".day-card");
   await expect(overview.locator(".daily-caption")).toHaveText(
     "До зарплаты 14 дней",
@@ -167,7 +187,7 @@ test("closed month keeps its balances when another account is added", async ({
   d.server_date = "2027-01-03";
   d.book.accounts.unshift({ id: "new", name: "Новый счёт", kind: "cash" });
   await page.route("**/api/v1/**", (route) => route.fulfill({ json: d }));
-  await page.goto("/");
+  await loadApp(page);
   await page.locator("nav button").last().click();
   await expect(page.getByRole("button", { name: /Новый счёт/ })).toContainText(
     "Неизвестно",
@@ -189,7 +209,7 @@ test("an older reconciliation preview cannot confirm a changed balance", async (
     if (route.request().url().includes("reconcile/preview")) await delayed;
     await route.fulfill({ json: d });
   });
-  await page.goto("/");
+  await loadApp(page);
   await page.locator("nav button").last().click();
   await page.getByText("Сверить счета и резерв").click();
   const field = page.getByLabel("Test ₽");
@@ -214,7 +234,7 @@ test("a failed background refresh keeps the purchase draft usable", async ({
   await page.route("**/api/v1/**", (route) =>
     offline ? route.abort("connectionreset") : route.fulfill({ json: d }),
   );
-  await page.goto("/");
+  await loadApp(page);
   await page.locator(".square.add").click();
   const amount = page.getByLabel("Сумма ₽", { exact: true });
   await amount.fill("123,45");
@@ -237,7 +257,7 @@ test("removing a receipt split saves a single category", async ({ page }) => {
     { amount: 2042, category: "Быт" },
   ];
   await page.route("**/api/v1/**", (route) => route.fulfill({ json: d }));
-  await page.goto("/");
+  await loadApp(page);
   await page.locator("nav button").nth(1).click();
   await page.locator(".record").click();
   await page.getByText("Чек и накопления").click();
@@ -257,7 +277,7 @@ test("an expired session clears the report even if the next request fails", asyn
     if (state === "expired") return route.fulfill({ status: 401, json: {} });
     return route.fulfill({ json: sampleReport() });
   });
-  await page.goto("/");
+  await loadApp(page);
   await page.locator(".square.add").click();
   await page.getByLabel("Сумма ₽", { exact: true }).fill("123,45");
   state = "expired";
@@ -281,7 +301,7 @@ test("inclusion in the reconciled balance is specific to the date and account", 
   const d = sampleReport();
   d.book.accounts[0].checked = d.server_date;
   await page.route("**/api/v1/**", (route) => route.fulfill({ json: d }));
-  await page.goto("/");
+  await loadApp(page);
   await page.locator(".square.add").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Сумма ₽", { exact: true }).fill("1");
@@ -313,7 +333,7 @@ test("quick start requires one balance and previews before creating", async ({
     }
     return route.fulfill({ json: created ? sampleReport() : setup });
   });
-  await page.goto("/");
+  await loadApp(page);
   await page.getByLabel("Основная карта ₽").fill("1200,50");
   await page.getByText("Подробная настройка").click();
   await expect(page.getByLabel("Основная карта ₽")).toHaveValue("1200,50");
@@ -360,7 +380,7 @@ test("expense chart compares days and shows refunds, empty months and privacy", 
     });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await loadApp(page);
   await page.locator("nav button").last().click();
   await page.getByTitle("Приватность").click();
   await page.getByText("Отчёты", { exact: true }).click();
@@ -406,7 +426,7 @@ test("monthly report, capital points and a payment across the month boundary", a
     return r.fulfill({ json: url.includes("/comparison?") ? sample : d });
   });
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
+  await loadApp(page);
   await page.locator(".bell").click();
   await expect(page.getByText("Завтра · Кредит")).toBeVisible();
   await expect(page.getByText("Платёж позже")).toHaveCount(0);
@@ -459,13 +479,13 @@ test("browser reminders are opt-in, private and deduplicated", async ({
   const notifications = () =>
     page.evaluate(() => localStorage.getItem("mock-events"));
 
-  await page.goto("/");
+  await loadApp(page);
   await page.locator(".bell").click();
   expect(await notifications()).toBe(null);
   await page.getByText("Напоминания в браузере").click();
   const body = "Проверьте платежи на сегодня и завтра";
   await expect.poll(notifications).toBe(body);
-  await page.reload();
+  await loadApp(page, { reload: true });
   await page.locator(".bell").click();
   await expect(page.getByText("Завтра · Кредит")).toBeVisible();
   expect(await notifications()).toBe(body);
@@ -495,7 +515,7 @@ test("undo shows the latest change and writes only on confirmation", async ({
     }
     return route.fulfill({ json: {} });
   });
-  await page.goto("/");
+  await loadApp(page);
   await page.locator("nav button").last().click();
   const undo = page.getByRole("button", {
     name: /Отменить последнее действие/,

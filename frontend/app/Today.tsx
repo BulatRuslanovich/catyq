@@ -11,7 +11,7 @@ import {
   ShoppingBasket,
   Wallet,
 } from "lucide-react";
-import { BudgetLinks } from "./BudgetBasics";
+import { BudgetLinks } from "./BudgetLinks";
 import type { Controls } from "./controls";
 import { MascotStatus } from "./MascotStatus";
 import { loanReserve } from "./money";

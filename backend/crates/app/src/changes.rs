@@ -57,26 +57,10 @@ pub async fn execute(
         ))?)
         .into_response());
     }
-    if get && let Some(job) = path.strip_prefix("imports/") {
-        return Ok(Json(imports::status(&pool, job).await?).into_response());
-    }
-    if get && let Some(key) = path.strip_prefix("requests/") {
-        let version: Option<i64> = sqlx::query_scalar("select version from audit where key=$1")
-            .bind(key)
-            .fetch_optional(&pool)
-            .await?;
-        return Ok(Json(RequestStatus { version }).into_response());
-    }
-    if path == "history/balances" && get {
-        return Ok(Json(balance_history::list(&pool, &q).await?).into_response());
-    }
-    if path == "history" && get {
-        return Ok(Json(history::list(&pool, &q).await?).into_response());
+    if get {
+        return request::read(pool, &path, &q).await;
     }
 
-    if get {
-        return dashboard::read(pool, &path, &q).await;
-    }
     let preview = request::is_preview(&path);
     let mut db = pool.begin().await?;
     let (version, mut b, timer) = persistence::load(&mut db).await?;
@@ -116,11 +100,7 @@ pub async fn execute(
     }
 
     let key = hdr(&h, "idempotency-key");
-    let mut hasher = Sha256::new();
-    hasher.update(path.as_bytes());
-    hasher.update(q.get("month").map_or("", String::as_str).as_bytes());
-    hasher.update(&body);
-    let digest = format!("{:x}", hasher.finalize());
+    let digest = request::digest(&path, q.get("month"), &body);
 
     if let Some(receipt) = request::replay(&mut db, &path, key, &digest).await? {
         return Ok(Json(receipt).into_response());
@@ -145,26 +125,11 @@ pub async fn execute(
     if data.is_object() && value(&data, "id").is_empty() {
         data["id"] = json!(parts.get(1).map(|s| s.to_string()).unwrap_or_else(id))
     }
-    macro_rules! upsert {
-        ($list:expr,$ty:ty) => {{
-            let record: $ty = from_value(data)?;
-            if method == Method::PATCH && parts.get(1).copied() != Some(record.id.as_str()) {
-                return Err(CONFLICT);
-            }
-            let existing = $list.iter().position(|a| a.id == record.id);
-            if method == Method::PATCH && existing.is_none() {
-                return Err("Запись не найдена".into());
-            }
-            if let Some(idx) = existing {
-                if method == Method::POST && !preview {
-                    return Err(CONFLICT);
-                }
-                $list[idx] = record
-            } else {
-                $list.push(record)
-            }
-        }};
-    }
+    let update = request::Update {
+        method: &method,
+        id: parts.get(1).copied(),
+        preview,
+    };
     let reversible = !preview && path != "undo" && !old.accounts.is_empty();
     if reversible {
         undo::capture(&mut db, &parts).await?;
@@ -211,63 +176,23 @@ pub async fn execute(
         }
         ["rules", "apply"] => history::apply_rules(&mut b, &data["ids"])?,
         ["categories"] => {
-            let ids = data["ids"].as_array().ok_or("Выберите операции")?;
-            let category = value(&data, "category");
-            if category.trim().is_empty() {
-                return Err("Укажите категорию".into());
-            }
-            for t in &mut b.tx {
-                if ids.iter().any(|k| k == &t.id) {
-                    if t.kind != "expense" || !t.parts.is_empty() {
-                        return Err("Разделённые чеки изменяйте отдельно".into());
-                    }
-                    t.category = category.into();
-                    t.manual = true;
-                }
-            }
+            transactions::set_category(&mut b, &data)?;
         }
         ["accounts"] | ["accounts", _] => {
-            // Metadata edits by older clients must not erase the reconciliation history.
-            if let Some(existing) = b.accounts.iter().find(|a| a.id == value(&data, "id")) {
-                data["checks"] = json!(existing.checks);
-                if !existing.checks.is_empty() {
-                    data["bank_balance"] = json!(existing.bank_balance);
-                    data["checked"] = json!(existing.checked);
-                }
-            } else {
-                data["checks"] = json!({});
-                if data["current_balance"] == true
-                    && data["date"] == json!(today)
-                    && data["opening"].is_i64()
-                {
-                    let amount = data["opening"].clone();
-                    data["bank_balance"] = amount.clone();
-                    data["checked"] = json!(today);
-                    data["checks"][today.to_string()] =
-                        json!({"amount":amount,"difference":null,"included":{}});
-                }
-            }
-            upsert!(b.accounts, Account)
+            accounts::preserve_history(&b, &mut data, today);
+            update.upsert(&mut b.accounts, from_value(data)?, |row| &row.id)?
         }
-        ["goals"] | ["goals", _] => upsert!(b.goals, Goal),
-        ["rules"] | ["rules", _] => upsert!(b.rules, Rule),
+        ["goals"] | ["goals", _] => {
+            update.upsert(&mut b.goals, from_value(data)?, |row| &row.id)?
+        }
+        ["rules"] | ["rules", _] => {
+            update.upsert(&mut b.rules, from_value(data)?, |row| &row.id)?
+        }
         ["schedules"] | ["schedules", _] => {
             b.schedules = from_value(data)?;
         }
         ["loans"] | ["loans", _] => {
-            b.loan_end = value(&data, "loan_end").into();
-            b.debt = data["debt"].as_i64();
-            b.last_payment = data["last_payment"].as_i64();
-            b.raised = data["raised"] == true;
-            if data["payments"].is_array() {
-                b.loan_payments = from_value(data["payments"].clone())?;
-            }
-            if let Some(last) = b.loan_payments.iter().max_by_key(|p| p.date) {
-                b.loan_end = ym(last.date);
-                b.last_payment = Some(last.amount);
-            }
-            b.validate_extra()?;
-            history::rebuild_loan(&mut b, today)?;
+            planning::update_loan(&mut b, data, today)?;
         }
         ["plans", _] | ["budget", "preview"] => {
             require_open(&p)?;
@@ -292,7 +217,7 @@ pub async fn execute(
             if !data["trip"].is_null() {
                 data["amount"] = json!(from_value::<Trip>(data["trip"].clone())?.cost()?)
             }
-            upsert!(p.items, Item);
+            update.upsert(&mut p.items, from_value(data)?, |row| &row.id)?;
             update_plan = true
         }
         ["plan-items", item, "move"] => {
@@ -300,18 +225,7 @@ pub async fn execute(
         }
         ["plan-items", item, "match"] => {
             require_open(&p)?;
-            let t =
-                b.tx.iter_mut()
-                    .find(|t| t.id == value(&data, "transaction") && ym(t.date) == m)
-                    .ok_or("Операция не найдена")?;
-            if !t.parts.is_empty() || !t.item.is_empty() {
-                return Err("Проверьте существующую привязку".into());
-            }
-            t.item = item.to_string();
-            if t.kind == "unknown" {
-                t.kind = "income".into();
-            }
-            t.final_payment = data["final_payment"] == true;
+            planning::match_transaction(&mut b, &m, item, &data)?;
         }
         ["transfers", "link"] => {
             transactions::link_transfer(&mut b, &data)?;
@@ -359,6 +273,3 @@ pub async fn execute(
     })
     .into_response())
 }
-
-// The form edits what is left in each goal, while the ledger stores the
-// lifetime allocation. Preserve past spending and any target or deadline.

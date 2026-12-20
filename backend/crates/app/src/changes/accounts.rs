@@ -88,6 +88,8 @@ pub(super) fn reconcile(
     Ok(reviews)
 }
 
+// The form edits what is left in each goal, while the ledger stores the
+// lifetime allocation. Preserve past spending and any target or deadline.
 fn allocate_reserve(b: &mut Book, changes: &Value) -> R<()> {
     let rows = changes
         .as_array()
@@ -141,4 +143,27 @@ fn allocate_reserve(b: &mut Book, changes: &Value) -> R<()> {
         );
     }
     Ok(())
+}
+
+pub(super) fn preserve_history(b: &Book, data: &mut Value, today: NaiveDate) {
+    // Metadata edits by older clients must not erase the reconciliation history.
+    if let Some(existing) = b.accounts.iter().find(|a| a.id == value(data, "id")) {
+        data["checks"] = json!(existing.checks);
+        if !existing.checks.is_empty() {
+            data["bank_balance"] = json!(existing.bank_balance);
+            data["checked"] = json!(existing.checked);
+        }
+    } else {
+        data["checks"] = json!({});
+        if data["current_balance"] == true
+            && data["date"] == json!(today)
+            && data["opening"].is_i64()
+        {
+            let amount = data["opening"].clone();
+            data["bank_balance"] = amount.clone();
+            data["checked"] = json!(today);
+            data["checks"][today.to_string()] =
+                json!({"amount":amount,"difference":null,"included":{}});
+        }
+    }
 }

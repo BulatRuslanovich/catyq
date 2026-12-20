@@ -2,7 +2,33 @@ import React from "react";
 import type { DashboardModel } from "../dashboard";
 import { fmt } from "../../dates";
 
-export function CalculationDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "hidden"
+  | "modal"
+  | "today"
+  | "rows"
+  | "accounts"
+  | "cats"
+  | "close"
+  | "tx"
+  | "nav"
+  | "listing"
+  | "editPlan"
+  | "visit"
+  | "accountEdit"
+  | "currentMonth"
+  | "pastMonth"
+  | "q"
+  | "headline"
+  | "partialNotice"
+  | "controls"
+  | "d"
+  | "b"
+  | "plan"
+>;
+
+export function CalculationDialogs({ model }: { model: Model }) {
   const {
     hidden,
     modal,
@@ -10,11 +36,7 @@ export function CalculationDialogs({ model }: { model: DashboardModel }) {
     rows,
     accounts,
     cats,
-    open,
     close,
-    cash,
-    amount,
-    line,
     tx,
     nav,
     listing,
@@ -27,8 +49,11 @@ export function CalculationDialogs({ model }: { model: DashboardModel }) {
     headline,
     partialNotice,
     controls,
+    d,
+    b,
+    plan,
   } = model;
-  const { d, b, plan } = model;
+  const { open, cash, amount, line } = controls;
   return (
     <>
       {" "}

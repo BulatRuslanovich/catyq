@@ -1,158 +1,9 @@
-import {
-  Banknote,
-  CalendarDays,
-  ChevronRight,
-  CircleHelp,
-  PiggyBank,
-} from "lucide-react";
 import type { Controls, Fields } from "./controls";
-import type { Draft, Preview } from "./models";
-import { cents } from "./money";
-import { ReserveGoals } from "./ReserveGoals";
+import type { Preview } from "./models";
 import type { Report, Row } from "./schema";
-
-export const shortcuts = [
-  "Мой резерв",
-  "Ближайшая зарплата",
-  "Новый платёж",
-  "Досрочное погашение",
-  "Расход из резерва",
-];
-
-export function guidedData(modal: string, f: Draft) {
-  if (modal === "Мой резерв") {
-    const reserve = cents(f.reserve);
-    if (reserve < 0) throw Error("Резерв не может быть отрицательным");
-    return {
-      path: "reconcile",
-      data: {
-        reserve,
-        reserve_account: f.account || "",
-        reserve_goals: (f.reserveGoals ?? []).map((g) => ({
-          ...g,
-          name: g.name.trim(),
-          balance: cents(g.balance),
-        })),
-      },
-    };
-  }
-  const path =
-    modal === "Досрочное погашение"
-      ? "loan-payment"
-      : modal === "Расход из резерва"
-        ? "reserve-expense"
-        : "";
-  if (path && f.original)
-    return {
-      path,
-      data: { existing: f.original, undo: !!f.undo, goal: f.goal || "" },
-    };
-  const amount = cents(f.amount);
-  if (amount <= 0) throw Error("Введите сумму больше нуля");
-  if (path)
-    return {
-      path,
-      data: {
-        amount,
-        goal: f.goal || "",
-        name: f.name?.trim(),
-        account: f.account,
-        date: f.date,
-        included: !!f.alreadyIncluded,
-      },
-    };
-  return {
-    path: "events",
-    data: {
-      quick_plan: modal === "Новый платёж" ? "bill" : "salary",
-      name: f.name?.trim(),
-      date: f.date,
-      amount,
-    },
-  };
-}
-
-export function BudgetLinks({
-  d,
-  controls,
-}: {
-  d: Report;
-  controls: Controls;
-}) {
-  const { open, amount } = controls;
-  return (
-    <div className="budget-links">
-      <button type="button" onClick={() => open("Как вести бюджет")}>
-        <CircleHelp size={17} />
-        Как вести бюджет
-        <ChevronRight size={16} />
-      </button>
-      <div>
-        <button
-          type="button"
-          onClick={() =>
-            open("Мой резерв", {
-              account: d.book.reserve_account || "",
-              reserve: amount(d.reserve),
-            })
-          }
-        >
-          <PiggyBank />
-          Резерв
-        </button>
-        <button
-          type="button"
-          onClick={() => open(d.salary ? "Моя зарплата" : "Ближайшая зарплата")}
-        >
-          <Banknote />
-          Зарплата
-        </button>
-        <button type="button" onClick={() => open("Мои платежи")}>
-          <CalendarDays />
-          Платежи
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function Breakdown({ d, controls }: { d: Report; controls: Controls }) {
-  const q = d.day_budget;
-  const { cash, fmt, line } = controls;
-  if (!q) return <p>Сначала укажите полный остаток хотя бы одного счёта.</p>;
-  return (
-    <div className="money-math">
-      <strong>
-        {d.salary ? "До зарплаты " + fmt(d.salary) : "До конца месяца"}
-      </strong>
-      {line("На всех известных счетах", d.total)}
-      {line("Минус резерв", -(d.reserve || 0))}
-      {line("Минус платежи по " + fmt(q.end), -q.pending)}
-      {q.expected !== 0 &&
-        line("Плюс поступления до этой даты", "+" + cash(q.expected))}
-      {line("Остаток на " + q.days + " дн.", q.balance)}
-      <p>
-        {q.spent !== 0 && (
-          <>
-            К остатку прибавили сегодняшние повседневные траты, чтобы получить
-            бюджет на начало дня.{" "}
-          </>
-        )}
-        {cash(q.opening)} ÷ {q.days} = {cash(q.guide)} в день
-        {q.opening < 0 ? " (денег не хватает)" : ""}.
-        {q.limit < q.guide && (
-          <>
-            {" "}
-            Снизили до {cash(q.limit)}, чтобы хватило на ближайшие платежи до
-            поступлений.
-          </>
-        )}
-      </p>
-      {q.spent !== 0 && line("Из лимита уже потрачено", q.spent)}
-      {line("Можно потратить сегодня", q.remaining)}
-    </div>
-  );
-}
+import { Breakdown } from "./BudgetLinks";
+import { shortcuts } from "./budgetRequests";
+import { BudgetShortcutForm } from "./BudgetShortcutForm";
 
 type Props = {
   modal: string;
@@ -179,8 +30,7 @@ export function BudgetBasics({
   loan,
   card,
 }: Props) {
-  const { open, line, cash, fmt, amount, primary, balance } = controls;
-  const { f, field, select, toggle, submit } = fields;
+  const { open, line, fmt, amount, primary } = controls;
   const b = d.book,
     today = d.server_date;
   const savings = b.accounts.filter((a) => a.kind === "saving");
@@ -207,14 +57,6 @@ export function BudgetBasics({
 
   const check = () =>
     open("Сверка счетов", { date: today, reserve: amount(reserve) });
-
-  const nextPay = d.items.find(
-    (i) =>
-      i.kind === "income" &&
-      i.date === d.salary &&
-      i.left > 0 &&
-      /^(salary|advance)(@|$)/.test(i.id),
-  );
 
   const salary = () => open(d.salary ? "Моя зарплата" : "Ближайшая зарплата");
 
@@ -308,7 +150,15 @@ export function BudgetBasics({
         {reserve > 0 && line("Расход из резерва", "", spend)}
       </div>
     );
-  if (modal === "Моя зарплата")
+  if (modal === "Моя зарплата") {
+    const nextPay = d.items.find(
+      (i) =>
+        i.kind === "income" &&
+        i.date === d.salary &&
+        i.left > 0 &&
+        /^(salary|advance)(@|$)/.test(i.id),
+    );
+
     return (
       <div className="basics">
         <p>
@@ -327,6 +177,8 @@ export function BudgetBasics({
         {line("Настроить ежемесячные выплаты", "", plan)}
       </div>
     );
+  }
+
   if (modal === "Мои платежи")
     return (
       <div className="basics">
@@ -364,227 +216,19 @@ export function BudgetBasics({
       </div>
     );
   if (!shortcuts.includes(modal)) return null;
-  const credit = modal === "Досрочное погашение",
-    withdrawal = credit || modal === "Расход из резерва",
-    pay = modal === "Ближайшая зарплата",
-    saving = modal === "Мой резерв";
-  const currentBalance = balance(f.account || "");
-  const q = preview?.day_budget;
-  const existing = d.rows.filter(
-    (t) =>
-      t.kind === "expense" &&
-      !t.item &&
-      !t.parts?.length &&
-      !t.goal &&
-      !t.funded &&
-      !t.from_reserve &&
-      t.date <= today,
-  );
+
   return (
-    <div className="basics">
-      {saving ? (
-        <>
-          <p>
-            Укажите, сколько <b>всего отложено</b>. Это часть денег на счёте,
-            которую мы исключим из повседневных трат.
-          </p>
-          {savings.length
-            ? select("account", "Где лежит резерв", {
-                "": "Без привязки",
-                ...Object.fromEntries(savings.map((a) => [a.id, a.name])),
-              })
-            : line("Добавить накопительный счёт", "", () =>
-                open("Счёт", {
-                  kind: "saving",
-                  current_balance: true,
-                  name: "Накопительный счёт",
-                  date: today,
-                }),
-              )}
-          {f.account &&
-            line("Полный остаток счёта", currentBalance ?? "Не указан", check)}
-          {!preview &&
-            source &&
-            f.account === source &&
-            currentBalance != null &&
-            line("На счёте вне резерва", currentBalance - reserve)}
-          {field("reserve", "Весь резерв ₽", "text", true, "0")}
-          <small>
-            Если было 50 000 ₽ и отложили ещё 5 000 ₽, укажите 55 000 ₽. Резерв
-            сохраняется между месяцами.
-          </small>
-          <ReserveGoals d={d} fields={fields} controls={controls} />
-          {!preview &&
-            reserve > 0 &&
-            !f.reserveGoals &&
-            f.reserve === amount(reserve) &&
-            f.account === source && (
-              <>
-                {line("Расход из резерва", "", spend)}
-                {line("Досрочное погашение", "Из резерва", prepay)}
-              </>
-            )}
-          {!preview && line("Сверить остатки с банком", "", check)}
-        </>
-      ) : withdrawal ? (
-        <>
-          <p>
-            {credit
-              ? "Только для уже списанного досрочного взноса. Обычный платёж останется в плане."
-              : "Для покупки или непредвиденных расходов. Сумма уменьшит резерв и не войдёт в повседневные траты."}
-          </p>
-          {line("В резерве", reserve)}
-          {f.undo ? (
-            <p>
-              Списание останется в операциях как обычный расход. Сумма вернётся
-              в резерв.
-            </p>
-          ) : (
-            <>
-              {!!d.allocated &&
-                select("goal", "Из какой части резерва", {
-                  "": "Без назначения · " + cash(Math.max(0, d.unassigned)),
-                  ...Object.fromEntries(
-                    d.goals
-                      .filter((g) => g.balance > 0)
-                      .map((g) => [g.id, g.name + " · " + cash(g.balance)]),
-                  ),
-                })}
-              {existing.length > 0 &&
-                select("original", "Есть ли списание в операциях?", {
-                  "": "Нет, записать новое",
-                  ...Object.fromEntries(
-                    existing.map((t) => [
-                      t.id,
-                      fmt(t.date) + " · " + t.name + " · " + cash(-t.amount),
-                    ]),
-                  ),
-                })}
-              {f.original ? (
-                <p>Повторного списания со счёта не будет.</p>
-              ) : (
-                <>
-                  {select(
-                    "account",
-                    "С какого счёта списал банк",
-                    Object.fromEntries(b.accounts.map((a) => [a.id, a.name])),
-                  )}
-                  {!credit &&
-                    field(
-                      "name",
-                      "На что потратили",
-                      "text",
-                      true,
-                      "Например, ремонт",
-                    )}
-                  {field(
-                    "amount",
-                    credit ? "Досрочный взнос ₽" : "Сумма расхода ₽",
-                    "text",
-                    true,
-                  )}
-                  {field("date", "Дата списания", "date", true)}
-                  {b.accounts.some(
-                    (a) =>
-                      a.id === f.account &&
-                      a.checked &&
-                      f.date &&
-                      a.checked >= f.date,
-                  ) &&
-                    toggle(
-                      "alreadyIncluded",
-                      "Списание уже вошло в остаток при сверке",
-                    )}
-                </>
-              )}
-            </>
-          )}
-          {credit && (
-            <p>
-              После перерасчёта обновите остаток долга и график в «Цели →
-              Автокредит» по данным банка.
-            </p>
-          )}
-        </>
-      ) : (
-        <>
-          <p>
-            {pay
-              ? "Укажите только ближайшую выплату на руки. Считаем до дня перед зарплатой. Деньги ещё не поступили, поэтому остаток на счёте не изменится."
-              : "Например, квартплата или обычный взнос по кредиту. Сумма заранее исключается из трат, если платёж попадает в расчётный период."}
-          </p>
-          {!pay &&
-            field(
-              "name",
-              "Что нужно оплатить",
-              "text",
-              true,
-              "Например, аренда",
-            )}
-          {field(
-            "amount",
-            pay ? "Сколько придёт ₽" : "Сумма платежа ₽",
-            "text",
-            true,
-          )}
-          {field(
-            "date",
-            pay ? "Когда придёт зарплата" : "Когда оплатить",
-            "date",
-            true,
-          )}
-          <small>
-            Только один раз. Для повторений откройте «Ещё → Шаблон месяца».
-          </small>
-          {pay && !preview && line("Деньги уже пришли", "Доход", income)}
-        </>
-      )}
-      {preview && (
-        <div className="money-math" role="status">
-          <strong>После сохранения</strong>
-          {(saving || withdrawal) && line("В резерве", preview.reserve)}
-          {saving &&
-            f.account &&
-            currentBalance != null &&
-            line(
-              "На счёте вне резерва",
-              currentBalance - (preview.reserve ?? 0),
-            )}
-          {saving &&
-            f.account &&
-            currentBalance != null &&
-            currentBalance < (preview.reserve ?? 0) && (
-              <p>
-                На этом счёте меньше денег, чем в резерве. Проверьте остаток.
-              </p>
-            )}
-          {withdrawal && line("На всех счетах", preview.total)}
-          {q ? (
-            <>
-              {line("Платежи по " + fmt(q.end), q.pending)}
-              {line("Можно потратить сегодня", q.remaining)}
-              <small>
-                Сейчас {cash(d.day_budget?.remaining)}. Расчёт на {q.days} дн.
-              </small>
-            </>
-          ) : (
-            <p>Для лимита укажите остатки на счетах.</p>
-          )}
-        </div>
-      )}
-      {submit(
-        !preview
-          ? "Посмотреть расчёт"
-          : saving
-            ? "Сохранить резерв"
-            : withdrawal
-              ? f.undo
-                ? "Вернуть в резерв"
-                : credit
-                  ? "Подтвердить погашение"
-                  : "Подтвердить расход"
-              : "Добавить в план",
-      )}
-    </div>
+    <BudgetShortcutForm
+      modal={modal}
+      d={d}
+      controls={controls}
+      fields={fields}
+      preview={preview}
+      savings={savings}
+      check={check}
+      prepay={prepay}
+      spend={spend}
+      income={income}
+    />
   );
 }

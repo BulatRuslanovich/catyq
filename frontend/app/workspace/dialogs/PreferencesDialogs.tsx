@@ -1,26 +1,35 @@
 import { PaymentAlerts } from "../../Reminders";
 import type { DashboardModel } from "../dashboard";
 
-export function PreferencesDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "reminderMode"
+  | "toggleReminders"
+  | "modal"
+  | "due"
+  | "prefs"
+  | "accountOptions"
+  | "visit"
+  | "controls"
+  | "d"
+  | "fields"
+>;
+
+export function PreferencesDialogs({ model }: { model: Model }) {
   const {
     reminderMode,
     toggleReminders,
     modal,
-    f,
     due,
     prefs,
-    put,
-    open,
-    field,
-    select,
-    primary,
-    submit,
-    line,
     accountOptions,
     visit,
     controls,
+    d,
+    fields,
   } = model;
-  const { d } = model;
+  const { open, primary, line } = controls;
+  const { f, put, field, select, submit } = fields;
   return (
     <>
       {" "}

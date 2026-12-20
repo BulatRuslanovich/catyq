@@ -238,3 +238,22 @@ pub(super) fn link_transfer(b: &mut Book, data: &Value) -> R<()> {
     }
     Ok(())
 }
+
+pub(super) fn set_category(b: &mut Book, data: &Value) -> R<()> {
+    let ids = data["ids"].as_array().ok_or("Выберите операции")?;
+    let category = value(data, "category");
+    if category.trim().is_empty() {
+        return Err("Укажите категорию".into());
+    }
+    let selected: HashSet<_> = ids.iter().filter_map(Value::as_str).collect();
+    for t in &mut b.tx {
+        if selected.contains(t.id.as_str()) {
+            if t.kind != "expense" || !t.parts.is_empty() {
+                return Err("Разделённые чеки изменяйте отдельно".into());
+            }
+            t.category = category.into();
+            t.manual = true;
+        }
+    }
+    Ok(())
+}

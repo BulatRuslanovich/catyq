@@ -3,12 +3,38 @@ import type { DashboardModel } from "../dashboard";
 import { moods } from "../labels";
 import { fmt, shift } from "../../dates";
 
-export function ReportsDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "draw"
+  | "art"
+  | "modal"
+  | "m"
+  | "rows"
+  | "accounts"
+  | "items"
+  | "setScope"
+  | "close"
+  | "action"
+  | "write"
+  | "tx"
+  | "src"
+  | "nav"
+  | "listing"
+  | "review"
+  | "missingIncome"
+  | "item"
+  | "dayRows"
+  | "controls"
+  | "d"
+  | "plan"
+  | "fields"
+>;
+
+export function ReportsDialogs({ model }: { model: Model }) {
   const {
     draw,
     art,
     modal,
-    f,
     m,
     rows,
     accounts,
@@ -17,12 +43,6 @@ export function ReportsDialogs({ model }: { model: DashboardModel }) {
     close,
     action,
     write,
-    cash,
-    acc,
-    select,
-    buttons,
-    primary,
-    line,
     tx,
     src,
     nav,
@@ -32,8 +52,12 @@ export function ReportsDialogs({ model }: { model: DashboardModel }) {
     item,
     dayRows,
     controls,
+    d,
+    plan,
+    fields,
   } = model;
-  const { d, plan } = model;
+  const { cash, acc, buttons, primary, line } = controls;
+  const { f, select } = fields;
   return (
     <>
       {" "}

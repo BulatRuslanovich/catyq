@@ -2,23 +2,15 @@ import { X } from "lucide-react";
 import type { DashboardModel } from "../dashboard";
 import { monthName } from "../../dates";
 
-export function CapitalDialogs({ model }: { model: DashboardModel }) {
-  const {
-    modal,
-    f,
-    today,
-    put,
-    open,
-    cash,
-    amount,
-    field,
-    select,
-    toggle,
-    submit,
-    line,
-    accountOptions,
-  } = model;
-  const { d, b } = model;
+type Model = Pick<
+  DashboardModel,
+  "modal" | "today" | "accountOptions" | "d" | "b" | "controls" | "fields"
+>;
+
+export function CapitalDialogs({ model }: { model: Model }) {
+  const { modal, today, accountOptions, d, b, controls, fields } = model;
+  const { open, cash, amount, line } = controls;
+  const { f, put, field, select, toggle, submit } = fields;
   return (
     <>
       {" "}

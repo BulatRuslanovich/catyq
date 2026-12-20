@@ -2,10 +2,26 @@ import { ImportForm } from "../../ImportForm";
 import type { DashboardModel } from "../dashboard";
 import { fmt } from "../../dates";
 
-export function ImportsDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "modal"
+  | "busy"
+  | "preview"
+  | "show"
+  | "batch"
+  | "accounts"
+  | "pdfImport"
+  | "action"
+  | "write"
+  | "controls"
+  | "fields"
+  | "d"
+  | "b"
+>;
+
+export function ImportsDialogs({ model }: { model: Model }) {
   const {
     modal,
-    f,
     busy,
     preview,
     show,
@@ -14,14 +30,13 @@ export function ImportsDialogs({ model }: { model: DashboardModel }) {
     pdfImport,
     action,
     write,
-    acc,
-    toggle,
-    primary,
-    line,
     controls,
     fields,
+    d,
+    b,
   } = model;
-  const { d, b } = model;
+  const { acc, primary, line } = controls;
+  const { f, toggle } = fields;
   return (
     <>
       {" "}

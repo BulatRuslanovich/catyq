@@ -4,10 +4,33 @@ import type { DashboardModel } from "../dashboard";
 import { types } from "../labels";
 import { fmt } from "../../dates";
 
-export function EntryDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "modal"
+  | "preview"
+  | "today"
+  | "rows"
+  | "items"
+  | "cats"
+  | "manualCategory"
+  | "setManualCategory"
+  | "recent"
+  | "names"
+  | "action"
+  | "write"
+  | "transferOptions"
+  | "accountOptions"
+  | "missingIncome"
+  | "recordItem"
+  | "currentItem"
+  | "controls"
+  | "fields"
+  | "d"
+>;
+
+export function EntryDialogs({ model }: { model: Model }) {
   const {
     modal,
-    f,
     preview,
     today,
     rows,
@@ -17,17 +40,8 @@ export function EntryDialogs({ model }: { model: DashboardModel }) {
     setManualCategory,
     recent,
     names,
-    put,
     action,
     write,
-    cash,
-    amount,
-    field,
-    select,
-    toggle,
-    primary,
-    submit,
-    line,
     transferOptions,
     accountOptions,
     missingIncome,
@@ -35,8 +49,10 @@ export function EntryDialogs({ model }: { model: DashboardModel }) {
     currentItem,
     controls,
     fields,
+    d,
   } = model;
-  const { d } = model;
+  const { cash, amount, primary, line } = controls;
+  const { f, put, field, select, toggle, submit } = fields;
   return (
     <>
       {" "}

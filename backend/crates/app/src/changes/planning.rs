@@ -115,3 +115,35 @@ pub(super) fn finish_route(b: &mut Book, route: &str, action: &str) -> R<()> {
     }
     Ok(())
 }
+
+pub(super) fn update_loan(b: &mut Book, mut data: Value, today: NaiveDate) -> R<()> {
+    b.loan_end = value(&data, "loan_end").into();
+    b.debt = data["debt"].as_i64();
+    b.last_payment = data["last_payment"].as_i64();
+    b.raised = data["raised"] == true;
+    if data["payments"].is_array() {
+        b.loan_payments = from_value(data["payments"].take())?;
+    }
+    if let Some(last) = b.loan_payments.iter().max_by_key(|p| p.date) {
+        b.loan_end = ym(last.date);
+        b.last_payment = Some(last.amount);
+    }
+    b.validate_extra()?;
+    history::rebuild_loan(b, today)
+}
+
+pub(super) fn match_transaction(b: &mut Book, month: &str, item: &str, data: &Value) -> R<()> {
+    let t =
+        b.tx.iter_mut()
+            .find(|t| t.id == value(data, "transaction") && ym(t.date) == month)
+            .ok_or("Операция не найдена")?;
+    if !t.parts.is_empty() || !t.item.is_empty() {
+        return Err("Проверьте существующую привязку".into());
+    }
+    t.item = item.to_string();
+    if t.kind == "unknown" {
+        t.kind = "income".into();
+    }
+    t.final_payment = data["final_payment"] == true;
+    Ok(())
+}

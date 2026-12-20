@@ -1,28 +1,37 @@
 import type { DashboardModel } from "../dashboard";
 import { fmt, monthName } from "../../dates";
 
-export function ScheduleDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "modal"
+  | "preview"
+  | "show"
+  | "previewData"
+  | "action"
+  | "write"
+  | "accountOptions"
+  | "routeLine"
+  | "b"
+  | "controls"
+  | "fields"
+>;
+
+export function ScheduleDialogs({ model }: { model: Model }) {
   const {
     modal,
-    f,
     preview,
     show,
     previewData,
-    put,
-    open,
     action,
     write,
-    cash,
-    field,
-    select,
-    toggle,
-    primary,
-    submit,
-    line,
     accountOptions,
     routeLine,
+    b,
+    controls,
+    fields,
   } = model;
-  const { b } = model;
+  const { open, cash, primary, line } = controls;
+  const { f, put, field, select, toggle, submit } = fields;
   return (
     <>
       {" "}

@@ -10,7 +10,7 @@ export default defineConfig({
   workers: Number(process.env.CATYQ_LAYOUT_WORKERS || 1),
   fullyParallel: true,
   webServer: {
-    command: `python3 -m http.server ${port} --bind 127.0.0.1 --directory out`,
+    command: `node ../tests/browser/serve.mjs ${port}`,
     url: baseURL,
     reuseExistingServer: false,
   },

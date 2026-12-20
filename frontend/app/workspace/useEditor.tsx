@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useRef } from "react";
-import { shortcuts } from "../BudgetBasics";
+import { shortcuts } from "../budgetRequests";
 import { api, ApiError, saveChange } from "../api";
 import type { Draft, Preview } from "../models";
 import { cents } from "../money";

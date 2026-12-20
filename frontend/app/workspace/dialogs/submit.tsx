@@ -1,4 +1,4 @@
-import { guidedData, shortcuts } from "../../BudgetBasics";
+import { guidedData, shortcuts } from "../../budgetRequests";
 import { undoTitle } from "../../More";
 import { expenseData } from "../../expense";
 import { upload } from "../../imports";

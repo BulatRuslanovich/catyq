@@ -2,9 +2,15 @@ import { BalanceHistory, historyTitle } from "../../BalanceHistory";
 import { UndoDetails, undoTitle } from "../../More";
 import type { DashboardModel } from "../dashboard";
 
-export function HistoryDialogs({ model }: { model: DashboardModel }) {
-  const { modal, f, journal, put, cash, submit, line, controls } = model;
-  const { d } = model;
+type Model = Pick<
+  DashboardModel,
+  "modal" | "journal" | "controls" | "d" | "fields"
+>;
+
+export function HistoryDialogs({ model }: { model: Model }) {
+  const { modal, journal, controls, d, fields } = model;
+  const { cash, line } = controls;
+  const { f, put, submit } = fields;
   const logLabels: Record<string, string> = {
     accounts: "Счёт",
     goals: "Цель",

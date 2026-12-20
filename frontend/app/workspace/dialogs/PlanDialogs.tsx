@@ -1,19 +1,32 @@
 import type { DashboardModel } from "../dashboard";
 
-export function PlanDialogs({ model }: { model: DashboardModel }) {
+type Model = Pick<
+  DashboardModel,
+  | "modal"
+  | "preview"
+  | "planFields"
+  | "resultLines"
+  | "defaultDate"
+  | "b"
+  | "plan"
+  | "controls"
+  | "fields"
+>;
+
+export function PlanDialogs({ model }: { model: Model }) {
   const {
     modal,
     preview,
-    open,
-    amount,
-    field,
-    submit,
-    line,
     planFields,
     resultLines,
     defaultDate,
+    b,
+    plan,
+    controls,
+    fields,
   } = model;
-  const { b, plan } = model;
+  const { open, amount, line } = controls;
+  const { field, submit } = fields;
   return (
     <>
       {" "}
