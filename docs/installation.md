@@ -28,8 +28,8 @@ Choose a password with at least 12 characters. The launcher creates `.env` and s
 For the prebuilt images, extract the matching source archive, load both images and supply the release tag on the first run.
 
 ```bash
-docker load -i Catyq-0.3.0-server.tar.gz
-CATYQ_TAG=0.3.0 ./catyq.sh
+docker load -i Catyq-1.0.0-server.tar.gz
+CATYQ_TAG=1.0.0 ./catyq.sh
 ```
 
 See [operations](operations.md) for a custom port, HTTPS with Caddy, a shared proxy and password reset.

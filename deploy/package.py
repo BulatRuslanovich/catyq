@@ -114,17 +114,19 @@ def bundle():
     check_zip(windows, windows_files)
     package_source()
     tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
-    certs = sp.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
+    signer = tools / ("apksigner.bat" if os.name == "nt" else "apksigner")
+    aapt = tools / ("aapt.exe" if os.name == "nt" else "aapt")
+    certs = sp.check_output([signer, "verify", "--print-certs", apk], text=True)
     fingerprint = os.environ["CATYQ_CERT_SHA256"].replace(":", "").lower()
     require(
         re.fullmatch("[0-9a-f]{64}", fingerprint)
         and "signer #1 certificate sha-256 digest: " + fingerprint in certs.lower(),
         "APK signer mismatch",
     )
-    manifest = sp.check_output([tools / "aapt", "dump", "badging", apk], text=True)
+    manifest = sp.check_output([aapt, "dump", "badging", apk], text=True)
     expected = f"name='ru.catyq.app' versionCode='{code(version)}' versionName='{version}'"
     require(expected in manifest, "APK version or application ID mismatch")
-    with (release / "SHA256SUMS").open("w", encoding="utf-8") as sums:
+    with (release / "SHA256SUMS").open("w", encoding="utf-8", newline="\n") as sums:
         for file in [apk, windows, image, source]:
             with file.open("rb") as stream:
                 sums.write(f"{file_digest(stream, 'sha256').hexdigest()}  {file.name}\n")

@@ -64,11 +64,20 @@ jobs:
           test "$(docker run --rm catyq-backend:$version --version)" = "catyq $version"
           python tests/compose.py "$version"
           docker save "catyq-backend:$version" "catyq-frontend:$version" | gzip > "release/Catyq-$version-server.tar.gz"
-      - name: Sign Android release
+      - name: Build Android and obtain the signed APK
         env:
+          GH_TOKEN: ${{ github.token }}
           KEYSTORE: ${{ secrets.CATYQ_KEYSTORE_BASE64 }}
           CATYQ_KEY_PASSWORD: ${{ secrets.CATYQ_KEY_PASSWORD }}
         run: |
+          if [[ -z "$KEYSTORE" && -z "$CATYQ_KEY_PASSWORD" ]]; then
+            # Offline signing keeps the private key off the runner. The bundle
+            # step verifies the APK against the pinned release certificate.
+            sh android/gradlew -p android :app:testReleaseUnitTest :app:assembleRelease
+            gh release download "$GITHUB_REF_NAME" --dir release --pattern "Catyq-$VERSION.apk"
+            exit 0
+          fi
+          test -n "$KEYSTORE" && test -n "$CATYQ_KEY_PASSWORD" || exit 1
           umask 077
           export CATYQ_KEYSTORE="$RUNNER_TEMP/catyq.jks"
           printf '%s' "$KEYSTORE" | base64 --decode > "$CATYQ_KEYSTORE"
@@ -77,7 +86,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "release/Catyq-$VERSION.apk"
       - name: Verify and package
         env:
-          CATYQ_CERT_SHA256: ${{ vars.CATYQ_CERT_SHA256 }}
+          CATYQ_CERT_SHA256: ${{ vars.CATYQ_CERT_SHA256 || '5a51158439a13bffa1a873c13ebff970bfde9be8bdea71dbe5f545c341a62251' }}
         run: |
           python deploy/package.py bundle --tag "$GITHUB_REF_NAME"
           cd release && sha256sum --check SHA256SUMS
