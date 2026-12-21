@@ -18,7 +18,7 @@ linux = Path(f"{prefix}-linux-x64.zip")
 source = Path(f"{prefix}-source.zip")
 apk = Path(f"{prefix}.apk")
 image = Path(f"{prefix}-server.tar.gz")
-certificate = "b9009e9d903de741fd6571cab9801115ceb0c0d55ef4bb1aa4bfc163f7436323"
+certificate = "5a51158439a13bffa1a873c13ebff970bfde9be8bdea71dbe5f545c341a62251"
 
 
 def require(ok, message):
