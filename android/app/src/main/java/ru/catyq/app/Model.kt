@@ -14,6 +14,7 @@ val Application.settings by preferencesDataStore("display")
 
 class Model(val app: Application) : AndroidViewModel(app) {
     val vault = Vault(app)
+    internal val network = LocalNetworkAccess(app)
     internal val state = MutableStateFlow<DashboardState?>(null)
     internal val batch = MutableStateFlow<ApiContract.Batch?>(null)
     val file = MutableStateFlow<Uri?>(null)
@@ -103,7 +104,8 @@ class Model(val app: Application) : AndroidViewModel(app) {
                 throw cancelled
             } catch (e: Exception) {
                 error.value =
-                    if (e is IllegalArgumentException) e.message ?: "Ошибка ввода"
+                    if (e is IllegalArgumentException || e is LocalNetworkDenied)
+                        e.message ?: "Ошибка ввода"
                     else "Не удалось выполнить запрос. Проверьте сеть и повторите."
             } finally {
                 busy.value = false
@@ -112,9 +114,10 @@ class Model(val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun login(address: String, password: String) = task {
-        val next = address.trim().trimEnd('/')
-        if (url != next) {
+    fun login(address: String, password: String, allowLocalHttp: Boolean = false) = task {
+        val next = ServerAddress.parse(address, allowLocalHttp)
+        network.check(next)
+        if (url != next.base) {
             val uri = file.value
             session.clear()
             file.value = uri
@@ -134,7 +137,7 @@ class Model(val app: Application) : AndroidViewModel(app) {
     fun resume(foreground: Boolean = false) = task {
         if (foreground) ready.value = false
         try {
-            session.restore()
+            session.restore { network.check(it, prompt = !foreground) }
             if (session.signedIn) {
                 refresh()
                 vault.load("import")?.let {

@@ -7,7 +7,7 @@ class SceneArtTest {
     @Test
     fun eachGalleryCombinationUsesItsOriginalAsset() {
         val images = R.drawable::class.java
-        for (mood in moods.indices) {
+        for (mood in 0..7) {
             for (season in 0..3) {
                 for (time in 0..3) {
                     assertEquals(

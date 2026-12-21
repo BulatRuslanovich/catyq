@@ -3,7 +3,6 @@ package ru.catyq.app
 import android.app.Application
 import android.net.Uri
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.json.*
@@ -11,8 +10,10 @@ import org.json.*
 @Serializable data class Tokens(val access: String, val refresh: String)
 
 internal class SessionManager(private val vault: Vault, private val onExpired: () -> Unit) {
-    private val api = Api()
+    private var api: Api? = null
     var url = vault.load("server") ?: ""
+        private set
+
     private var token = ""
 
     val signedIn
@@ -20,25 +21,29 @@ internal class SessionManager(private val vault: Vault, private val onExpired: (
 
     fun clear() {
         token = ""
-        listOf("refresh", "snapshot", "import", "pending", "request").forEach(vault::remove)
+        api = null
+        listOf("refresh", "snapshot", "import", "pending", "request", "local-http")
+            .forEach(vault::remove)
         onExpired()
     }
 
-    suspend fun restore() {
-        if (!signedIn && vault.load("refresh") != null) renew()
+    suspend fun restore(checkAccess: suspend (ServerAddress) -> Unit) {
+        if (!signedIn && vault.load("refresh") == null) return
+        val saved = ServerAddress.parse(url, vault.load("local-http") == url)
+        checkAccess(saved)
+        if (!signedIn) {
+            api = Api(saved)
+            renew()
+        }
     }
 
-    suspend fun login(next: String, password: String) {
-        require(
-            next.startsWith("https://") ||
-                (BuildConfig.DEBUG &&
-                    next.matches(Regex("http://(10[.]0[.]2[.]2|127[.]0[.]0[.]1|localhost):[0-9]+")))
-        ) {
-            "Укажите адрес HTTPS"
-        }
-        url = next
+    suspend fun login(server: ServerAddress, password: String) {
+        api = Api(server)
+        url = server.base
         vault.save("server", url)
-        tokens(call("auth/login", obj("password" to password, "mobile" to true)))
+        val result = call("auth/login", obj("password" to password, "mobile" to true))
+        if (!server.url.isHttps) vault.save("local-http", url)
+        tokens(result)
     }
 
     suspend fun call(
@@ -48,7 +53,7 @@ internal class SessionManager(private val vault: Vault, private val onExpired: (
         retry: Boolean = true,
         mutation: Mutation = Mutation.DEFAULT,
     ): JSONObject {
-        val r = api.request(url, token, path, body, key, mutation)
+        val r = checkNotNull(api).request(token, path, body, key, mutation)
         val data =
             withContext(Dispatchers.IO) {
                 val raw =
@@ -90,11 +95,7 @@ internal class SessionManager(private val vault: Vault, private val onExpired: (
         val path =
             if (format == "pdf") "reports/monthly.pdf?month=$month" else "export?format=$format"
         call("dashboard")
-        val r =
-            api.service.read(
-                "$url/api/v1/$path",
-                mapOf("X-Catyq" to "1", "Authorization" to "Bearer $token"),
-            )
+        val r = checkNotNull(api).request(token, path, null, "", Mutation.DEFAULT)
         require(r.isSuccessful) { "Не удалось выгрузить данные" }
         withContext(Dispatchers.IO) {
             requireNotNull(r.body()) { "Не удалось выгрузить данные" }

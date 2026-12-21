@@ -41,6 +41,7 @@ deploy-check:
 	bash -n catyq.sh
 	$(PYTHON) deploy/package.py version
 	bash -c 'OWNER_HASH=dummy docker compose --profile https --env-file /dev/null -f compose.yaml config --quiet'
+	$(PYTHON) tests/lan.py
 	node --test tests/contract.test.mjs tests/config.test.mjs tests/docs.test.mjs
 
 test-db:

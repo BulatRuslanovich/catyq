@@ -246,7 +246,7 @@ dependencies = [
 
 [[package]]
 name = "catyq-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "argon2",
  "axum",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "catyq-domain"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "serde",
@@ -278,7 +278,7 @@ dependencies = [
 
 [[package]]
 name = "catyq-import"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "calamine",
  "chrono",

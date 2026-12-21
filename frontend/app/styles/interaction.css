@@ -119,14 +119,9 @@ nav button::after {
     inset-block: 6px;
   }
 }
-.home summary::before {
-  --spread: 0px;
-  inset: 4px;
-  border-radius: calc(var(--panel) - 5px);
-}
 .spend button::after {
   --spread: 0px;
-  inset: 0 3px;
+  inset: 0;
 }
 @container column (min-width: 510px) {
   .budget-strip .line::after {
@@ -154,7 +149,7 @@ nav button::after {
     color: var(--brand);
   }
   @container column (max-width: 479px) {
-    .color .figures:hover .daily-label {
+    .day-card:not([data-time="3"]) .color .figures:hover .daily-label {
       color: var(--brand);
     }
   }

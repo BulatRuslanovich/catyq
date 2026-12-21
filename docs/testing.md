@@ -20,13 +20,13 @@ make smoke
 |---|---|
 | `make rust-check` | Formatting, Clippy with warnings treated as errors, and Rust tests |
 | `make web-check` | ESLint, Prettier, TypeScript, Vitest and the static Next.js export under `frontend/out` |
-| `make deploy-check` | Installer syntax, Compose configuration with dummy settings, HTTP test configuration guards, OpenAPI schemas, documentation links and JSON examples |
+| `make deploy-check` | Installer syntax, loopback and LAN Compose configurations, subnet validation, HTTP test configuration guards, OpenAPI schemas, documentation links and JSON examples |
 | `make check` | All three groups above |
 | `make test-db` | Concurrent claim of a single event using in-memory SQLite |
 | `make smoke` | Parser limits, XLSX, CSV, both T-Bank PDF layouts, mismatched totals, conflicts, retries, undo, closing a month and SQLite integrity |
 | `make test-expense` | Chromium with the actual Rust server and a disposable database. Run after building the web app and installing Chromium. |
 | `make benchmark` | A separate 20,000-entry development benchmark. The local debug build differs from the release environment in the [acceptance report](acceptance.md) |
-| `make container-check` | Separate backend and frontend builds, local UI, login, reset, revocation and restart on a disposable volume |
+| `make container-check` | Separate backend and frontend builds, local UI, login, reset, revocation, restart and Nginx LAN allow/deny checks on a disposable volume |
 | `make benchmark-release` | Release builds, SQLite and local HTTPS with 2 CPUs and 3,880 MiB total. Requires Linux cgroup v2 and Compose 2.24.4+ |
 | `make android-check` | JUnit, Android Lint and debug builds of the app and instrumentation APKs |
 | `make layout` | Chromium checks across five tabs, dialogs, screen widths, interaction states and a lost expense response |
@@ -74,6 +74,10 @@ To stress the chart flow without changing the configured timeout or retrying fai
 The separate [browser integration test](../frontend/expense.mjs) interrupts one purchase after commit and a second purchase before the server sees it. The browser should recover the first by looking up its key and replay the second exactly once. The test checks the transaction count and spending total after each purchase.
 
 For Android, use JDK 25, Android SDK 37.0 and the included Gradle wrapper. Set `ANDROID_HOME`. CI builds the instrumentation APK. To run the UI tests, start a test emulator and run `./gradlew connectedDebugAndroidTest` from `android`.
+
+For a physical [LAN check](lan.md), use a disposable budget. Confirm the phone can reach `/health/ready`, then try signing in without HTTP consent and with a public IP. Both attempts should stop before a request is sent. On Android 17+, deny local network access and retry with permission. Check that the same test expense appears once after reopening the app and refreshing a second browser. Sign out and confirm that the HTTP checkbox is clear.
+
+After changing the web landscape or mascot, run `node frontend/android-scenes.mjs` with the same Playwright installation. It renders all seasons, times of day and moods, including the empty landscape for the plan. Commit the generated WebP files in `drawable-nodpi` and the aliases in `values/scenes.xml` together. Android uses the same Onest, Oswald and Nunito typefaces as the web app. Their licenses are in `android/app/src/main/assets`.
 
 [TabLayoutTest](../android/app/src/androidTest/java/ru/catyq/app/TabLayoutTest.kt) selects all five tabs for each style and theme using the synthetic dashboard. To save PNGs on a disposable emulator with both debug APKs installed, run `adb shell am instrument -w -e class ru.catyq.app.TabLayoutTest -e captureTabs true ru.catyq.app.test/androidx.test.runner.AndroidJUnitRunner`. The app's private `cache/test-tabs` directory holds the captures. Regular runs do not write screenshots.
 

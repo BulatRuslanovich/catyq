@@ -168,7 +168,7 @@ export function Today({
               </span>
               <em
                 style={{
-                  fontSize: `min(var(--headline-max), ${Math.min(37, 185 / headline.length)}cqi)`,
+                  fontSize: `min(var(--headline-max), ${Math.min(37, 164 / headline.length)}cqi)`,
                 }}
               >
                 {headline.endsWith("₽") ? (

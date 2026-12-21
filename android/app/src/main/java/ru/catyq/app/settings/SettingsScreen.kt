@@ -1,11 +1,15 @@
 package ru.catyq.app
 
 import android.app.KeyguardManager
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 
@@ -22,18 +26,73 @@ internal fun SettingsScreen(
     val accounts = book.accounts
     val hidden = LocalPrivacy.current
     val manga = LocalManga.current
-    if (manga && !flag("hide")) Pic(R.drawable.m3, null, Modifier.fillMaxWidth().height(70.dp))
-    Section("Стиль приложения")
-    Choices(listOf("Классика", "Манга"), if (manga) "Манга" else "Классика") {
-        vm.setting("classic", it == "Классика")
-        vm.setting("swap", false)
+    val c = MaterialTheme.colorScheme
+    Expandable("Внешний вид") {
+        Section("Стиль приложения")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            for (ink in listOf(false, true)) {
+                val active = manga == ink
+                Column(
+                    Modifier.weight(1f)
+                        .clip(controlShape())
+                        .border(2.dp, if (active) c.secondary else c.outlineVariant, controlShape())
+                        .semantics { selected = active }
+                        .clickable {
+                            vm.setting("classic", !ink)
+                            vm.setting("swap", false)
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Pic(d.scene(ink, 0), null, Modifier.fillMaxWidth().aspectRatio(1.93f))
+                    Text(
+                        if (ink) "Манга" else "Классика",
+                        Modifier.padding(vertical = 8.dp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (active) c.secondary else c.onSurface,
+                    )
+                }
+            }
+        }
+        Section("Тема")
+        Segments(listOf("Светлая", "Тёмная"), if (flag("dark")) "Тёмная" else "Светлая") {
+            vm.setting("dark", it == "Тёмная")
+        }
+        Section("Маскот")
+        Segments(
+            listOf("С движением", "Статично", "Скрыть"),
+            if (flag("hide")) "Скрыть" else if (flag("static")) "Статично" else "С движением",
+        ) {
+            vm.setting("static", it == "Статично")
+            vm.setting("hide", it == "Скрыть")
+        }
+        Line("Галерея реакций") { open("Маскот", obj()) }
     }
-    Line("Тёмная тема", if (flag("dark")) "Вкл" else "Выкл") { vm.setting("dark", !flag("dark")) }
-    Line("Маскот") { open("Маскот", obj()) }
-    Line("Без движения", if (flag("static")) "Да" else "Нет") {
-        vm.setting("static", !flag("static"))
+    Section("Бюджет")
+    Line("Отчёты", icon = R.drawable.chart) { open("Отчёты", obj()) }
+    Line("Шаблон месяца", icon = R.drawable.settings) { open("Шаблон", state.schedules) }
+    Line("Правила", state.book.list("rules").size.toString(), icon = R.drawable.filters) {
+        open("Правила", obj())
     }
-    Line("Скрыть рисунки", if (flag("hide")) "Да" else "Нет") { vm.setting("hide", !flag("hide")) }
+    Line("Сверка месяца") { open("Сверка месяца", state.plan) }
+    Section("История")
+    if (d.undo == null) Line(UNDO, "Нет изменений")
+    else Line(UNDO) { open(UNDO, obj("version" to d.version)) }
+    Line(BALANCE_HISTORY) { open(BALANCE_HISTORY, obj()) }
+    Section("Счета и резерв")
+    Line("Сверить счета и резерв", amount(d.reserve)) { open("Сверка счетов", obj()) }
+    accounts.forEach { account ->
+        val balance = d.balances.orEmpty().find { it.id == account.id }?.balance
+        Line(
+            account.name,
+            if (balance == null) "Неизвестно" else amount(balance),
+            account.checked?.let { "Сверка · " + dateLabel(it) } ?: "Нет сверки",
+            icon = if (account.kind == "saving") R.drawable.savings else R.drawable.wallet,
+        ) {
+            open("Счёт", state.edit("accounts", account.id))
+        }
+    }
+    Line("Добавить счёт") { open("Счёт", obj()) }
+    Section("Устройство")
     Line("Блокировка и офлайн-сводка", if (flag("lock")) "Вкл" else "Выкл") {
         if (!flag("lock") && !vm.app.getSystemService(KeyguardManager::class.java).isDeviceSecure)
             vm.error.value = "Сначала настройте блокировку устройства"
@@ -69,22 +128,7 @@ internal fun SettingsScreen(
         "О платежах напомним накануне и в день оплаты около 10 утра по времени бюджета. План обновляется при синхронизации."
     )
     if (denied && !allowed) Caption("Разрешите уведомления в настройках Android.")
-    Section("Счета")
-    Line("Сверить счета и резерв", amount(d.reserve)) { open("Сверка счетов", obj()) }
-    accounts.forEachIndexed { i, r ->
-        val balance = d.balances.orEmpty().getOrNull(i)?.balance
-        Line(r.name, if (balance == null) "Неизвестно" else amount(balance)) {
-            open("Счёт", state.edit("accounts", r.id.orEmpty()))
-        }
-    }
-    Line("Добавить счёт") { open("Счёт", obj()) }
-    Line("Отчёты") { open("Отчёты", obj()) }
-    Line("Шаблон месяца") { open("Шаблон", state.schedules) }
-    Line("Правила") { open("Правила", obj()) }
-    Line("Сверка месяца") { open("Сверка месяца", state.plan) }
-    if (d.undo == null) Line(UNDO, "Нет изменений")
-    else Line(UNDO) { open(UNDO, obj("version" to d.version)) }
-    Line(BALANCE_HISTORY) { open(BALANCE_HISTORY, obj()) }
+    Section("Данные")
     Line("История импорта") { open("История импорта", obj()) }
     val csv =
         androidx.activity.compose.rememberLauncherForActivityResult(
@@ -105,6 +149,7 @@ internal fun SettingsScreen(
         Line("Выгрузить JSON") { json.launch("catyq.json") }
     }
     TextButton(pick) { Text("Загрузить выписку") }
+    Section("Сеанс")
     Action("Обновить") { vm.resume() }
     Action("Выйти") { vm.logout() }
 }

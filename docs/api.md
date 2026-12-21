@@ -162,7 +162,7 @@ Send `POST /plans/{month}/close` with the current `version` and an empty `data` 
 Use `GET /health/ready` at the site root, outside the API prefix. It returns HTTP 200 when the server can read the owner in SQLite and 503 when that check fails. The response includes the application version and the result of the last maintenance cycle. It contains no budget data.
 
 ```json
-{"ready":true,"version":"1.0.0","maintenance_failed":false}
+{"ready":true,"version":"1.1.0","maintenance_failed":false}
 ```
 
 ## Reconciliation and forecasting

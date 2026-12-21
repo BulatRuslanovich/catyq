@@ -2,12 +2,12 @@
 
 ## Local configuration
 
-Run [catyq.sh](../catyq.sh) from the source directory. It creates a private `.env` with an Argon2id password hash. The server uses this hash only when creating the owner. See [.env.example](../.env.example) for settings. Edit the generated file and run `docker compose up -d --wait` after changes.
+Run [catyq.sh](../catyq.sh) from the project directory. It creates a private `.env` with an Argon2id password hash. The server uses this hash only when creating the owner. See [.env.example](../.env.example) for settings. After edits, repeat the launcher command for your mode, including the IP and prefix for LAN access.
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `APP_PORT` | `8787` | Host port on 127.0.0.1 |
-| `CATYQ_LOCAL` | `1` | Permit browser cookies over loopback HTTP. Set to `0` for HTTPS. |
+| `APP_PORT` | `8787` | Host port on loopback and the selected LAN address |
+| `CATYQ_LOCAL` | `1` | Permit browser cookies over local HTTP. Set to `0` for HTTPS. |
 | `COMPOSE_PROFILES` | Empty | Enable the optional Caddy service with `https` |
 | `DOMAIN` | `localhost` | Hostname for Caddy |
 | `CATYQ_TAG` | `local` | Tag shared by the two Catyq images |
@@ -15,6 +15,10 @@ Run [catyq.sh](../catyq.sh) from the source directory. It creates a private `.en
 The backend runs as UID 10001. Its volume `data` contains `/data/catyq.sqlite`. Only one server should open that file. SQLite can create a temporary journal while writing. Keep the directory writable. Running `docker compose down` keeps the volume. **Adding `-v` deletes the budget.**
 
 On Windows the launcher stores `catyq.sqlite` and `owner.hash` in `%LOCALAPPDATA%\Catyq` by default. Keep the directory private. Anyone with direct access to the database can read its contents.
+
+## Trusted LAN
+
+On Linux, use `./catyq.sh lan 192.168.1.13/24` with the host's own private IPv4 address and prefix. The launcher checks the subnet, adds the [LAN overlay](../compose.lan.yaml) and rebuilds local images. Use the same command after edits. Plain `./catyq.sh` returns to loopback. The launcher refuses LAN mode with the HTTPS profile or secure-only cookies. HTTP sends credentials and budget data in cleartext. [Phone setup and troubleshooting (RU)](lan.md)
 
 ## HTTPS
 
@@ -62,4 +66,4 @@ The reset updates the owner in SQLite and revokes existing sessions. Sign in aga
 - **No response** — Check `docker compose ps`, `docker compose logs --tail 50 backend frontend` and [readiness](http://127.0.0.1:8787/health/ready).
 - **SQLite cannot open the file** — Check free space and write permissions on the data directory. Keep the volume attached to the backend.
 - **Source edits missing** — Run `docker compose up -d --build --wait`. To rebuild only the interface use `docker compose up -d --build --no-deps frontend`.
-- **Phone cannot connect** — Open the HTTPS address on the phone and check the certificate and hostname. Loopback on the phone refers to the phone itself.
+- **Phone cannot connect** — Check `/health/ready` from the phone and verify the [LAN settings](lan.md) or HTTPS certificate and hostname. Loopback on the phone refers to the phone itself.

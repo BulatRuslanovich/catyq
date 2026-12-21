@@ -86,7 +86,7 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "release/Catyq-$VERSION.apk"
       - name: Verify and package
         env:
-          CATYQ_CERT_SHA256: ${{ vars.CATYQ_CERT_SHA256 || '5a51158439a13bffa1a873c13ebff970bfde9be8bdea71dbe5f545c341a62251' }}
+          CATYQ_CERT_SHA256: ${{ vars.CATYQ_CERT_SHA256 }}
         run: |
           python deploy/package.py bundle --tag "$GITHUB_REF_NAME"
           cd release && sha256sum --check SHA256SUMS

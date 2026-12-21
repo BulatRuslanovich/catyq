@@ -1,3 +1,4 @@
+import { BannerAmount } from "./BannerAmount";
 import type { Report, Plan, Item } from "./schema";
 import type { Controls } from "./controls";
 
@@ -114,7 +115,7 @@ export function Planning({
             {!hidden && d.free < 0
               ? "По плану не хватает"
               : "Свободно сверх плана"}
-            <em>{cash(Math.abs(d.free))}</em>
+            <BannerAmount>{cash(Math.abs(d.free))}</BannerAmount>
             <small>Цель накоплений · {cash(d.target)}</small>
           </div>
           {artwork(7)}

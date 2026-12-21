@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -99,7 +98,7 @@ class DashboardTest {
             CompositionLocalProvider(LocalManga provides manga, LocalPrivacy provides privateMode) {
                 MaterialTheme(colorScheme = colors(manga, dark), typography = appType) {
                     Scaffold(bottomBar = { TabBar(0) {} }) { padding ->
-                        Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+                        Column(Modifier.padding(padding)) {
                             DashboardHeader(0, d, model, open) {}
                             key(manga, dark) { Screen(0, state, model, manga, open, {}) {} }
                         }
@@ -132,10 +131,10 @@ class DashboardTest {
             ui.onNodeWithText(money(5000000)).assertDoesNotExist()
             ui.onNodeWithText(money(3125000)).assertDoesNotExist()
             ui.runOnIdle { privateMode = false }
-            ui.onNodeWithText("До зарплаты").performScrollTo().performClick()
+            ui.onNodeWithText("Прогноз до зарплаты").performScrollTo().performClick()
             ui.onNodeWithText("По дням").performScrollTo().performClick()
             assertEquals("По дням", opened)
-            ui.onNodeWithText("До зарплаты").performScrollTo().performClick()
+            ui.onNodeWithText("Прогноз до зарплаты").performScrollTo().performClick()
             ui.onNodeWithText(money(125000)).performScrollTo().performClick()
             assertEquals("Расчёт", opened)
             ui.runOnIdle { dark = true }

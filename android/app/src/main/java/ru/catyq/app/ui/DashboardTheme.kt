@@ -28,56 +28,138 @@ private val onest =
         }
     )
 
+internal val oswald = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
+internal val nunito = FontFamily(Font(R.font.nunito_black, FontWeight.Black))
+
 internal val appType =
     Typography().let {
         it.copy(
-            bodyLarge = it.bodyLarge.copy(fontFamily = onest, letterSpacing = (-.2).sp),
-            bodyMedium = it.bodyMedium.copy(fontFamily = onest),
-            labelLarge = it.labelLarge.copy(fontFamily = onest),
+            bodyLarge =
+                it.bodyLarge.copy(
+                    fontFamily = onest,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    letterSpacing = (-.25).sp,
+                ),
+            bodyMedium = it.bodyMedium.copy(fontFamily = onest, letterSpacing = (-.25).sp),
+            bodySmall = it.bodySmall.copy(fontFamily = onest),
+            labelLarge = it.labelLarge.copy(fontFamily = onest, letterSpacing = (-.25).sp),
+            labelMedium = it.labelMedium.copy(fontFamily = onest),
             titleLarge = it.titleLarge.copy(fontFamily = onest),
         )
     }
 
 internal fun colors(manga: Boolean, dark: Boolean): ColorScheme {
     fun tone(light: Long, night: Long) = Color(if (dark) night else light)
-    val fg = if (manga) tone(0xff1a1918, 0xfffbf9f4) else tone(0xff15233d, 0xfff1f5ff)
-    val paper = if (manga) tone(0xfffffefa, 0xff252422) else tone(0xffffffff, 0xff1a2334)
-    val brand = if (manga) tone(0xffbc3528, 0xffff8974) else tone(0xff305dea, 0xff9ab7ff)
+    val fg = if (manga) tone(0xff171716, 0xfffffdf6) else tone(0xff142b46, 0xfff1f7ff)
+    val paper = if (manga) tone(0xfffffefa, 0xff232321) else tone(0xffffffff, 0xff16263b)
+    val brand = if (manga) tone(0xffbc271c, 0xffff8878) else tone(0xff145dba, 0xff92caff)
+    val soft = if (manga) tone(0xffeeece5, 0xff33332e) else tone(0xffeaf3fb, 0xff203651)
+    val dim = if (manga) tone(0xff676460, 0xffc7c4be) else tone(0xff516880, 0xffaec2da)
+    val alert = if (manga) tone(0xffb52719, 0xffffab97) else tone(0xffab401d, 0xffffb791)
     return (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        background = if (manga) tone(0xfff8f7f3, 0xff191817) else tone(0xfff4f6fb, 0xff101622),
+        background = if (manga) tone(0xfffaf9f5, 0xff181817) else tone(0xfffcfdff, 0xff0e1929),
         onBackground = fg,
         surface = paper,
+        surfaceContainer = soft,
+        surfaceContainerHigh = paper,
+        surfaceContainerHighest = soft,
         onSurface = fg,
-        onSurfaceVariant =
-            if (manga) tone(0xff6e6964, 0xffc1bdb7) else tone(0xff586780, 0xffaab8cf),
-        surfaceVariant = if (manga) tone(0xffedeae4, 0xff35332f) else tone(0xffe9efff, 0xff293a5a),
-        outlineVariant = if (manga) tone(0xffe7e4dc, 0xff403e39) else tone(0xffe3e8f2, 0xff313e54),
+        onSurfaceVariant = dim,
+        surfaceVariant = soft,
+        outline = dim,
+        outlineVariant = if (manga) tone(0xffdbd9d2, 0xff454540) else tone(0xffdce6ed, 0xff2d4159),
         primary = if (manga) fg else brand,
         onPrimary = paper,
         secondary = brand,
-        secondaryContainer = tone(0xffdcecff, 0xff202f55),
-        errorContainer = tone(0xfffff2e5, 0xff412d27),
-        onErrorContainer = tone(0xffa6451c, 0xffffc291),
+        tertiary = if (manga) fg else tone(0xff047464, 0xff82dbc2),
+        onSecondary = paper,
+        secondaryContainer = tone(0xffe3f2ff, 0xff1b365a),
+        onSecondaryContainer = fg,
+        error = alert,
+        errorContainer = if (manga) tone(0xffffeae1, 0xff492824) else tone(0xfffff2e5, 0xff3c2925),
+        onErrorContainer = alert,
     )
+}
+
+@Composable
+internal fun controlShape() = RoundedCornerShape(if (LocalManga.current) 4.dp else 14.dp)
+
+@Composable internal fun panelShape() = RoundedCornerShape(if (LocalManga.current) 3.dp else 24.dp)
+
+internal fun Modifier.printShadow(color: Color, offset: Int = 3) = drawBehind {
+    drawRoundRect(
+        color,
+        Offset(offset.dp.toPx(), (offset + 1).dp.toPx()),
+        size,
+        CornerRadius(3.dp.toPx()),
+    )
+}
+
+internal fun Modifier.actionShadow(c: ColorScheme, manga: Boolean) =
+    if (manga)
+        drawBehind {
+            drawRoundRect(
+                c.onSurface,
+                Offset(3.dp.toPx(), 3.dp.toPx()),
+                size,
+                CornerRadius(4.dp.toPx()),
+            )
+            drawRoundRect(
+                c.surface,
+                Offset(2.dp.toPx(), 2.dp.toPx()),
+                size,
+                CornerRadius(4.dp.toPx()),
+            )
+        }
+    else this
+
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.brushStroke(
+    color: Color,
+    x: Float,
+    y: Float,
+    width: Float,
+    height: Float,
+) {
+    val ink =
+        Path().apply {
+            moveTo(x, y + height * .35f)
+            lineTo(x + width * .16f, y + height * .17f)
+            lineTo(x + width * .12f, y + height * .34f)
+            lineTo(x + width * .85f, y)
+            lineTo(x + width, y + height * .09f)
+            lineTo(x + width * .96f, y + height * .53f)
+            lineTo(x + width, y + height * .62f)
+            lineTo(x + width * .42f, y + height * .78f)
+            lineTo(x + width * .52f, y + height * .85f)
+            lineTo(x + width * .01f, y + height)
+            lineTo(x + width * .04f, y + height * .72f)
+            close()
+        }
+    drawPath(ink, color)
 }
 
 @Composable
 internal fun TabBar(page: Int, navigate: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val manga = LocalManga.current
     val icons =
         listOf(
             R.drawable.home,
             R.drawable.transfers,
-            R.drawable.calendar,
+            R.drawable.tab_plan,
             R.drawable.target,
             R.drawable.more,
         )
     Column(Modifier.background(c.surface).navigationBarsPadding()) {
-        HorizontalDivider()
+        HorizontalDivider(
+            thickness = if (manga) 2.dp else 1.dp,
+            color = if (manga) c.onSurface else c.outlineVariant,
+        )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val labelSize =
                 with(LocalDensity.current) { (maxWidth / 30).toSp().value.coerceAtMost(11f).sp }
-            Row {
+            Row(Modifier.padding(horizontal = 7.dp)) {
                 titles.forEachIndexed { index, title ->
                     val active = page == index
                     val tint = if (active) c.secondary else c.onSurfaceVariant
@@ -86,7 +168,15 @@ internal fun TabBar(page: Int, navigate: (Int) -> Unit) {
                             .semantics { selected = active }
                             .clickable(role = Role.Tab) { navigate(index) }
                             .drawBehind {
-                                if (active)
+                                if (active && manga)
+                                    brushStroke(
+                                        tint,
+                                        size.width / 2 - 16.dp.toPx(),
+                                        -2.dp.toPx(),
+                                        32.dp.toPx(),
+                                        5.dp.toPx(),
+                                    )
+                                else if (active)
                                     drawRoundRect(
                                         tint,
                                         Offset(size.width / 2 - 15.dp.toPx(), 0f),
@@ -98,7 +188,20 @@ internal fun TabBar(page: Int, navigate: (Int) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(painterResource(icons[index]), null, Modifier.size(21.dp), tint)
+                        Icon(
+                            painterResource(icons[index]),
+                            null,
+                            Modifier.size(24.dp).drawWithContent {
+                                drawContext.canvas.withSave {
+                                    if (manga) {
+                                        drawContext.canvas.translate(1.dp.toPx(), 0f)
+                                        drawContext.canvas.skew(-.10f, 0f)
+                                    }
+                                    drawContent()
+                                }
+                            },
+                            tint,
+                        )
                         Spacer(Modifier.height(5.dp))
                         Text(
                             title,
@@ -115,45 +218,26 @@ internal fun TabBar(page: Int, navigate: (Int) -> Unit) {
 }
 
 @Composable
-private fun Wordmark() {
-    val c = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(24.dp, 30.dp)) {
-            val unit = size.width / 26
-            val carton =
-                Path().apply {
-                    moveTo(4 * unit, 2 * unit)
-                    lineTo(20 * unit, 2 * unit)
-                    lineTo(20 * unit, 8 * unit)
-                    lineTo(25 * unit, 15 * unit)
-                    lineTo(25 * unit, 30 * unit)
-                    lineTo(unit, 30 * unit)
-                    lineTo(unit, 15 * unit)
-                    lineTo(4 * unit, 8 * unit)
-                    close()
-                }
-            drawPath(carton, c.secondary)
-            fun seam(x: Int, y: Int, tx: Int, ty: Int) =
-                drawLine(
-                    c.surface,
-                    Offset(x * unit, y * unit),
-                    Offset(tx * unit, ty * unit),
-                    1.6f * unit,
-                )
-            seam(5, 8, 19, 8)
-            seam(19, 8, 15, 15)
-            seam(2, 15, 15, 15)
-            seam(15, 15, 15, 29)
-            seam(6, 21, 8, 23)
-            seam(8, 23, 10, 21)
-        }
+internal fun Wordmark(size: Int = 29, icon: Boolean = true) {
+    val manga = LocalManga.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon)
+            Image(
+                painterResource(if (manga) R.drawable.logo_manga else R.drawable.logo_classic),
+                null,
+                Modifier.size((size * .83f).dp),
+            )
         Text(
             "Catyq",
-            Modifier.padding(start = 6.dp),
+            fontFamily = if (manga) onest else nunito,
             fontStyle = FontStyle.Italic,
             fontWeight = FontWeight.Black,
-            fontSize = 28.sp,
-            letterSpacing = (-1.8).sp,
+            fontSize = size.sp,
+            lineHeight = (size + 6).sp,
+            letterSpacing = (-.075).em,
         )
     }
 }
@@ -164,6 +248,7 @@ internal fun DashboardHeader(
     d: ApiContract.Dashboard,
     vm: Model,
     open: Open,
+    art: Boolean = LocalManga.current,
     pick: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -171,27 +256,47 @@ internal fun DashboardHeader(
     val manga = LocalManga.current
     val month = YearMonth.parse(d.month)
     var menu by remember { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 328.dp || LocalDensity.current.fontScale > 1.1f
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 74.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val settings by vm.settings.collectAsState()
+    val landscape =
+        page == 0 &&
+            !manga &&
+            !art &&
+            !d.stale &&
+            settings[androidx.datastore.preferences.core.booleanPreferencesKey("hide")] != true
+    val sky = if (landscape) horizon(d.sceneTime, c.surface.luminance() < .5f) else c.background
+    val night = landscape && d.sceneTime == 3
+    CompositionLocalProvider(LocalContentColor provides if (night) Color.White else c.onSurface) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(if (night) sky else c.background, sky)))
+                .padding(horizontal = gutter())
         ) {
-            if (page == 0) {
-                if (!compact) Wordmark()
+            val compact = maxWidth < 346.dp || LocalDensity.current.fontScale > 1.1f
+            val tiny = maxWidth < 318.dp || LocalDensity.current.fontScale > 1.2f
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 70.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (LocalDensity.current.fontScale < 1.35f)
+                    Wordmark(if (tiny) 21 else if (compact) 24 else 29, !tiny)
                 Box(Modifier.weight(1f)) {
                     Row(
-                        Modifier.padding(start = if (compact) 0.dp else 12.dp)
+                        Modifier.padding(start = if (compact) 6.dp else 12.dp)
                             .clickable { menu = true }
                             .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val label = month.month.getDisplayName(TextStyle.FULL_STANDALONE, ru)
                         Text(
-                            label.replaceFirstChar { it.uppercase() } +
-                                if (d.month == d.serverDate?.take(7)) "" else " " + month.year,
+                            when {
+                                d.month == d.serverDate?.take(7) ->
+                                    label.replaceFirstChar { it.uppercase() }
+                                this@BoxWithConstraints.maxWidth < 374.dp ->
+                                    d.month.takeLast(2) + "." + month.year
+                                else -> label.replaceFirstChar { it.uppercase() } + " " + month.year
+                            },
                             Modifier.weight(1f, fill = false),
-                            fontSize = 13.sp,
+                            fontSize = if (compact) 12.sp else 13.sp,
                             lineHeight = 17.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -221,46 +326,57 @@ internal fun DashboardHeader(
                         )
                     }
                 }
-            } else Heading(titles[page], Modifier.weight(1f), size = 23)
-            IconButton({ vm.setting("private", !hidden) }) {
-                Icon(
-                    painterResource(if (hidden) R.drawable.hidden else R.drawable.eye),
-                    "Приватность",
-                    Modifier.size(21.dp),
-                )
-            }
-            if (page == 0)
-                IconButton({ open("Уведомления", obj()) }) {
+
+                IconButton({ vm.setting("private", !hidden) }) {
                     Icon(
-                        painterResource(R.drawable.bell),
-                        "Уведомления",
-                        Modifier.size(21.dp).drawWithContent {
-                            drawContent()
-                            if (
-                                !hidden &&
-                                    (!d.alerts.isNullOrEmpty() || d.upcoming.any { it.days <= 3 })
-                            ) {
-                                val dot = Offset(size.width - 3.dp.toPx(), 2.dp.toPx())
-                                drawCircle(c.background, 5.dp.toPx(), dot)
-                                drawCircle(c.secondary, 3.dp.toPx(), dot)
-                            }
-                        },
+                        painterResource(if (hidden) R.drawable.hidden else R.drawable.eye),
+                        "Приватность",
+                        Modifier.size(21.dp),
                     )
                 }
-            IconButton(
-                onClick = { open("Операция", obj()) },
-                shape = RoundedCornerShape(if (manga) 7.dp else 14.dp),
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = if (manga) c.primary else Color(0xff325ff1),
-                        contentColor = if (manga) c.surface else Color.White,
-                    ),
-            ) {
-                Text(
-                    "+",
-                    fontSize = 26.sp,
-                    modifier = Modifier.semantics { contentDescription = "Новая операция" },
-                )
+                if (page == 0)
+                    IconButton({ open("Уведомления", obj()) }) {
+                        Icon(
+                            painterResource(R.drawable.bell),
+                            "Уведомления",
+                            Modifier.size(21.dp).drawWithContent {
+                                drawContent()
+                                if (
+                                    !hidden &&
+                                        (!d.alerts.isNullOrEmpty() ||
+                                            d.upcoming.any { it.days <= 3 })
+                                ) {
+                                    val dot = Offset(size.width - 3.dp.toPx(), 2.dp.toPx())
+                                    drawCircle(c.background, 5.dp.toPx(), dot)
+                                    drawCircle(c.secondary, 3.dp.toPx(), dot)
+                                }
+                            },
+                        )
+                    }
+                IconButton(
+                    onClick = { open("Операция", obj()) },
+                    modifier =
+                        Modifier.padding(start = if (compact) 0.dp else 4.dp)
+                            .size(44.dp)
+                            .actionShadow(c, manga),
+                    shape =
+                        if (manga) controlShape()
+                        else androidx.compose.foundation.shape.CircleShape,
+                    colors =
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor =
+                                if (!manga && c.surface.luminance() < .5f) Color(0xff325ff1)
+                                else c.primary,
+                            contentColor = if (manga) c.surface else Color.White,
+                        ),
+                ) {
+                    Text(
+                        "+",
+                        fontSize = 24.sp,
+                        lineHeight = 26.sp,
+                        modifier = Modifier.semantics { contentDescription = "Новая операция" },
+                    )
+                }
             }
         }
     }

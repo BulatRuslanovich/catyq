@@ -4,7 +4,7 @@ Catyq has one owner. A browser and the native Android app can use the same budge
 
 ## Deployment
 
-- [Frontend](../frontend/Dockerfile) builds a Next.js static export. [Nginx](../frontend/nginx.conf) serves it on the loopback port and forwards API and readiness requests to the backend.
+- [Frontend](../frontend/Dockerfile) builds a Next.js static export. [Nginx](../frontend/nginx.conf) serves it on the loopback port and forwards API and readiness requests to the backend. The optional [LAN listener](../deploy/lan.conf.template) checks the connecting IP and host before forwarding to that same Nginx server.
 - [Backend](../backend/Dockerfile) builds Rust independently. Only the backend opens SQLite. [Compose](../compose.yaml) mounts the data volume there. Optional Caddy handles public HTTPS.
 - On Windows, [the launcher](../Start-Catyq.ps1) sets `WEB_DIR` so the Rust server can serve the exported files directly. `CATYQ_DB` selects the SQLite path.
 

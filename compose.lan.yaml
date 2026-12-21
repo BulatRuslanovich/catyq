@@ -1,0 +1,10 @@
+services:
+  frontend:
+    environment:
+      LAN_HTTP_HOST: ${LAN_HTTP_HOST:?Run ./catyq.sh lan IPv4/prefix}
+      LAN_HTTP_CIDR: ${LAN_HTTP_CIDR:?Set the allowed client subnet}
+      NGINX_ENVSUBST_FILTER: "^LAN_HTTP_"
+    ports:
+      - "${LAN_HTTP_HOST}:${APP_PORT:-8787}:8081"
+    volumes:
+      - ./deploy/lan.conf.template:/etc/nginx/templates/lan.conf.template:ro

@@ -1,3 +1,4 @@
+import { BannerAmount } from "./BannerAmount";
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -110,7 +111,7 @@ export function Operations({
         ).map(([k, n]) => (
           <div key={k}>
             {k}
-            <em>{cash(n)}</em>
+            <BannerAmount>{cash(n)}</BannerAmount>
           </div>
         ))}
         {artwork(2)}
@@ -120,7 +121,7 @@ export function Operations({
           <Search size={18} />
           <input
             aria-label="Поиск"
-            placeholder="Поиск операций"
+            placeholder="Поиск"
             value={hidden ? "" : search}
             onChange={(e) => {
               filter(e.target.value);

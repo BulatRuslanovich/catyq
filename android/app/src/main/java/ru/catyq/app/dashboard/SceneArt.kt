@@ -18,6 +18,7 @@ private val mangaScenes =
         R.drawable.m4,
         R.drawable.m5,
         R.drawable.m6,
+        R.drawable.m7,
     )
 
 // Each mood has four seasons, with morning, daytime, evening and night in each row.
@@ -148,6 +149,24 @@ private val classicScenes =
             R.drawable.c631,
             R.drawable.c632,
             R.drawable.c633,
+        ),
+        intArrayOf(
+            R.drawable.c700,
+            R.drawable.c701,
+            R.drawable.c702,
+            R.drawable.c703,
+            R.drawable.c710,
+            R.drawable.c711,
+            R.drawable.c712,
+            R.drawable.c713,
+            R.drawable.c720,
+            R.drawable.c721,
+            R.drawable.c722,
+            R.drawable.c723,
+            R.drawable.c730,
+            R.drawable.c731,
+            R.drawable.c732,
+            R.drawable.c733,
         ),
     )
 

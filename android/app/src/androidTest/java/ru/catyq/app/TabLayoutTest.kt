@@ -11,7 +11,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -26,7 +25,7 @@ class TabLayoutTest {
     fun allTabsStayReachableInBothStylesAndThemes() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val raw =
-            instrumentation.context.assets.open("before.json").bufferedReader().use {
+            instrumentation.context.assets.open("payday.json").bufferedReader().use {
                 JSONObject(it.readText())
             }
         val report = ApiContract.dashboard(raw.toString())
@@ -35,19 +34,45 @@ class TabLayoutTest {
         val open: Open = { _, _ -> }
         var manga by mutableStateOf(false)
         var dark by mutableStateOf(false)
+        var hidden by mutableStateOf(false)
+        var day by mutableStateOf("")
         var page by mutableIntStateOf(0)
         ui.setContent {
-            CompositionLocalProvider(LocalManga provides manga, LocalPrivacy provides false) {
+            CompositionLocalProvider(LocalManga provides manga, LocalPrivacy provides hidden) {
                 MaterialTheme(colorScheme = colors(manga, dark), typography = appType) {
                     Scaffold(bottomBar = { TabBar(page) { page = it } }) { padding ->
-                        Column(Modifier.padding(padding).padding(horizontal = 16.dp)) {
+                        Column(Modifier.padding(padding)) {
                             DashboardHeader(page, report, model, open) {}
                             key(page, manga, dark) {
-                                Screen(page, state, model, manga, open, { page = it }) {}
+                                Screen(
+                                    page,
+                                    state,
+                                    model,
+                                    manga,
+                                    open,
+                                    { page = it },
+                                    day,
+                                    {
+                                        day = it
+                                        page = 2
+                                    },
+                                ) {}
                             }
                         }
                     }
                 }
+            }
+        }
+
+        // Only capture this synthetic activity when explicitly requested.
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("captureTabs") != "true") return
+            ui.waitForIdle()
+            val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
+            val dir = File(instrumentation.targetContext.cacheDir, "test-tabs")
+            dir.mkdirs()
+            File(dir, "$manga-$dark-$name.png").outputStream().use {
+                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
             }
         }
 
@@ -63,14 +88,56 @@ class TabLayoutTest {
                     val button = ui.onNode(tab and hasText(title))
                     button.assertIsDisplayed().performClick()
                     button.assertIsSelected()
-                    // Capture only the synthetic test activity when explicitly requested.
-                    if (InstrumentationRegistry.getArguments().getString("captureTabs") == "true") {
-                        ui.waitForIdle()
-                        val bitmap = ui.onRoot().captureToImage().asAndroidBitmap()
-                        val dir = File(instrumentation.targetContext.cacheDir, "test-tabs")
-                        dir.mkdirs()
-                        File(dir, "$style-$night-$index.png").outputStream().use {
-                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    capture(index.toString())
+                    when (index) {
+                        0 -> {
+                            val accounts = ui.onNodeWithText("На текущих счетах")
+                            accounts.performScrollTo().performClick()
+                            ui.onNodeWithText("Сверить счета").assertExists()
+                            accounts.performClick()
+                            ui.onNodeWithText("Накопления").performScrollTo().performClick()
+                            ui.onNodeWithText("Переведено").performScrollTo()
+                            ui.onNodeWithText("В резерве").assertIsDisplayed()
+                            capture("month")
+                            ui.onNodeWithContentDescription("23 декабря", substring = true)
+                                .performScrollTo()
+                                .performClick()
+                            ui.onNodeWithText("Стипендия").assertExists()
+                            ui.onNodeWithText("Квартплата").assertDoesNotExist()
+                            ui.onNodeWithText("Весь месяц", substring = true)
+                                .performScrollTo()
+                                .performClick()
+                            ui.onNodeWithText("Квартплата").assertExists()
+                        }
+                        1 -> {
+                            ui.onNodeWithContentDescription("Фильтры")
+                                .performScrollTo()
+                                .performClick()
+                            ui.onNodeWithText("Проверить").performScrollTo().performClick()
+                            ui.onNodeWithText("Кофе").assertDoesNotExist()
+                        }
+                        3 -> {
+                            ui.onNodeWithText("Год").performScrollTo().performClick()
+                            ui.onNodeWithText("Ноябрь 2027").assertExists()
+                            ui.onNodeWithText("3 мес.").performClick()
+                            ui.onNodeWithText("Февраль 2027").assertExists()
+                            ui.onNodeWithContentDescription("Месяц прогноза")
+                                .performSemanticsAction(
+                                    androidx.compose.ui.semantics.SemanticsActions.SetProgress
+                                ) {
+                                    it(1f)
+                                }
+                            ui.onNodeWithText("Декабрь 2026").assertExists()
+                            ui.runOnIdle { hidden = true }
+                            ui.onNodeWithContentDescription("Месяц прогноза").assertDoesNotExist()
+                            ui.onNodeWithText(money(report.capital)).assertDoesNotExist()
+                            ui.runOnIdle { hidden = false }
+                        }
+                        4 -> {
+                            ui.onNodeWithText("Внешний вид").performScrollTo().performClick()
+                            ui.onNodeWithText("Стиль приложения").assertExists()
+                            ui.onNodeWithText(if (style) "Манга" else "Классика").assertIsSelected()
+                            capture("appearance")
                         }
                     }
                 }
