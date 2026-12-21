@@ -136,7 +136,9 @@ try {
   await press("Сверить счета и резерв");
   await field("Основная карта ₽").fill("402");
   await press("Проверить расчёт");
-  await expect(page.getByRole("dialog")).toContainText("−100 ₽");
+  await expect(page.getByRole("dialog")).toContainText(
+    "В банке на 100 ₽ меньше",
+  );
   await press("Подтвердить сверку");
   await expect(page.getByRole("dialog")).toBeHidden();
   const reconciled = await dashboard();

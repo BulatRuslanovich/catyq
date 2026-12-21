@@ -387,8 +387,9 @@ export default async function checkLayout(page, style, theme) {
     page.locator("main .line").filter({ hasText: "Автокредит" }),
     "loan",
   );
-  await click(text("Точный график взносов"));
+  await dlg.locator(".installment").first().waitFor();
   await click(text("Добавить взнос"));
+  await dlg.locator(".installment").nth(1).waitFor();
   await shot("schedule", true, true);
   await close();
   await go(4, "settings");
